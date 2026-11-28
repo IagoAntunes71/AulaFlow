@@ -1,3 +1,4 @@
+import AutomacoesWhatsAppR4 from './AutomacoesWhatsAppR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -142,7 +143,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
             </div>
         </section>}
 
-        {(atalhos.some((item) => item.id !== 'recepcao') || Object.values(layout?.layout ?? {}).some((pos) => pos.card?.grupo === 'atalhos')) &&
+        {(perfil.role === 'admin' || atalhos.some((item) => item.id !== 'recepcao') || Object.values(layout?.layout ?? {}).some((pos) => pos.card?.grupo === 'atalhos')) &&
         <section className={css.secao} {...layout?.item('bloco_atalhos', 'secoes', 'Atendimento e agenda')}>
             <div className={css.cabecalho}><h2><TextoLayoutR4 id="bloco_atalhos" campo="titulo"
                 texto={textoR4(perfil.role === 'professor' ? 'Minha agenda' : 'Atendimento e agenda')} /></h2></div>
@@ -157,6 +158,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                     <small><TextoLayoutR4 id={id} campo="descricao" texto={personalizado?.modulo ? 'Abrir módulo' : textoR4(item.subtitulo)} /></small>
                 </Link>;
             })}
+                {perfil.role === 'admin' && <AutomacoesWhatsAppR4 className={css.card} />}
                 <CardsLayoutR4 grupo="atalhos" perfil={perfil.role} />
             </div>
         </section>}
