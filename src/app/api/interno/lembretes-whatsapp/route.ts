@@ -1,3 +1,4 @@
+import { lerModeloWhatsApp } from '@/lib/modelos-whatsapp-db';
 import { timingSafeEqual } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { aulasParaLembrar, enviarLembreteAula, expirarTentativasLembrete } from '@/lib/lembretes-whatsapp';
@@ -17,8 +18,9 @@ export async function GET(req: Request) {
     }
     try {
         await expirarTentativasLembrete();
-        const aulas = await aulasParaLembrar();
-        const resultados = await Promise.allSettled(aulas.map((aula) => enviarLembreteAula(Number(aula.id))));
+        const config = await lerModeloWhatsApp('lembrete');
+        const aulas = await aulasParaLembrar(config);
+        const resultados = await Promise.allSettled(aulas.map((aula) => enviarLembreteAula(Number(aula.id), undefined, config)));
         const falhas = resultados.filter((r) => r.status === 'rejected' || Boolean(r.value.erro)).length;
         return Response.json({ selecionadas: aulas.length, falhas }, { headers: { 'Cache-Control': 'no-store' } });
     } catch {

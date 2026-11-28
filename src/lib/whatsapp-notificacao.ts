@@ -1,3 +1,4 @@
+import { lerModeloWhatsApp, personalizarWhatsApp } from '@/lib/modelos-whatsapp-db';
 import { sql } from '@/lib/db';
 import { formatarTelefone } from '@/lib/cliente-helpers';
 
@@ -482,6 +483,13 @@ function payloadNovoAgendamento(dados: DadosNotificacaoAgendamento, resposta?: {
     };
 }
 
+async function textoPersonalizadoConfirmacao(dados: DadosNotificacaoAgendamento) {
+    return personalizarWhatsApp(await lerModeloWhatsApp('confirmacao'), dados.alunoTelefone, {
+        aluno: dados.alunoNome, data: formatarDataBR(dados.data), horario: dados.horario,
+        materia: dados.materia, professor: dados.professor, unidade: dados.unidade,
+    });
+}
+
 export async function enviarPedidoConfirmacao(
     cfg: ConfigWhatsApp, dados: DadosNotificacaoAgendamento, token: string, url: URL, antecedencia: number,
 ) {
@@ -495,7 +503,9 @@ export async function enviarPedidoConfirmacao(
     ].join('\n');
     const opcoesEnvio = { signal: AbortSignal.timeout(8000), redirect: 'error' as const };
     if (cfg.provedor === 'webhook' && process.env.R4_DATACRAZY_BOTOES === 'true') {
-        return dispararRequisicaoWhatsApp(cfg, telefone, texto, {
+        const personalizado = await textoPersonalizadoConfirmacao(dados);
+        return dispararRequisicaoWhatsApp(cfg, telefone, personalizado ?? texto, {
+            ...(personalizado ? { mensagemPersonalizada: true, modoMensagem: 'personalizada' } : {}),
             ...payloadNovoAgendamento(dados, { token, lembrete }),
             telefone,
         }, opcoesEnvio);
@@ -520,9 +530,12 @@ export async function notificarGrupoNovoAgendamento(
         };
     }
 
-    const mensagem = montarMensagemAgendamento(dados);
-    const resultado = await enviarTextoParaGrupo(cfg, mensagem, payloadNovoAgendamento(dados,
-        cfg.provedor === 'webhook' ? resposta : undefined));
+    const personalizado = cfg.provedor === 'webhook' && resposta ? await textoPersonalizadoConfirmacao(dados) : undefined;
+    const mensagem = personalizado ?? montarMensagemAgendamento(dados);
+    const resultado = await enviarTextoParaGrupo(cfg, mensagem, {
+        ...payloadNovoAgendamento(dados, cfg.provedor === 'webhook' ? resposta : undefined),
+        ...(personalizado ? { mensagemPersonalizada: true, modoMensagem: 'personalizada' } : {}),
+    });
 
     // Disparo adicional para o 3º Webhook (Grupo de Controle da Equipe)
     if (cfg.provedor === 'webhook' && cfg.url_webhook_grupo && cfg.grupo_id) {

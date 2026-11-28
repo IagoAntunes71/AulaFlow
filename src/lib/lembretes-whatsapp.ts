@@ -1,3 +1,5 @@
+import { lerModeloWhatsApp, personalizarWhatsApp } from '@/lib/modelos-whatsapp-db';
+import type { ModeloWhatsApp } from '@/lib/modelos-whatsapp';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { enviarPedidoConfirmacao, formatarDestinoApi, obterConfigWhatsApp } from '@/lib/whatsapp-notificacao';
@@ -71,11 +73,12 @@ export async function solicitarConfirmacaoAula(
     return resultado.ok ? { estado: 'enviado_ao_crm' } : { erro: 'O CRM não aceitou o pedido de confirmação.' };
 }
 
-export async function aulasParaLembrar() {
+export async function aulasParaLembrar(config: ModeloWhatsApp) {
+    if (config.pausado) return [];
     // Uma hora de tolerância para atrasos do agendador.
     return await sql`WITH aulas AS (${aulaAtual})
-        SELECT id FROM aulas WHERE inicio <= now() + interval '24 hours'
-          AND inicio > now() + interval '23 hours'
+        SELECT id FROM aulas WHERE inicio <= now() + make_interval(hours => ${config.antecedencia})
+          AND inicio > now() + make_interval(hours => ${config.antecedencia - 1})
           AND telefone <> ''
           AND NOT EXISTS (SELECT 1 FROM r4_lembretes_whatsapp l
             WHERE l.agendamento_id = aulas.id AND l.versao = aulas.versao AND l.tipo = 'automatico')
@@ -91,10 +94,14 @@ export async function expirarTentativasLembrete() {
 export async function enviarLembreteAula(
     agendamentoId: number,
     manual?: { responsavel: string; destino: string; versao: string },
+    modelo?: ModeloWhatsApp,
 ) {
+    const config = modelo ?? await lerModeloWhatsApp('lembrete');
+    if (!manual && config.pausado) return { erro: 'Lembrete automático pausado.' };
     const [aula] = await sql`WITH aulas AS (${aulaAtual})
         SELECT * FROM aulas WHERE id = ${agendamentoId} AND inicio > now()
-          AND (${Boolean(manual)} OR (inicio <= now() + interval '24 hours' AND inicio > now() + interval '23 hours'))`;
+          AND (${Boolean(manual)} OR (inicio <= now() + make_interval(hours => ${config.antecedencia})
+              AND inicio > now() + make_interval(hours => ${config.antecedencia - 1})))`;
     if (!aula) return { erro: 'A aula já começou, mudou ou está indisponível.' };
     const destino = destinoLembrete(aula.telefone);
     if (!destino) return { erro: 'A aula não tem um WhatsApp válido para lembretes.' };
@@ -110,7 +117,7 @@ export async function enviarLembreteAula(
 
     const id = randomUUID();
     const tipo = manual ? 'manual' : 'automatico';
-    const responsavel = manual?.responsavel ?? 'Sistema · lembrete de 24 h';
+    const responsavel = manual?.responsavel ?? 'Sistema · lembrete de ' + config.antecedencia + ' h';
     const [tentativa] = await sql`INSERT INTO r4_lembretes_whatsapp
         (id, agendamento_id, versao, tipo, responsavel, destinatario)
         SELECT ${id}::uuid, a.id, a.versao_whatsapp, ${tipo}, ${responsavel}, ${destino}
@@ -127,6 +134,11 @@ export async function enviarLembreteAula(
         await sql`UPDATE r4_lembretes_whatsapp SET estado = 'obsoleto', atualizado_em = now() WHERE id = ${id}::uuid`;
         return { erro: 'A aula mudou antes do envio.' };
     }
+
+    const mensagem = personalizarWhatsApp(config, destino, {
+        aluno: aula.aluno ?? '', data: aula.data.split('-').reverse().join('/'), horario: aula.horario,
+        unidade: aula.unidade ?? '', professor: aula.professor ?? '', materia: aula.materia ?? '',
+    });
 
     let http: number | null = null;
     let erro: string | null = null;
@@ -147,6 +159,7 @@ export async function enviarLembreteAula(
                 agendamentoId,
                 destino,
                 telefone: destino,
+                ...(mensagem ? { mensagem, mensagemPersonalizada: true } : {}),
                 agendamento: {
                     alunoNome: aula.aluno, dataISO: aula.data, horario: aula.horario,
                     unidade: aula.unidade, materia: aula.materia, professor: aula.professor,

@@ -1,3 +1,4 @@
+import { lerModeloWhatsApp, personalizarWhatsApp } from '@/lib/modelos-whatsapp-db';
 import { sql } from '@/lib/db';
 import { obterConfigWhatsApp } from '@/lib/whatsapp-notificacao';
 
@@ -53,6 +54,10 @@ export async function enviarEvolucao(id: number, contaId: number, versao: number
     else if (!cfg.ativo || !url) erro = 'O webhook de evolução está indisponível.';
     else {
         try {
+            const mensagem = personalizarWhatsApp(await lerModeloWhatsApp('evolucao'), envio.destino, {
+                aluno: envio.aluno ?? '', data: envio.data.split('-').reverse().join('/'), materia: envio.materia ?? '',
+                professor: envio.professor ?? '', unidade: envio.unidade ?? '', evolucao: envio.feedback_professor,
+            });
             const res = await fetch(url, {
                 method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
                 headers: {
@@ -62,7 +67,8 @@ export async function enviarEvolucao(id: number, contaId: number, versao: number
                 body: JSON.stringify({
                     evento: 'evolucao_aula', evolucaoId: envio.envio_id, agendamentoId: id, telefone: envio.destino,
                     alunoNome: envio.aluno, dataISO: envio.data, materia: envio.materia, professor: envio.professor,
-                    unidade: envio.unidade, mensagem: envio.feedback_professor,
+                    unidade: envio.unidade, mensagem: mensagem ?? envio.feedback_professor,
+                    ...(mensagem ? { mensagemPersonalizada: true } : {}),
                 }),
             });
             if (!res.ok) erro = 'DataCrazy retornou HTTP ' + res.status + '.';
