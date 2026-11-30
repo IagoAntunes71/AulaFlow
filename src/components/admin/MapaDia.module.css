@@ -75,7 +75,7 @@
     font-weight: 650;
     font-size: 12px;
 }
-.botao, .primario, .filtros select, .busca {
+.botao, .primario, .filtros select, .topo select, .busca {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -422,22 +422,7 @@
 .mapa .aula[data-curta='true'] small { display: none; }
 .mapa .bloqueio { padding-block: 1px; min-height: 0; }
 
-.menuMapa {
-    position: absolute;
-    inset: calc(100% + 6px) 0 auto auto;
-    display: grid;
-    width: max-content;
-    min-width: 12rem;
-    padding: 5px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 12px 25px #0003;
-}
-.menuMapa button { text-align: left; padding: 7px 9px; border-radius: 6px; font-size: 12px; }
-.menuMapa button:hover { background: var(--wash); }
-.menuMapa select, .selecaoMapa select { background: var(--surface); color: var(--ink); }
+.selecaoMapa select { background: var(--surface); color: var(--ink); }
 .selecaoMapa {
     position: fixed;
     inset: 0;
@@ -459,3 +444,58 @@
 .mapa .aula[data-curta='true'] strong { font-size: 10px; margin-top: 1px; }
 .mapa .aula[data-curta='true'] strong span { -webkit-line-clamp: 1; }
 .mapa .aula[data-curta='true'] small { display: none; }
+
+.mapa {
+    --painel: var(--surface);
+    --linha: var(--line);
+    --texto: var(--ink);
+    --fundo: var(--raised);
+    --mudo: var(--muted);
+    --teal: var(--accent);
+}
+.mapa .barraMapa {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    align-items: center;
+    gap: 8px;
+}
+.barraMapa > :first-child { justify-self: start; }
+.opcoesTopo { justify-content: flex-end; }
+@media (max-width: 850px) {
+    .mapa .barraMapa { grid-template-columns: 1fr; justify-items: center; }
+    .mapa .barraMapa > :first-child { justify-self: center; }
+    .mapa .opcoesTopo { justify-content: center; }
+}
+.modalOpcoes { width: min(92vw, 360px); font: inherit; box-shadow: 0 20px 60px #061b3540; }
+.modalOpcoes header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--raised);
+    font-size: 16px;
+    font-weight: 700;
+}
+.modalOpcoes header button { padding: 5px; border-radius: 8px; }
+.listaOpcoes { display: grid; gap: 4px; padding: 8px; }
+.listaOpcoes button { text-align: left; font: inherit; font-size: 13px; font-weight: 600; border-radius: 9px; padding: 10px; }
+.modalOpcoes button:hover:enabled { background: var(--wash); color: var(--accent); }
+.modalOpcoes button:disabled { opacity: .5; }
+.hora { align-items: start; }
+.mapa .slot { border-color: transparent; }
+.mapa .slot[data-fim-hora='true'] { border-color: var(--line); }
+
+.mapa .aula, .mapa[data-tema='escuro'] .aula {
+    background: var(--card-fundo);
+    color: var(--card-texto);
+    padding: 4px 6px 3px 9px;
+}
+.mapa .aula::before { opacity: 1; }
+.mapa .aula strong { color: inherit; font-size: 13px; line-height: 15px; margin: 2px 0; }
+.mapa .aula :is(small,.aulaHora) { font-size: 11px; line-height: 13px; }
+.mapa .aula small { gap: 4px; }
+.mapa .aula[data-curta='true'] { padding: 2px 4px 1px 7px; }
+.mapa .aula[data-curta='true'] strong { font-size: 11px; line-height: 12px; }
+.mapa .aula[data-curta='true'] .aulaHora { line-height: 10px; font-size: 10px; }

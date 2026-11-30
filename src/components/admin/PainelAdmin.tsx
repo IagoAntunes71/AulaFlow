@@ -57,6 +57,7 @@ import AbaAlunos from './AbaAlunos';
 import AdminColegios from '@/components/AdminColegios';
 import FichaAlunosR4 from './FichaAlunosR4';
 import AbaDatas from './AbaDatas';
+import ExcecoesBloqueioR4 from './ExcecoesBloqueioR4';
 import AbaMapaDia from './AbaMapaDia';
 import PainelProfessorR4 from './PainelProfessorR4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -672,6 +673,12 @@ export default function PainelAdmin({
             icone: <FileText className="w-4 h-4" />,
         },
         {
+            id: 'solicitacoes-bloqueio',
+            rotulo: 'Solicitações de bloqueio',
+            subtitulo: 'Consultar pedidos e decisões',
+            icone: <CalendarPlus className="w-4 h-4" />,
+        },
+        {
             id: 'datas',
             rotulo: 'Bloquear / Liberar',
             subtitulo: 'Exceções de datas',
@@ -717,6 +724,7 @@ export default function PainelAdmin({
         metas: { titulo: 'Metas de feedback' },
         inicio: { titulo: 'Visão geral' },
         agendamentos: { titulo: 'Agendamentos & Operação' },
+        'solicitacoes-bloqueio': { titulo: 'Solicitações de bloqueio' },
         mapa: { titulo: 'Mapa do Dia' },
         alunos: { titulo: 'Alunos & Responsáveis' },
         textos: { titulo: 'Textos e cores do Admin' },
@@ -1299,6 +1307,8 @@ export default function PainelAdmin({
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RelatorioOperacaoR4 painel="alunos" perfil={perfilAtual.role} unidades={unidades} />}
+                    {aba === 'solicitacoes-bloqueio' && <ExcecoesBloqueioR4
+                        podeDecidir={perfilAtual.role !== 'professor'} onAtualizar={carregarDados} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
                     {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { formatarDataBR } from './types';
 
 export type AulaAfetada = { id: number; aluno: string; data: string; hora: string; materia: string };
@@ -26,7 +26,7 @@ export default function ExcecoesBloqueioR4({ podeDecidir, onAtualizar }: {
     const [ocupado, setOcupado] = useState(false);
     const [erro, setErro] = useState('');
 
-    async function carregar(id?: string, decisao?: 'autorizado' | 'recusado') {
+    const carregar = useCallback(async (id?: string, decisao?: 'autorizado' | 'recusado') => {
         setErro('');
         setOcupado(true);
         try {
@@ -46,12 +46,15 @@ export default function ExcecoesBloqueioR4({ podeDecidir, onAtualizar }: {
         } finally {
             setOcupado(false);
         }
-    }
+    }, [onAtualizar]);
 
-    return <details className="mt-3 rounded-xl border p-3" onToggle={(e) => {
-        if (e.currentTarget.open && !ocupado) void carregar();
-    }}>
-        <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">Solicitações de bloqueio</summary>
+    useEffect(() => { void carregar(); }, [carregar]);
+
+    return <section className="r4-section rounded-xl border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">Pedidos de bloqueio</h2>
+            <button type="button" className={acao} disabled={ocupado} onClick={() => void carregar()}>Atualizar</button>
+        </div>
         {ocupado && <p role="status">Atualizando solicitações…</p>}
         {erro && <p role="alert">{erro}</p>}
         {pedidos?.length === 0 && <p className="pt-2 text-sm">Nenhuma solicitação registrada.</p>}
@@ -69,5 +72,5 @@ export default function ExcecoesBloqueioR4({ podeDecidir, onAtualizar }: {
             </> : <p>{pedido.estado === 'autorizado' ? 'Autorizado' : 'Recusado'} por {pedido.decidido_nome}
                 {pedido.decidido_em && ' · ' + new Date(pedido.decidido_em).toLocaleString('pt-BR', { timeZone: 'America/Bahia' })}</p>}
         </li>)}</ul>
-    </details>;
+    </section>;
 }

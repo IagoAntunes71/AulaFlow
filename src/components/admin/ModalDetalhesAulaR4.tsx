@@ -1,13 +1,13 @@
 'use client';
 import FinanceiroAulaMapaR4 from './FinanceiroAulaMapaR4';
-import { CORES_MAPA_R4 } from '@/lib/visual-mapa';
+import SeletorStatusAulaR4, { STATUS_USADOS_MAPA } from './SeletorStatusAulaR4';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, Bell, BookOpen, Building2, Calendar, Check, ChevronDown, ChevronRight, Clock3, GraduationCap, History, MessageSquare, Send, Paperclip, Pencil, Trash2, User, Wallet, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowLeft, Bell, BookOpen, Building2, Calendar, ChevronRight, Clock3, GraduationCap, History, MessageSquare, Send, Paperclip, Pencil, Trash2, User, Wallet, X } from 'lucide-react';
 import type { RoleSistema } from '@/lib/admin-auth';
 import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4 } from '@/lib/agenda-status-r4';
 import { filtrarMateriasVisiveis, formatarTelefone } from '@/lib/cliente-helpers';
@@ -124,9 +124,6 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     const status = normalizarStatusAulaR4(aula.status);
     const telaWhatsApp = tela === 'confirmacaoWhatsApp' || tela === 'lembreteWhatsApp';
     const revisandoConfirmacao = tela === 'confirmacaoWhatsApp';
-    const corStatus = (valor: string) => cfg.status[valor]?.cor || CORES_MAPA_R4[valor];
-    const corPonto = (valor: string) => ({ '--ponto-status': corStatus(valor) } as CSSProperties);
-    const rotuloStatus = LISTA_STATUS_AULA_R4.find((item) => item.valor === status)?.rotulo || status;
     const destino = professores.find((p) => p.id === form.professor_id);
     const materias = materiasBase([...(destino ? filtrarMateriasVisiveis(destino.materias) : []), form.materia]);
     const professoresUnidade = professores.filter((p) => p.ativo || p.id === aula.professor_id);
@@ -323,28 +320,15 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         <section className={css.ficha}>
                             <div className={css.profissional}>
                                 <Dado icone={<GraduationCap />} cor="teal" titulo={textoR4("Professor")} valor={aula.professor_nome} />
-                                <details className={css.statusDetalhe}>
-                                    <summary className={css.status + ' list-none transition-colors duration-200 ease-in-out'} style={corPonto(status)}
-                                        data-status={status} onClick={(e) => { if (desabilitado || aula.excluido_em) e.preventDefault(); }}>
-                                        <span className={css.ponto} />{textoR4(rotuloStatus)} <ChevronDown size={13} />
-                                    </summary>
-                                    <ul className={css.opcoesStatus + ' transition-all duration-150 ease-out starting:scale-95 starting:opacity-0'} aria-label="Alterar status da aula">
-                                        {LISTA_STATUS_AULA_R4.filter((item) => item.valor === status || (item.valor !== 'remanejado' && cfg.status[item.valor]?.ativo &&
-                                            (!professor || item.valor === 'realizado'))).map((item) => <li key={item.valor}>
-                                            <button type="button" style={corPonto(item.valor)} aria-current={item.valor === status}
-                                                disabled={desabilitado || Boolean(aula.excluido_em)}
-                                                className="transition-colors duration-200 ease-in-out"
-                                                onClick={(e) => {
-                                                    e.currentTarget.closest('details')?.removeAttribute('open');
-                                                    if (item.valor === status) return;
-                                                    if (professor && item.valor === 'realizado') setConfirmacao('realizar');
-                                                    else void salvar({ status: item.valor }, 'Status atualizado.');
-                                                }}>
-                                                <i aria-hidden="true" />{textoR4(item.rotulo)}{item.valor === status && <Check size={14} />}
-                                            </button>
-                                        </li>)}
-                                    </ul>
-                                </details>
+                                <SeletorStatusAulaR4 valor={status} rotulo={textoR4('Status da aula')} cores={cfg.status}
+                                    disabled={desabilitado || Boolean(aula.excluido_em)}
+                                    opcoes={LISTA_STATUS_AULA_R4.filter((item) => item.valor === status ||
+                                        (STATUS_USADOS_MAPA.includes(item) && cfg.status[item.valor]?.ativo && (!professor || item.valor === 'realizado')))
+                                        .map((item) => ({ ...item, rotulo: textoR4(item.rotulo) }))}
+                                    onChange={(novoStatus) => {
+                                        if (professor && novoStatus === 'realizado') setConfirmacao('realizar');
+                                        else void salvar({ status: novoStatus }, 'Status atualizado.');
+                                    }} />
                             </div>
                             <div className={css.grade}>
                                 <Dado icone={<Calendar />} cor="azul" titulo={textoR4("Data")} valor={formatarDataBR(aula.data)} />

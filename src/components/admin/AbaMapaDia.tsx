@@ -1,6 +1,6 @@
 'use client';
 import type { CSSProperties } from 'react';
-import ExcecoesBloqueioR4 from './ExcecoesBloqueioR4';
+import SeletorStatusAulaR4, { STATUS_USADOS_MAPA } from './SeletorStatusAulaR4';
 import LogoR4 from '@/components/LogoR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
@@ -30,12 +30,13 @@ import {
     RotateCcw,
     Search,
     Plus,
+    Settings2,
     SlidersHorizontal,
     Trash2,
     User,
     X,
 } from 'lucide-react';
-import { CORES_MAPA_R4, nomeResumidoMapa } from '@/lib/visual-mapa';
+import { CORES_MAPA_R4, FUNDOS_STATUS_MAPA_R4, nomeResumidoMapa, textoSobreCorMapa } from '@/lib/visual-mapa';
 import { RoleSistema } from '@/lib/admin-auth';
 import {
     LISTA_STATUS_AULA_R4,
@@ -53,7 +54,6 @@ import {
     consolidarBloqueiosMapa,
 } from './mapa-dia-horarios';
 import styles from './MapaDia.module.css';
-import ArquivoAgendamentosR4 from './ArquivoAgendamentosR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
 import {
@@ -192,7 +192,6 @@ export default function AbaMapaDia({
                                        escuro,
                                        classes,
                                        modoTelaCheia = false,
-                                       onAlternarTelaCheiaAction,
                                        onRecarregarDadosAction,
                                        onDatasMapaChange,
                                    }: {
@@ -206,7 +205,6 @@ export default function AbaMapaDia({
     escuro: boolean;
     classes: TemaClasses;
     modoTelaCheia?: boolean;
-    onAlternarTelaCheiaAction?: () => void;
     onDatasMapaChange: (datas: string) => void;
     onRecarregarDadosAction: () => Promise<void>;
 }) {
@@ -234,6 +232,7 @@ export default function AbaMapaDia({
     const alturaSlot = alturaSlotMapa(cfg.intervalo, alturaDisponivel, Math.min(fimMapa - inicioMapa, Math.max(60, 20 * 60 - inicioMapa + cfg.intervalo)));
     const horariosGrade = Array.from({ length: (fimMapa - inicioMapa) / cfg.intervalo }, (_, i) => inicioMapa + i * cfg.intervalo);
     const alturaGrade = horariosGrade.length * alturaSlot;
+    const horasRegua = Array.from({ length: (fimMapa - inicioMapa) / 60 }, (_, i) => inicioMapa + i * 60);
     const posicao = (minuto: number) => (minuto - inicioMapa) * alturaSlot / cfg.intervalo;
     const podeAgendar = podeOperacao(cfg, roleUsuario, 'agenda');
     const podeVerOutrasAgendas = podeOperacao(cfg, roleUsuario, 'outrasAgendas');
@@ -262,7 +261,8 @@ export default function AbaMapaDia({
     const [modalProfInicial, setModalProfInicial] = useState<number>(0);
     const [modalDataInicial, setModalDataInicial] = useState<string>(() => obterHojeISO());
     const [modalHoraInicial, setModalHoraInicial] = useState<string>('08:00');
-    const [arquivoAberto, setArquivoAberto] = useState(false);
+    const [painelOpcoes, setPainelOpcoes] = useState<'exibicao' | 'filtros'>('exibicao');
+    const dialogoOpcoes = useRef<HTMLDialogElement>(null);
     const [aulaSelecionada, setAulaSelecionada] = useState<AgendamentoAdmin | null>(null);
 
     // Drag & Drop entre professores/horários
@@ -479,9 +479,9 @@ export default function AbaMapaDia({
     const larguraColunas = gruposColunas.map(({ dias }) => dias.length > 1 ? 'repeat(7, 112px)' :
         temSemanaExpandida ? 'minmax(175px, 1fr)' : `minmax(${apresentacao ? 118 : semana ? 150 : 190}px, 1fr)`).join(' ');
 
-    const resumoAulas = new Map(colunasVisiveis.flatMap((coluna) =>
-        coluna.aulas.map(({ aula }) => [aula.id, aula] as const)));
-    const resumoBloqueios = new Set(colunasVisiveis.flatMap((coluna) =>
+    const resumoAulas = new Map(colunas.flatMap((coluna) =>
+        coluna.aulasExibidas.map(({ aula }) => [aula.id, aula] as const)));
+    const resumoBloqueios = new Set(colunas.flatMap((coluna) =>
         coluna.bloqueios.map(({ bloqueio }) => bloqueio.id)));
     const temColunas = colunas.length > 0;
     useEffect(() => {
@@ -558,7 +558,7 @@ export default function AbaMapaDia({
         horaSlot?: string,
         dataSlot?: string
     ) {
-        const pId = (ehProfessor && modo === 'bloqueio' ? professorTravadoId : profId) || (semana ? professorSemana?.id : professoresVisiveis[0]?.id) || 0;
+        const pId = (ehProfessor && modo === 'bloqueio' ? professorTravadoId : profId) || (semana ? professorSemana?.id : colunas[0]?.prof.id ?? professoresVisiveis[0]?.id) || 0;
         setModalNovoModo(modo === 'aula' && !podeAgendar ? 'bloqueio' : modo);
         setModalProfInicial(pId);
         setModalDataInicial(dataSlot || (semana ? dataGlobal : obterDataDoProfessor(pId)));
@@ -832,14 +832,29 @@ export default function AbaMapaDia({
         unidades.some((u) => u.ativa && u.id === p.unidade_id &&
             (unidade === 'todas' || u.id === unidade || u.unidade_presencial_id === unidade)));
 
+    function abrirOpcoes(painel: typeof painelOpcoes) {
+        setPainelOpcoes(painel);
+        if (dialogoOpcoes.current && !dialogoOpcoes.current.open) dialogoOpcoes.current.showModal();
+    }
+
+    function aplicarOpcao(acao: () => void) {
+        dialogoOpcoes.current?.close();
+        acao();
+    }
+
+    function filtrarProfessores(comAula: boolean) {
+        setModoVisualizacao('dia');
+        setOcultos([]);
+        setManuais(null);
+        setSomenteComAula(comAula);
+        setBusca('');
+    }
+
     const primeiroDia = faixaDiasSemana[0];
     const ultimoDia = faixaDiasSemana[6];
 
     return (
         <section ref={mapaRef} data-apresentacao={apresentacao} className={styles.mapa} data-tema={escuro ? 'escuro' : 'claro'}>
-            {!apresentacao && (podeAgendar || ehProfessor) && (cfg.prazoBloqueioProfessor !== null || podeAgendar) && (
-                <ExcecoesBloqueioR4 podeDecidir={!ehProfessor} onAtualizar={onRecarregarDadosAction} />
-            )}
             <div className={styles.painel} {...layout?.item("mapa_filtros", "mapa_blocos", "Filtros do mapa")} hidden={apresentacao}>
                 <div className={styles.topo}>
                     <div className={styles.controles}>
@@ -865,22 +880,41 @@ export default function AbaMapaDia({
                         </div>
                         <button type="button" className={styles.botao} onClick={() => alterarDataGlobal(obterHojeISO())}>{textoR4("Hoje")}</button>
                     </div>
-                    <div className={styles.controles}>
-                        {!ehProfessor && <>
-                            <Link className={styles.botao} href={enderecoMapa(dataGlobal, unidadeEndereco)}
-                                target="_blank" rel="noopener">{textoR4("Abrir em nova aba")}</Link>
-                            <button type="button" className={styles.botao} onClick={() => setArquivoAberto(true)}>{textoR4("Aulas excluídas")}</button>
-                            <button type="button" className={styles.botao} disabled={!colunas.length} onClick={() => abrirModalCriacao('bloqueio')}>
-                                <Ban />{' ' + textoR4("Bloquear")}</button>
-                        </>}
-                        <button type="button" className={styles.primario} disabled={!colunas.length || (!ehProfessor && !podeAgendar)}
-                            onClick={() => abrirModalCriacao(ehProfessor && !podeAgendar ? 'bloqueio' : 'aula')}>
-                            {ehProfessor && !podeAgendar ? <Ban /> : <CalendarPlus />}
-                            {ehProfessor && !podeAgendar ? textoR4("Bloquear horário") : textoR4("Agendar aula")}
-                        </button>
+                    <div className={styles.controles + ' ' + styles.opcoesTopo}>
+                        {(!ehProfessor || podeVerOutrasAgendas) && (
+                            <>
+                                <select className="rounded-lg transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" aria-label={textoR4("Unidade")} value={unidadeEndereco || 'todas'} onChange={(e) => {
+                                    setDatasPorProfessor({});
+                                    atualizarEndereco(dataGlobal, e.target.value === 'todas' ? 'todas' : Number(e.target.value));
+                                }}>
+                                    <option value="todas">{textoR4("Todas as unidades")}</option>
+                                    {unidadesFiltro.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                                </select>
+                                <label className={styles.busca + ' transition-all duration-150 focus-within:ring-2 focus-within:ring-sky-500/30'}>
+                                    <Search />
+                                    <input type="search" aria-label={textoR4("Buscar professor ou matéria")} placeholder={textoR4("Professor ou matéria")} value={busca} onChange={(e) => setBusca(e.target.value)} />
+                                </label>
+                            </>
+                        )}
+                        {semana && (!ehProfessor || podeVerOutrasAgendas) && professoresVisiveis.length > 0 && (
+                            <select className="rounded-lg transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" aria-label={textoR4("Professor da semana")} value={professorSemana?.id ?? ''}
+                                onChange={(e) => setProfessorSemanaId(Number(e.target.value))}>
+                                {professoresVisiveis.map((p) => <option key={p.id} value={p.id}>{p.nome}{todasUnidades && p.unidade_nome ? ' · ' + p.unidade_nome : ''}</option>)}
+                            </select>
+                        )}
+                        <SeletorStatusAulaR4 valor={filtroStatus} rotulo="Filtrar por status da aula"
+                            cores={cfg.status} onChange={setFiltroStatus}
+                            opcoes={[{ valor: 'todos', rotulo: 'Todos os status' },
+                                ...STATUS_USADOS_MAPA.filter((item) => cfg.status[item.valor]?.ativo)
+                                    .map((item) => ({ ...item, rotulo: textoR4(item.rotulo) }))]} />
+                        {podeAgendar && <button type="button"
+                            className={styles.primario + ' transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]'}
+                            disabled={!professoresVisiveis.length} onClick={() => abrirModalCriacao('aula')}>
+                            <CalendarPlus />{textoR4("Agendar aula")}
+                        </button>}
                     </div>
                 </div>
-                <div className={styles.filtros}>
+                <div className={styles.filtros + ' ' + styles.barraMapa}>
                     <div className={styles.dias} role="group" aria-label={textoR4("Dias da semana")}>
                         {faixaDiasSemana.map((data) => (
                             <button type="button" key={data} aria-pressed={data === dataGlobal}
@@ -889,93 +923,31 @@ export default function AbaMapaDia({
                             </button>
                         ))}
                     </div>
-                    <div className={styles.controles}>
-                        {(!ehProfessor || podeVerOutrasAgendas) && (
-                            <>
-                                <select aria-label={textoR4("Unidade")} value={unidadeEndereco || 'todas'} onChange={(e) => {
-                                    setDatasPorProfessor({});
-                                    atualizarEndereco(dataGlobal, e.target.value === 'todas' ? 'todas' : Number(e.target.value));
-                                }}>
-                                    <option value="todas">{textoR4("Todas as unidades")}</option>
-                                    {unidadesFiltro.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
-                                </select>
-                                <label className={styles.busca}>
-                                    <Search />
-                                    <input type="search" aria-label={textoR4("Buscar professor ou matéria")} placeholder={textoR4("Professor ou matéria")} value={busca} onChange={(e) => setBusca(e.target.value)} />
-                                </label>
-                            </>
-                        )}
-                        {semana && (!ehProfessor || podeVerOutrasAgendas) && professoresVisiveis.length > 0 && (
-                            <select aria-label={textoR4("Professor da semana")} value={professorSemana?.id ?? ''}
-                                onChange={(e) => setProfessorSemanaId(Number(e.target.value))}>
-                                {professoresVisiveis.map((p) => <option key={p.id} value={p.id}>{p.nome}{todasUnidades && p.unidade_nome ? ' · ' + p.unidade_nome : ''}</option>)}
-                            </select>
-                        )}
-                        <label className={styles.seletorStatus}>
-                            <SlidersHorizontal />
-                            <select aria-label={textoR4("Filtrar por status da aula")} value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}>
-                                <option value="todos">{textoR4("Todos os status")}</option>
-                                {LISTA_STATUS_AULA_R4.map((status) => <option key={status.valor} value={status.valor}>{textoR4(status.rotulo)}</option>)}
-                            </select>
-                        </label>
+                    <div className={styles.resumo} aria-label="Resumo da agenda">
+                        <span><Calendar /> <b>{resumoAulas.size}</b> {resumoAulas.size === 1 ? 'aula' : 'aulas'}</span>
+                        <span data-cor="coral"><Ban /> <b>{resumoBloqueios.size}</b> {resumoBloqueios.size === 1 ? 'bloqueio' : 'bloqueios'}</span>
+                    </div>
+                    <div className={styles.controles + ' ' + styles.opcoesTopo}>
                         {!semana && temDatasIndividuais && (
                             <button type="button" className={styles.botao} onClick={() => setDatasPorProfessor({})}>
-                                <RotateCcw />{' ' + textoR4("Sincronizar datas")}</button>
+                                <RotateCcw /> Sincronizar datas</button>
                         )}
+                        <button type="button" className={styles.botao + ' transition-all duration-150 ease-out active:scale-[0.98]'}
+                            aria-haspopup="dialog" onClick={() => abrirOpcoes('exibicao')}><Settings2 /> Exibição</button>
+                        <button type="button" className={styles.botao + ' transition-all duration-150 ease-out active:scale-[0.98]'}
+                            aria-haspopup="dialog" onClick={() => abrirOpcoes('filtros')}><SlidersHorizontal /> Filtros</button>
+                        <div className={styles.periodo} role="group" aria-label="Navegação horizontal na grade">
+                            <button type="button" aria-label="Rolar grade para esquerda" disabled={!rolagem.anterior} onClick={() => moverGrade(-1)}><ChevronLeft /></button>
+                            <button type="button" aria-label="Rolar grade para direita" disabled={!rolagem.proximo} onClick={() => moverGrade(1)}><ChevronRight /></button>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <div className={styles.agenda} {...layout?.item("mapa_grade", "mapa_blocos", "Grade de horários")}>
-                <div className={styles.barraGrade}>
-                    <div>
-                        <h2>{semana ? textoR4("Visão semanal") : textoR4("Agenda por professor")}</h2>
-                        <p>{semana ? professorSemana?.nome || 'Nenhum professor' : formatarDataExtensoPT(dataGlobal)}</p>
-                    </div>
-                    <div className={styles.resumo} aria-label={textoR4("Resumo da agenda")}>
-                        <span><Calendar /> <b>{resumoAulas.size}</b> {resumoAulas.size === 1 ? textoR4("aula") : textoR4("aulas")}</span>
-                        <span data-cor="coral"><Ban /> <b>{resumoBloqueios.size}</b> {resumoBloqueios.size === 1 ? textoR4("bloqueio") : textoR4("bloqueios")}</span>
-                    </div>
-                    <div className={styles.controles}>
-                        <details className="relative z-30">
-                            <summary className={styles.botao + ' cursor-pointer list-none transition-colors duration-200 ease-in-out'}>Exibição</summary>
-                            <div className={styles.menuMapa + ' transition-all duration-150 ease-out starting:scale-95 starting:opacity-0'}>
-                                <button type="button" onClick={() => setNomeCompleto(!nomeCompleto)}>{nomeCompleto ? 'Exibir nome resumido' : 'Exibir nome completo'}</button>
-                                <button type="button" onClick={() => setCorAluno(!corAluno)}>{corAluno ? 'Exibir cor do status' : 'Exibir cor do aluno'}</button>
-                                <button type="button" onClick={() => void alternarApresentacao()}>{apresentacao ? 'Sair da tela cheia' : 'Tela cheia'}</button>
-                                <button type="button" onClick={() => setModoVisualizacao(semana ? 'dia' : 'semana')}>{semana ? 'Ver um dia' : 'Ver semana inteira'}</button>
-                                <button type="button" disabled={!colunas.length || copiando} onClick={() => void copiarMapa()}>{copiando ? 'Copiando…' : 'Copiar print da agenda'}</button>
-                            </div>
-                        </details>
-                        <details className="relative z-30">
-                            <summary className={styles.botao + ' cursor-pointer list-none transition-colors duration-200 ease-in-out'}>Filtros</summary>
-                            <div className={styles.menuMapa + ' transition-all duration-150 ease-out starting:scale-95 starting:opacity-0'}>
-                                <button type="button" onClick={() => { setModoVisualizacao('dia'); setOcultos([]); setManuais(null); setSomenteComAula(false); setBusca(''); }}>Todos professores</button>
-                                <button type="button" onClick={() => { setModoVisualizacao('dia'); setOcultos([]); setManuais(null); setSomenteComAula(true); setBusca(''); }}>Professores com aula</button>
-                                {(!ehProfessor || podeVerOutrasAgendas) && !apresentacao && <button type="button" onClick={() => {
-                                    setUnidadeManual(unidadeEndereco || 'todas');
-                                    setRascunhoManual(manuais ?? professoresVisiveis.filter((p) => !ocultos.includes(p.id)).map((p) => p.id));
-                                    dialogoManual.current?.showModal();
-                                }}>Seleção manual</button>}
-                                <label className="grid gap-1 px-2 py-1 text-xs">Status das aulas
-                                    <select value={filtroStatus} onChange={(e) => setFiltroStatus(e.target.value)}>
-                                        <option value="todos">Todos os status</option>
-                                        {LISTA_STATUS_AULA_R4.map((item) => <option key={item.valor} value={item.valor}>{item.rotulo}</option>)}
-                                    </select>
-                                </label>
-                            </div>
-                        </details>
-                        {onAlternarTelaCheiaAction && (
-                            <button type="button" className={styles.botao} onClick={onAlternarTelaCheiaAction}>
-                                {modoTelaCheia ? textoR4("Reduzir") : textoR4("Expandir")}
-                            </button>
-                        )}
-                        <div className={styles.periodo} role="group" aria-label={textoR4("Navegação horizontal na grade")}>
-                            <button type="button" aria-label={textoR4("Rolar grade para esquerda")} disabled={!rolagem.anterior} onClick={() => moverGrade(-1)}><ChevronLeft /></button>
-                            <button type="button" aria-label={textoR4("Rolar grade para direita")} disabled={!rolagem.proximo} onClick={() => moverGrade(1)}><ChevronRight /></button>
-                        </div>
-                    </div>
-                </div>
+                {apresentacao && <div className="flex justify-end px-2 py-1">
+                    <button type="button" className={styles.botao} onClick={() => void alternarApresentacao()}>Sair da tela cheia</button>
+                </div>}
                 {mensagemCopia && <p role="status" className="px-3 py-1 text-xs">{mensagemCopia}</p>}
                 {colunas.length === 0 ? (
                     <p className={styles.vazio}>{textoR4("Nenhum professor encontrado com os filtros atuais.")}</p>
@@ -1052,8 +1024,8 @@ export default function AbaMapaDia({
                                 </div>;
                             })}
                             <div ref={reguaRef} className={styles.horas} style={{ height: alturaGrade }}>
-                                {horariosGrade.map((minuto) => (
-                                    <div key={minuto} className={styles.hora} style={{ height: alturaSlot }}>
+                                {horasRegua.map((minuto) => (
+                                    <div key={minuto} className={styles.hora} style={{ height: posicao(inicioMapa + 60) }}>
                                         <b>{minutosParaHora(minuto)}</b>
                                     </div>
                                 ))}
@@ -1068,7 +1040,7 @@ export default function AbaMapaDia({
                                             aulas.some(({ aula, inicio, fim }) =>
                                                 obterMetaStatusR4(aula.status).ocupaHorario && minuto < fim && minuto + cfg.intervalo > inicio);
                                         return (
-                                            <div key={hora} className={styles.slot} data-cheio={ocupado}
+                                            <div key={hora} className={styles.slot} data-cheio={ocupado} data-fim-hora={(minuto + cfg.intervalo) % 60 === 0}
                                                 data-drop={alvoDrop === chaveSlot} style={{ height: alturaSlot }}
                                                 onDragOver={(e) => {
                                                     if (!aulaArrastando || ehProfessor || !podeAgendar) return;
@@ -1082,7 +1054,7 @@ export default function AbaMapaDia({
                                                 onDrop={(e) => soltarAulaNaCelula(e, prof, data, hora)}>
                                                 {!ocupado && (podeAgendar || ehProfessor) && (
                                                     <button data-fora-clipboard type="button"
-                                                        aria-label={`${ehProfessor ? 'Bloquear' : 'Agendar'} ${hora}, ${prof.nome}, ${formatarDiaCurtoPT(data)}`}
+                                                        aria-label={`${ehProfessor && !podeAgendar ? 'Bloquear' : 'Agendar'} ${hora}, ${prof.nome}, ${formatarDiaCurtoPT(data)}`}
                                                         onClick={() => abrirModalCriacao(ehProfessor && !podeAgendar ? 'bloqueio' : 'aula', prof.id, hora, data)}>
                                                         <Plus /><span>{hora}</span>
                                                     </button>
@@ -1102,6 +1074,8 @@ export default function AbaMapaDia({
                                     ))}
                                     {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
                                         const meta = obterMetaStatusR4(aula.status);
+                                        const cor = (corAluno && aula.cor_agenda) || cfg.status[meta.valor]?.cor;
+                                        const fundo = cor || FUNDOS_STATUS_MAPA_R4[meta.valor] || '#dadee5';
                                         return (
                                             <button type="button" key={aula.id} className={styles.aula + ' transition-colors duration-150 ease-out'}
                                                 title={`${aula.nome_aluno} · ${aula.materia} · ${formatarIntervaloCard(aula)} · ${aula.unidade_nome || ""} · ${meta.rotulo}`}
@@ -1109,8 +1083,9 @@ export default function AbaMapaDia({
                                                 data-status={meta.valor} data-dividida={totalFaixas > 1} data-arrastando={aulaArrastando?.id === aula.id}
                                                 aria-label={`${aula.nome_aluno}, ${aula.materia}, ${formatarIntervaloCard(aula)}, ${textoR4(meta.rotulo)}`}
                                                 style={{ top: posicao(inicio), height: posicao(fim) - posicao(inicio),
-                                                    '--event': (corAluno && aula.cor_agenda) || cfg.status[meta.valor]?.cor ||
-                                                        CORES_MAPA_R4[meta.valor] || (meta.valor !== 'agendado' ? CORES_STATUS_R4[meta.valor] : undefined),
+                                                    '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
+                                                    '--card-fundo': fundo,
+                                                    '--card-texto': textoSobreCorMapa(fundo),
                                                     left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` } as CSSProperties}
                                                 draggable={!ehProfessor && podeAgendar && meta.ocupaHorario}
                                                 onDragStart={(e) => iniciarArrasteAula(e, aula)}
@@ -1135,6 +1110,32 @@ export default function AbaMapaDia({
                     </div>
                 )}
             </div>
+
+            <dialog ref={dialogoOpcoes} aria-labelledby="r4-opcoes-mapa"
+                className={styles.selecaoMapa + ' ' + styles.modalOpcoes + ' transition-all duration-150 ease-out open:scale-100 open:opacity-100 motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}>
+                <header>
+                    <h2 id="r4-opcoes-mapa">{painelOpcoes === 'exibicao' ? 'Exibição' : 'Filtros'}</h2>
+                    <button type="button" aria-label="Fechar opções" onClick={() => dialogoOpcoes.current?.close()}><X size={18} /></button>
+                </header>
+                <div className={styles.listaOpcoes}>
+                    {painelOpcoes === 'exibicao' ? <>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => setNomeCompleto(!nomeCompleto))}>{nomeCompleto ? 'Exibir nome resumido' : 'Exibir nome completo'}</button>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => setCorAluno(!corAluno))}>{corAluno ? 'Exibir cor do status' : 'Exibir cor do aluno'}</button>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => void alternarApresentacao())}>Tela cheia</button>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => setModoVisualizacao(semana ? 'dia' : 'semana'))}>{semana ? 'Ver um dia' : 'Ver semana inteira'}</button>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" disabled={!colunas.length || copiando}
+                            onClick={() => aplicarOpcao(() => void copiarMapa())}>{copiando ? 'Copiando…' : 'Copiar print da agenda'}</button>
+                    </> : <>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => filtrarProfessores(false))}>Todos professores</button>
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => filtrarProfessores(true))}>Professores com aula</button>
+                        {(!ehProfessor || podeVerOutrasAgendas) && <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => {
+                            setUnidadeManual(unidadeEndereco || 'todas');
+                            setRascunhoManual(manuais ?? professoresVisiveis.filter((p) => !ocultos.includes(p.id)).map((p) => p.id));
+                            dialogoManual.current?.showModal();
+                        })}>Seleção manual</button>}
+                    </>}
+                </div>
+            </dialog>
 
             <dialog ref={dialogoManual} aria-labelledby="r4-selecao-professores"
                 className={styles.selecaoMapa + ' transition-all duration-150 ease-out open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0'}>
@@ -1697,9 +1698,6 @@ export default function AbaMapaDia({
                 onSucessoAction={onRecarregarDadosAction}
                 classes={classes}
             />
-
-            {arquivoAberto && <ArquivoAgendamentosR4 escuro={escuro} onFechar={() => setArquivoAberto(false)}
-                onSelecionar={(aula) => { setAulaSelecionada(aula); setArquivoAberto(false); }} />}
 
             <ModalDetalhesAulaR4
                 aula={aulaSelecionada}

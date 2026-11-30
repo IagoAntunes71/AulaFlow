@@ -1,4 +1,5 @@
 'use client';
+import ArquivoAgendamentosR4 from './ArquivoAgendamentosR4';
 import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -51,6 +52,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [revisao, setRevisao] = useState(0);
     const [visao, setVisao] = useState<'aulas' | 'financeiro'>('aulas');
     const [selecionadas, setSelecionadas] = useState<number[]>([]);
+    const [arquivoAberto, setArquivoAberto] = useState(false);
     const [editor, setEditor] = useState<AgendamentoAdmin | null>(null);
     const [novo, setNovo] = useState(false);
     const [campo, setCampo] = useState('');
@@ -303,6 +305,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 <div className={css.visoes} role="group" aria-label="Exibição">
                     <button type="button" className={transicaoAba} {...layout?.item("aba_aulas", "abas_recepcao", "Aulas")} aria-pressed={visao === 'aulas'} onClick={() => setVisao('aulas')}><TextoLayoutR4 id="aba_aulas" campo="titulo" texto="Aulas" /></button>
                     <button type="button" className={transicaoAba} {...layout?.item("aba_financeiro", "abas_recepcao", "Financeiro")} aria-pressed={visao === 'financeiro'} onClick={() => setVisao('financeiro')}><TextoLayoutR4 id="aba_financeiro" campo="titulo" texto="Financeiro" /></button>
+                    {podeEditar && <button type="button" className={transicaoAba} aria-haspopup="dialog"
+                        onClick={() => setArquivoAberto(true)}>Aulas excluídas</button>}
                 </div>
                 <div className={css.acoesPrincipais}>
                 <button type="button" className={transicaoAcao} onClick={() => setFinanceiroAberto(true)}>Pix e fechamento</button>
@@ -445,7 +449,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             ].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{dados && !dados.erro ? valor : '—'}</dd></div>)}</dl>
         </aside>
 
-        <ModalDetalhesAulaR4 aula={editor} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
+        {arquivoAberto && <ArquivoAgendamentosR4 escuro={escuro} onFechar={() => setArquivoAberto(false)}
+            onSelecionar={(aula) => { setArquivoAberto(false); setEditor(aula); }} />}
+        <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
             escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />
         <ModalNovoAgendamentoR4 aberto={novo} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}
             unidadeInicialId={Number(filtros.unidade) || unidades[0]?.id || 0} professorInicialId={0}
