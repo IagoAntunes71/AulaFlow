@@ -68,7 +68,8 @@ export async function POST(req: Request) {
         const confirmar = acao === 'confirmar';
         const aceitarCobranca = json || dados?.get('aceitarCobranca') === 'sim';
         const [, aulas] = await sql.transaction([
-            sql`SELECT set_config('r4.ator_agenda', 'Responsável · Botão do WhatsApp', true)`,
+            sql`SELECT set_config('r4.ator_agenda', 'Responsável · Botão do WhatsApp', true),
+                set_config('r4.cancelamento_datacrazy', ${json && !confirmar ? 'true' : 'false'}, true)`,
             sql`UPDATE agendamentos
                 SET status = ${confirmar ? sql`'confirmado'` : regra.status},
                     resposta_whatsapp_hash = CASE WHEN ${confirmar} THEN resposta_whatsapp_hash ELSE NULL END

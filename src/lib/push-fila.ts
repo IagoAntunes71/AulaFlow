@@ -14,8 +14,8 @@ export async function processarFilaPush(professorId?: number) {
         WITH lote AS (
             SELECT id FROM r4_push_avisos fila
             WHERE (tipo = 'chegada' OR (tipo = 'marcada' AND aulas_hoje + aulas_amanha > 0)
-                OR (${process.env.R4_PUSH_MUDANCAS_AULA === 'true'} AND agendamento_id IS NOT NULL
-                    AND tipo IN ('remarcada','cancelada'))) AND concluido_em IS NULL AND tentar_em <= now() AND tentativas < 4
+                OR (tipo = 'cancelada' AND agendamento_id IS NOT NULL
+                    AND deduplicacao LIKE 'cancelamento-datacrazy:%')) AND concluido_em IS NULL AND tentar_em <= now() AND tentativas < 4
                 AND criado_em > now() - interval '20 minutes'
                 AND (${professorId === undefined} OR (tipo = 'marcada' AND (
                     fila.professor_id = ${professorId ?? null} OR EXISTS (
@@ -56,23 +56,20 @@ export async function processarFilaPush(professorId?: number) {
             const horarios = [...new Set(dia.horarios as string[])];
             const proximos = horarios.slice(0, 5).join(', ');
             mensagem = `${dia.total} ${dia.total === 1 ? 'aula' : 'aulas'} na agenda · ${proximos}${horarios.length > 5 ? ' e mais' : ''}.`;
-        } else if (aviso.agendamento_id) {
+        } else if (aviso.tipo === 'cancelada') {
             const [aula] = await sql`
-                SELECT a.professor_id, a.excluido_em, a.status, u.nome AS unidade,
-                    to_char(a.data,'DD/MM') AS dia, to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS hora
+                SELECT u.nome AS unidade, to_char(a.data,'DD/MM') AS dia,
+                    to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS hora
                 FROM agendamentos a LEFT JOIN unidades u ON u.id = a.unidade_id
-                WHERE a.id = ${aviso.agendamento_id} AND a.versao_whatsapp = ${aviso.agenda_versao}`;
-            const cancelada = aula && (aula.excluido_em || ['cancelado','desmarcado_com_cobranca','desmarcado_sem_cobranca'].includes(aula.status));
-            if (!aula || (aviso.tipo === 'cancelada' ? !cancelada : cancelada ||
-                !['agendado','confirmado','reservado','pendente'].includes(aula.status))) {
+                WHERE a.id = ${aviso.agendamento_id} AND a.versao_whatsapp = ${aviso.agenda_versao}
+                    AND a.professor_id = ${aviso.professor_id} AND a.excluido_em IS NULL
+                    AND a.status IN ('desmarcado_com_cobranca','desmarcado_sem_cobranca')`;
+            if (!aula) {
                 await sql`UPDATE r4_push_avisos SET concluido_em = now() WHERE id = ${aviso.id}`;
                 return false;
             }
-            titulo = cancelada ? 'Aula cancelada' : Number(aula.professor_id) === Number(aviso.professor_id)
-                ? 'Aula atualizada na agenda' : 'Aula transferida para outro professor';
-            if (cancelada || Number(aula.professor_id) === Number(aviso.professor_id)) {
-                mensagem = [aula.dia, aula.hora, aula.unidade].filter(Boolean).join(' · ');
-            }
+            titulo = 'Aula cancelada pelo responsável';
+            mensagem = [aula.dia, aula.hora, aula.unidade].filter(Boolean).join(' · ');
         }
         const resultados = await Promise.allSettled(dispositivos.map((d) =>
             enviarPushEquipe(d, mensagem, `r4-${aviso.tipo}-${aviso.id}`, titulo)));

@@ -33,8 +33,11 @@ type Props = {
 const titulos: Record<Tela, string> = {
     detalhes: 'Detalhes do agendamento', editar: 'Editar agendamento', agenda: 'Editar agenda',
     observacoes: 'Observações', anexos: 'Anexos da aula', historico: 'Histórico do atendimento',
-    excluir: 'Excluir agendamento', feedback: 'Evolução da aula', historicoAluno: 'Histórico do aluno',
+    excluir: 'Excluir agendamento', feedback: 'Feedback da Aula', historicoAluno: 'Histórico do aluno',
 };
+type ConfirmacaoProfessor = 'realizar' | 'feedback';
+const transicaoConfirmacao = ' transition-all duration-150 ease-out active:scale-[0.98]';
+
 const nomesCampos: Record<string, string> = {
     professor_id: 'Professor', unidade_id: 'Unidade', aluno_id: 'Aluno', materia: 'Matéria',
     data: 'Data', hora_inicio: 'Início', hora_fim: 'Término', duracao_minutos: 'Duração',
@@ -107,6 +110,9 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     const [ocupado, setOcupado] = useState(false);
     const [carregando, setCarregando] = useState(true);
     const dialogo = useRef<HTMLDialogElement>(null);
+    const dialogoConfirmacao = useRef<HTMLDialogElement>(null);
+    const corpo = useRef<HTMLDivElement>(null);
+    const [confirmacao, setConfirmacao] = useState<ConfirmacaoProfessor | null>(null);
     const url = '/api/admin/agendamentos?id=' + inicial.id;
     const { cfg } = useOperacaoR4();
     const professor = roleUsuario === 'professor';
@@ -122,6 +128,16 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
         if (elemento && !elemento.open) elemento.showModal();
         return () => elemento?.close();
     }, []);
+
+    useEffect(() => {
+        const elemento = dialogoConfirmacao.current;
+        if (confirmacao && elemento && !elemento.open) elemento.showModal();
+        return () => elemento?.close();
+    }, [confirmacao]);
+
+    useEffect(() => {
+        if (corpo.current) corpo.current.scrollTop = 0;
+    }, [tela]);
 
     useEffect(() => {
         const controlador = new AbortController();
@@ -196,6 +212,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                     if (!res.ok) throw new Error();
                     const dados = await res.json();
                     setAula((anterior) => ({ ...anterior, ...dados.aula }));
+                    setPodeEditarFeedback(dados.podeEditarFeedback === true);
                     setHistorico(dados.historico);
                     setJornada(dados);
                     setLembrete(dados.lembrete);
@@ -236,13 +253,35 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     }
 
     const volta = tela === 'detalhes' || iniciarNoHistorico ? onFecharAction :
-        () => abrir((['agenda', 'observacoes', 'excluir'].includes(tela) || (tela === 'feedback' && !professor)) || (tela === 'anexos' && podeEditar) ? 'editar' : 'detalhes');
+        () => abrir(!professor && (['agenda', 'observacoes', 'excluir', 'feedback'].includes(tela) ||
+            (tela === 'anexos' && podeEditar)) ? 'editar' : 'detalhes');
     const desabilitado = ocupado || carregando;
+
+    const vaiEnviarFeedback = Boolean(jornada.evolucao?.destino);
+    const realizando = confirmacao === 'realizar';
+
+    function fecharConfirmacao() {
+        dialogoConfirmacao.current?.close();
+        setConfirmacao(null);
+    }
+
+    function confirmarAcao() {
+        if (!confirmacao || desabilitado) return;
+        fecharConfirmacao();
+        if (realizando) {
+            setTopicos(lerEvolucao(aula.feedback_professor || ''));
+            void salvar({ status: 'realizado' }, aula.feedback_professor?.trim()
+                ? 'Aula marcada como realizada. Você pode revisar o feedback ou voltar à agenda.'
+                : 'Aula marcada como realizada. Você pode preencher o feedback agora ou voltar e preencher depois.', 'feedback');
+        } else {
+            void salvar({ evolucao_topicos: topicos }, 'Feedback salvo.');
+        }
+    }
 
     return (
         <dialog ref={dialogo} className={css.dialogo} data-tema={escuro ? 'escuro' : 'claro'}
             data-lateral={tela === 'historico'} aria-labelledby="r4-detalhes-titulo"
-            onCancel={(e) => { e.preventDefault(); if (!ocupado) volta(); }}>
+            onCancel={(e) => { e.preventDefault(); if (!ocupado && !confirmacao) volta(); }}>
             <div className={css.interno}>
                 <header className={css.cabecalho}>
                     <span className={css.avatar}>{tela === 'detalhes' ? obterIniciais(aula.nome_aluno || 'R4') :
@@ -255,7 +294,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                     <button type="button" className={css.fechar} aria-label={textoR4("Fechar agendamento")} onClick={onFecharAction} disabled={ocupado}><X /></button>
                 </header>
 
-                <div className={css.corpo}>
+                <div ref={corpo} className={css.corpo}>
                     {erro && <p className={css.erro} role="alert">{erro}</p>}
                     {aviso && <p className={css.aviso} role="status">{aviso}</p>}
                     {tela === 'detalhes' && <>
@@ -265,7 +304,11 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                                 <label className={css.status} data-status={status}>
                                     <span className={css.ponto} />
                                     <select aria-label={textoR4("Status da aula")} value={status} disabled={desabilitado || Boolean(aula.excluido_em)}
-                                        onChange={(e) => void salvar({ status: e.target.value }, 'Status atualizado.')}>
+                                        onChange={(e) => {
+                                            const novoStatus = e.target.value;
+                                            if (professor && novoStatus === 'realizado') setConfirmacao('realizar');
+                                            else void salvar({ status: novoStatus }, 'Status atualizado.');
+                                        }}>
                                         {LISTA_STATUS_AULA_R4.filter((item) => item.valor === status || (cfg.status[item.valor]?.ativo && (!professor || item.valor === 'realizado')))
                                             .map((item) => <option key={item.valor} value={item.valor}
                                                 disabled={professor && item.valor !== 'realizado'}>{textoR4(item.rotulo)}</option>)}
@@ -320,11 +363,13 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                                         if (!ocupado) void salvar({ acao: 'iniciarAula' }, 'Início da aula registrado.');
                                     }} />
                                 )}
-                                <Linha titulo="Evolução da aula" icone={<MessageSquare />} onClick={() => abrir('feedback')} />
+                                <Linha titulo="Feedback da Aula" icone={<MessageSquare />} onClick={() => abrir('feedback')} />
                                 {aula.aluno_id && <Linha titulo="Histórico do aluno" icone={<History />} onClick={() => abrir('historicoAluno')} />}
                             </>}
                             {!professor && <Linha titulo={textoR4("Histórico do atendimento")} icone={<History />} onClick={() => abrir('historico')} />}
-                            {!podeEditar && (anexos.length > 0 || podeAnexar) && <Linha titulo={textoR4("Anexos da aula")} icone={<Paperclip />} onClick={() => abrir('anexos')} />}
+                            {professor && podeEditar && <Linha titulo={textoR4("Observações")}
+                                icone={<BookOpen />} onClick={() => abrir('observacoes')} />}
+                            {(professor || !podeEditar) && (anexos.length > 0 || podeAnexar) && <Linha titulo={textoR4("Anexos da aula")} icone={<Paperclip />} onClick={() => abrir('anexos')} />}
                         </div>
                     </>}
 
@@ -373,7 +418,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                     </section>}
                     {tela === 'feedback' && podeEditarFeedback && <form className={css.form} onSubmit={(e) => {
                         e.preventDefault();
-                        void salvar({ evolucao_topicos: topicos }, 'Evolução salva.');
+                        if (!desabilitado) setConfirmacao('feedback');
                     }}>
                         {TOPICOS_EVOLUCAO.map((titulo, indice) => <label key={titulo}>{titulo}
                             <textarea required value={topicos[indice]} rows={2}
@@ -383,12 +428,12 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         <button className={css.primario + ' transition-all duration-150 ease-out active:scale-[0.98] hover:brightness-110 hover:shadow-md'}
                             type="submit" disabled={desabilitado || !topicos.every((campo) => campo.trim()) ||
                                 montarEvolucao(topicos).length > 10000 || montarEvolucao(topicos) === aula.feedback_professor}>
-                            {jornada.evolucao?.destino ? 'Salvar e enviar evolução' : 'Salvar evolução'}
+                            {vaiEnviarFeedback ? 'Salvar e enviar feedback' : 'Salvar feedback'}
                         </button>
                     </form>}
                     {tela === 'feedback' && !podeEditarFeedback && <section className={css.nota}>
-                        <strong>Evolução da aula</strong>
-                        <p className="whitespace-pre-wrap">{aula.feedback_professor || 'O professor ainda não registrou uma evolução.'}</p>
+                        <strong>Feedback da Aula</strong>
+                        <p className="whitespace-pre-wrap">{aula.feedback_professor || 'O professor ainda não registrou feedback.'}</p>
                     </section>}
 
                     {tela === 'agenda' && <form className={css.form} onSubmit={salvarAgenda}>
@@ -474,7 +519,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                     </div>}
                 </div>
 
-                {(tela !== 'detalhes' || podeEditar || podeEditarFeedback) && <footer className={css.rodape}>
+                {(tela !== 'detalhes' || (!professor && (podeEditar || podeEditarFeedback))) && <footer className={css.rodape}>
                     {tela === 'detalhes' ? <><button type="button" className={css.primario} disabled={desabilitado} onClick={() => abrir('editar')}>
                         <Pencil />{' ' + textoR4("Editar agendamento")}</button>
                         {podeEditar && !professor && lembrete?.disponivel && status === 'agendado' && (
@@ -488,6 +533,38 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         onClick={aula.excluido_em ? onFecharAction : volta}><ArrowLeft /> {aula.excluido_em ? textoR4("Fechar") : textoR4("Voltar")}</button>}
                 </footer>}
             </div>
+            {confirmacao && (
+                <dialog ref={dialogoConfirmacao} className={css.dialogo + ' max-w-[400px] transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}
+                    data-tema={escuro ? 'escuro' : 'claro'} aria-labelledby="r4-confirmacao-aula-titulo"
+                    aria-describedby="r4-confirmacao-aula-descricao"
+                    onCancel={(e) => { e.preventDefault(); e.stopPropagation(); fecharConfirmacao(); }}>
+                    <div className={css.interno}>
+                        <header className={css.cabecalho}>
+                            <span className={css.icone} aria-hidden="true">{realizando ? <Calendar /> : <MessageSquare />}</span>
+                            <h2 id="r4-confirmacao-aula-titulo">
+                                {realizando ? 'Marcar aula como realizada?' : vaiEnviarFeedback ? 'Salvar e enviar o feedback?' : 'Salvar o feedback?'}
+                            </h2>
+                        </header>
+                        <div className={css.corpo}>
+                            <p id="r4-confirmacao-aula-descricao">
+                                {realizando
+                                    ? 'Após confirmar, o Feedback da Aula será aberto. Você pode preencher agora ou voltar e fazer isso depois.'
+                                    : vaiEnviarFeedback
+                                        ? 'O feedback será salvo na aula e enviado ao WhatsApp do responsável.'
+                                        : 'O feedback será salvo na aula. O envio por WhatsApp depende de um número válido no cadastro.'}
+                            </p>
+                        </div>
+                        <footer className={css.rodape}>
+                            <button type="button" className={css.secundario + transicaoConfirmacao}
+                                onClick={fecharConfirmacao}>Voltar</button>
+                            <button type="button" className={css.primario + transicaoConfirmacao + ' hover:brightness-110 hover:shadow-md'}
+                                disabled={desabilitado} onClick={confirmarAcao}>
+                                {realizando ? 'Marcar como realizada' : vaiEnviarFeedback ? 'Salvar e enviar' : 'Salvar feedback'}
+                            </button>
+                        </footer>
+                    </div>
+                </dialog>
+            )}
         </dialog>
     );
 }
