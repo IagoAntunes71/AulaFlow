@@ -1,11 +1,13 @@
 'use client';
+import FinanceiroAulaMapaR4 from './FinanceiroAulaMapaR4';
+import { CORES_MAPA_R4 } from '@/lib/visual-mapa';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowLeft, Bell, BookOpen, Building2, Calendar, ChevronRight, Clock3, GraduationCap, History, MessageSquare, Send, Paperclip, Pencil, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { ArrowLeft, Bell, BookOpen, Building2, Calendar, Check, ChevronDown, ChevronRight, Clock3, GraduationCap, History, MessageSquare, Send, Paperclip, Pencil, Trash2, User, Wallet, X } from 'lucide-react';
 import type { RoleSistema } from '@/lib/admin-auth';
 import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4 } from '@/lib/agenda-status-r4';
 import { filtrarMateriasVisiveis, formatarTelefone } from '@/lib/cliente-helpers';
@@ -15,7 +17,7 @@ import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, 
 import { lerEvolucao, montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
 import css from './DetalhesAula.module.css';
 
-type Tela = 'detalhes' | 'editar' | 'agenda' | 'observacoes' | 'anexos' | 'historico' | 'excluir' | 'feedback' | 'historicoAluno';
+type Tela = 'detalhes' | 'editar' | 'agenda' | 'observacoes' | 'anexos' | 'historico' | 'excluir' | 'feedback' | 'historicoAluno' | 'financeiro' | 'confirmacaoWhatsApp' | 'lembreteWhatsApp';
 type Anexo = { id: number; nome: string; tamanho: number };
 type Evento = { id: string; acao: string; responsavel: string; criado_em: string; campos: string[] };
 type Props = {
@@ -33,6 +35,7 @@ type Props = {
 const titulos: Record<Tela, string> = {
     detalhes: 'Detalhes do agendamento', editar: 'Editar agendamento', agenda: 'Editar agenda',
     observacoes: 'Observações', anexos: 'Anexos da aula', historico: 'Histórico do atendimento',
+    financeiro: 'Valores e financeiro', confirmacaoWhatsApp: 'Enviar confirmação', lembreteWhatsApp: 'Enviar lembrete',
     excluir: 'Excluir agendamento', feedback: 'Feedback da Aula', historicoAluno: 'Histórico do aluno',
 };
 type ConfirmacaoProfessor = 'realizar' | 'feedback';
@@ -119,9 +122,14 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     const podeEditar = !aula.excluido_em && podeOperacao(cfg, roleUsuario, 'agenda') && (!professor || acessoAgenda);
     const podeAnexar = !aula.excluido_em && podeOperacao(cfg, roleUsuario, 'anexos') && (!professor || acessoAnexo);
     const status = normalizarStatusAulaR4(aula.status);
+    const telaWhatsApp = tela === 'confirmacaoWhatsApp' || tela === 'lembreteWhatsApp';
+    const revisandoConfirmacao = tela === 'confirmacaoWhatsApp';
+    const corStatus = (valor: string) => cfg.status[valor]?.cor || CORES_MAPA_R4[valor];
+    const corPonto = (valor: string) => ({ '--ponto-status': corStatus(valor) } as CSSProperties);
+    const rotuloStatus = LISTA_STATUS_AULA_R4.find((item) => item.valor === status)?.rotulo || status;
     const destino = professores.find((p) => p.id === form.professor_id);
     const materias = materiasBase([...(destino ? filtrarMateriasVisiveis(destino.materias) : []), form.materia]);
-    const professoresUnidade = professores.filter((p) => (p.unidade_id === form.unidade_id || p.unidade_id === unidades.find((u) => u.id === form.unidade_id)?.unidade_presencial_id) && (p.ativo || p.id === aula.professor_id));
+    const professoresUnidade = professores.filter((p) => p.ativo || p.id === aula.professor_id);
 
     useEffect(() => {
         const elemento = dialogo.current;
@@ -175,6 +183,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
             });
             const dados = await resposta.json();
             if (!resposta.ok) throw new Error(dados.error);
+            setTela('detalhes');
             if (acao === 'enviarLembrete') {
                 setLembrete({ ...lembrete, ultimo: { estado: dados.estado } });
             } else {
@@ -237,6 +246,10 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
 
     function salvarAgenda(e: FormEvent) {
         e.preventDefault();
+        if (form.duracao_minutos < 10 || form.duracao_minutos > 300) {
+            setErro('A duração precisa ficar entre 10 e 300 minutos.');
+            return;
+        }
         const campos = { ...form, aluno_id: form.aluno_id && form.aluno_id !== aula.aluno_id ? form.aluno_id : undefined };
         void salvar(campos, 'Agendamento atualizado.', 'detalhes');
     }
@@ -253,7 +266,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     }
 
     const volta = tela === 'detalhes' || iniciarNoHistorico ? onFecharAction :
-        () => abrir(!professor && (['agenda', 'observacoes', 'excluir', 'feedback'].includes(tela) ||
+        () => abrir(!professor && (['agenda', 'observacoes', 'excluir', 'feedback', 'financeiro'].includes(tela) ||
             (tela === 'anexos' && podeEditar)) ? 'editar' : 'detalhes');
     const desabilitado = ocupado || carregando;
 
@@ -279,7 +292,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     }
 
     return (
-        <dialog ref={dialogo} className={css.dialogo} data-tema={escuro ? 'escuro' : 'claro'}
+        <dialog ref={dialogo} className={css.dialogo + ' transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'} data-tema={escuro ? 'escuro' : 'claro'}
             data-lateral={tela === 'historico'} aria-labelledby="r4-detalhes-titulo"
             onCancel={(e) => { e.preventDefault(); if (!ocupado && !confirmacao) volta(); }}>
             <div className={css.interno}>
@@ -289,7 +302,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                     <div>
                         {tela === 'detalhes' && <small>{textoR4("R4 ·") + ' '}{textoR4(titulos[tela])}</small>}
                         <h2 id="r4-detalhes-titulo">{tela === 'detalhes' ? aula.nome_aluno : textoR4(titulos[tela])}</h2>
-                        <p>{(tela === 'detalhes' ? [aula.serie_aluno, aula.colegio_aluno] : [aula.nome_aluno, rotuloMateriaAula(aula.materia, duracaoReal(aula))]).filter(Boolean).join(' · ')}</p>
+                        <p className={tela === 'detalhes' ? css.escola : undefined}>{(tela === 'detalhes' ? [aula.serie_aluno, aula.colegio_aluno] : [aula.nome_aluno, rotuloMateriaAula(aula.materia, duracaoReal(aula))]).filter(Boolean).join(' · ')}</p>
                     </div>
                     <button type="button" className={css.fechar} aria-label={textoR4("Fechar agendamento")} onClick={onFecharAction} disabled={ocupado}><X /></button>
                 </header>
@@ -298,22 +311,40 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                     {erro && <p className={css.erro} role="alert">{erro}</p>}
                     {aviso && <p className={css.aviso} role="status">{aviso}</p>}
                     {tela === 'detalhes' && <>
+                        {aula.observacoes?.trim() && <section className={css.observacao}>
+                            <div className="flex items-center justify-between gap-2">
+                                <strong className="flex items-center gap-2"><BookOpen size={15} /> Observações</strong>
+                                {podeEditar && <button type="button" aria-label="Editar observações" disabled={desabilitado}
+                                    className="rounded p-1 transition-colors duration-200 hover:bg-amber-500/15 active:scale-[0.98]"
+                                    onClick={() => abrir('observacoes')}><Pencil size={15} /></button>}
+                            </div>
+                            <p>{aula.observacoes}</p>
+                        </section>}
                         <section className={css.ficha}>
                             <div className={css.profissional}>
                                 <Dado icone={<GraduationCap />} cor="teal" titulo={textoR4("Professor")} valor={aula.professor_nome} />
-                                <label className={css.status} data-status={status}>
-                                    <span className={css.ponto} />
-                                    <select aria-label={textoR4("Status da aula")} value={status} disabled={desabilitado || Boolean(aula.excluido_em)}
-                                        onChange={(e) => {
-                                            const novoStatus = e.target.value;
-                                            if (professor && novoStatus === 'realizado') setConfirmacao('realizar');
-                                            else void salvar({ status: novoStatus }, 'Status atualizado.');
-                                        }}>
-                                        {LISTA_STATUS_AULA_R4.filter((item) => item.valor === status || (cfg.status[item.valor]?.ativo && (!professor || item.valor === 'realizado')))
-                                            .map((item) => <option key={item.valor} value={item.valor}
-                                                disabled={professor && item.valor !== 'realizado'}>{textoR4(item.rotulo)}</option>)}
-                                    </select>
-                                </label>
+                                <details className={css.statusDetalhe}>
+                                    <summary className={css.status + ' list-none transition-colors duration-200 ease-in-out'} style={corPonto(status)}
+                                        data-status={status} onClick={(e) => { if (desabilitado || aula.excluido_em) e.preventDefault(); }}>
+                                        <span className={css.ponto} />{textoR4(rotuloStatus)} <ChevronDown size={13} />
+                                    </summary>
+                                    <ul className={css.opcoesStatus + ' transition-all duration-150 ease-out starting:scale-95 starting:opacity-0'} aria-label="Alterar status da aula">
+                                        {LISTA_STATUS_AULA_R4.filter((item) => item.valor === status || (item.valor !== 'remanejado' && cfg.status[item.valor]?.ativo &&
+                                            (!professor || item.valor === 'realizado'))).map((item) => <li key={item.valor}>
+                                            <button type="button" style={corPonto(item.valor)} aria-current={item.valor === status}
+                                                disabled={desabilitado || Boolean(aula.excluido_em)}
+                                                className="transition-colors duration-200 ease-in-out"
+                                                onClick={(e) => {
+                                                    e.currentTarget.closest('details')?.removeAttribute('open');
+                                                    if (item.valor === status) return;
+                                                    if (professor && item.valor === 'realizado') setConfirmacao('realizar');
+                                                    else void salvar({ status: item.valor }, 'Status atualizado.');
+                                                }}>
+                                                <i aria-hidden="true" />{textoR4(item.rotulo)}{item.valor === status && <Check size={14} />}
+                                            </button>
+                                        </li>)}
+                                    </ul>
+                                </details>
                             </div>
                             <div className={css.grade}>
                                 <Dado icone={<Calendar />} cor="azul" titulo={textoR4("Data")} valor={formatarDataBR(aula.data)} />
@@ -334,14 +365,14 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                                     <div className="min-w-0">
                                         <strong className="block text-sm">Lembrete por WhatsApp</strong>
                                         <p className={css.mudo + ' text-xs'}>
-                                            {lembrete.destino ? '+55 ' + formatarTelefone(lembrete.destino.slice(2)) : 'Cadastre um WhatsApp válido para enviar.'}
+                                            {!lembrete.destino && 'Cadastre um WhatsApp válido para enviar.'}
                                         </p>
                                     </div>
                                 </div>
                                 {lembrete.destino && (
                                     <button type="button" disabled={ocupado}
                                         className={css.secundario + ' transition-all duration-150 ease-out active:scale-[0.98] hover:brightness-110 hover:shadow-md'}
-                                        onClick={() => void enviarWhatsApp('enviarLembrete')}>
+                                        onClick={() => abrir('lembreteWhatsApp')}>
                                         {enviandoWhatsApp === 'enviarLembrete' ? 'Enviando…' : 'Enviar lembrete'}
                                     </button>
                                 )}
@@ -353,7 +384,6 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                                 )}
                             </section>
                         )}
-                        {aula.observacoes && <section className={css.nota}><strong>{textoR4("Assuntos e observações")}</strong><p>{aula.observacoes}</p></section>}
                         <div className={css.lista}>
                             {professor && jornada.evolucao && <>
                                 {jornada.aulaIniciadaEm ? <p className={css.contato}>Aula iniciada às {new Intl.DateTimeFormat('pt-BR', {
@@ -377,8 +407,12 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         <div className={css.lista}>
                             {podeEditar && <>
                             <Linha titulo={textoR4("Editar agenda")} descricao={textoR4("Professor, unidade, aluno, matéria e horário")} icone={<Calendar />} onClick={() => abrir('agenda')} />
+                            {!professor && <Linha titulo="Valores e financeiro" descricao="Recebimento, cobrança e repasse"
+                                icone={<Wallet />} onClick={() => abrir('financeiro')} />}
                             <Linha titulo={textoR4("Observações")} descricao={textoR4("Assuntos e anotações da aula")} icone={<BookOpen />} onClick={() => abrir('observacoes')} />
                             <Linha titulo={textoR4("Anexos")} descricao={anexos.length ? anexos.length + ' arquivo(s)' : textoR4("Materiais, arquivos e documentos")} icone={<Paperclip />} onClick={() => abrir('anexos')} />
+                            {!professor && lembrete?.disponivel && lembrete.destino && status === 'agendado' && <Linha
+                                titulo="Enviar confirmação" descricao="WhatsApp com opções de resposta" icone={<Send />} onClick={() => abrir('confirmacaoWhatsApp')} />}
                             </>}
                             <Linha titulo={textoR4("Feedback da aula")}
                                 descricao={textoR4(podeEditarFeedback ? 'Registrar o feedback' : 'Consultar o feedback do professor')}
@@ -436,36 +470,69 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         <p className="whitespace-pre-wrap">{aula.feedback_professor || 'O professor ainda não registrou feedback.'}</p>
                     </section>}
 
+                    {tela === 'financeiro' && !professor && podeEditar && <FinanceiroAulaMapaR4 id={aula.id} onAtualizado={onAtualizadoAction} />}
+                    {telaWhatsApp && !professor && podeEditar && <div className={css.form}>
+                        <section className={css.contato + ' grid gap-2 rounded-xl border border-[var(--linha)]'}>
+                            <div className="flex justify-between gap-3"><span>Para</span><strong>{aula.nome_responsavel || aula.nome_aluno}</strong></div>
+                            <div className="flex justify-between gap-3"><span>WhatsApp</span><strong>{lembrete?.destino ? '+55 ' + formatarTelefone(lembrete.destino.slice(2)) : 'Sem número válido'}</strong></div>
+                        </section>
+                        <section className={css.previaMensagem} aria-label="Resumo da mensagem">
+                            <p><strong>{revisandoConfirmacao ? 'Confirmação de aula' : 'Lembrete de aula'}</strong></p>
+                            <p>{aula.nome_aluno}</p>
+                            <p>{formatarDataBR(aula.data)} · {aula.hora_inicio?.slice(0,5)}</p>
+                            <p>{rotuloMateriaAula(aula.materia, duracaoReal(aula))} · {aula.unidade_nome}</p>
+                            {revisandoConfirmacao && <div className="flex flex-wrap gap-2 border-t border-current/15 pt-2 text-xs font-semibold">
+                                <span>Confirmar aula</span><span>Cancelar aula</span>
+                            </div>}
+                        </section>
+                        <p className={css.mudo + ' text-xs'}>Resumo do envio. O texto e os botões seguem a automação configurada.</p>
+                        <button type="button" className={css.primario + transicaoConfirmacao + ' w-full hover:brightness-110 hover:shadow-md'}
+                            disabled={desabilitado || !lembrete?.destino}
+                            onClick={() => void enviarWhatsApp(revisandoConfirmacao ? 'enviarConfirmacao' : 'enviarLembrete')}>
+                            <Send /> {enviandoWhatsApp ? 'Enviando…' : 'Enviar agora'}
+                        </button>
+                    </div>}
+
                     {tela === 'agenda' && <form className={css.form} onSubmit={salvarAgenda}>
-                        <label>{textoR4("Aluno")}<select value={form.aluno_id} onChange={(e) => setForm({ ...form, aluno_id: Number(e.target.value) })}>
-                            <option value={aula.aluno_id ?? 0}>{aula.nome_aluno}{' ' + textoR4("(atual)")}</option>
-                            {alunos.filter((a) => a.id !== aula.aluno_id).map((a) =>
-                                <option value={a.id} key={a.id}>{a.nome_aluno}{a.colegio_nome ? ' · ' + a.colegio_nome : ''}</option>)}
-                        </select></label>
-                        <label>{textoR4("Unidade")}<select required value={form.unidade_id} onChange={(e) =>
-                            setForm({ ...form, unidade_id: Number(e.target.value), professor_id: 0, materia: '' })}>
-                            {unidades.filter((u) => u.ativa || u.id === aula.unidade_id).map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
-                        </select></label>
-                        <label>{textoR4("Professor")}<select required value={form.professor_id || ''} onChange={(e) => {
+                        <label className={css.seletorAgenda}><span><GraduationCap size={16} /> {textoR4("Professor")}</span><select className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" required value={form.professor_id || ''} onChange={(e) => {
                             const p = professores.find((item) => item.id === Number(e.target.value));
                             const opcoes = p ? materiasBase(filtrarMateriasVisiveis(p.materias)) : [];
-                            setForm({ ...form, professor_id: p?.id ?? 0, materia: opcoes.includes(form.materia) ? form.materia : opcoes[0] || '' });
+                            setForm({ ...form, professor_id: p?.id ?? 0,
+                                unidade_id: p && ![form.unidade_id, unidades.find((u) => u.id === form.unidade_id)?.unidade_presencial_id].includes(p.unidade_id) ? p.unidade_id : form.unidade_id,
+                                materia: opcoes.includes(form.materia) ? form.materia : opcoes[0] || '' });
                         }}>
                             <option value="" disabled>{textoR4("Selecione um professor")}</option>
                             {professoresUnidade.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
                         </select></label>
-                        <label>{textoR4("Matéria")}<select required value={form.materia}
+                        <label className={css.seletorAgenda}><span><User size={16} /> {textoR4("Aluno")}</span><select className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" value={form.aluno_id} onChange={(e) => setForm({ ...form, aluno_id: Number(e.target.value) })}>
+                            <option value={aula.aluno_id ?? 0}>{aula.nome_aluno}{' ' + textoR4("(atual)")}</option>
+                            {alunos.filter((a) => a.id !== aula.aluno_id).map((a) =>
+                                <option value={a.id} key={a.id}>{a.nome_aluno}{a.colegio_nome ? ' · ' + a.colegio_nome : ''}</option>)}
+                        </select></label>
+                        <label className={css.seletorAgenda}><span><BookOpen size={16} /> {textoR4("Matéria")}</span><select className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" required value={form.materia}
                             onChange={(e) => setForm({ ...form, materia: e.target.value })}>
                             <option value="" disabled>Selecione a matéria</option>
                             {materias.map((materia) => <option key={materia} value={materia}>{materia}</option>)}
                         </select></label>
-                        <div className={css.campos}>
-                            <label>{textoR4("Data")}<input required type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} /></label>
-                            <label>{textoR4("Início")}<input required type="time" value={form.hora_inicio} onChange={(e) => setForm({ ...form, hora_inicio: e.target.value })} /></label>
-                            <label>{textoR4("Duração (min)")}<input required type="number" min={10} max={300} value={form.duracao_minutos}
-                                onChange={(e) => setForm({ ...form, duracao_minutos: Number(e.target.value) })} /></label>
+                        <label className={css.seletorAgenda}><span><Building2 size={16} /> {textoR4("Unidade")}</span><select className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" required value={form.unidade_id} onChange={(e) =>
+                            setForm({ ...form, unidade_id: Number(e.target.value), professor_id: destino &&
+                                [Number(e.target.value), unidades.find((u) => u.id === Number(e.target.value))?.unidade_presencial_id].includes(destino.unidade_id) ? form.professor_id : 0 })}>
+                            {unidades.filter((u) => u.ativa || u.id === aula.unidade_id).map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                        </select></label>
+                        <div className="grid gap-3 rounded-xl border border-[var(--linha)] p-3">
+                            <div className="grid grid-cols-2 gap-2">
+                                <label>{textoR4("Data")}<input required type="date" value={form.data} onChange={(e) => setForm({ ...form, data: e.target.value })} /></label>
+                                <label>{textoR4("Início")}<input required type="time" value={form.hora_inicio} onChange={(e) => setForm({ ...form, hora_inicio: e.target.value })} /></label>
+                            </div>
+                            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                                <label>Horas<input aria-label="Horas de duração" type="number" min={0} max={5} value={Math.floor(form.duracao_minutos / 60)}
+                                    onChange={(e) => setForm({ ...form, duracao_minutos: Number(e.target.value) * 60 + form.duracao_minutos % 60 })} /></label>
+                                <label>Minutos<input aria-label="Minutos de duração" type="number" min={0} max={59} value={form.duracao_minutos % 60}
+                                    onChange={(e) => setForm({ ...form, duracao_minutos: Math.floor(form.duracao_minutos / 60) * 60 + Number(e.target.value) })} /></label>
+                                <output className="whitespace-nowrap rounded-lg px-2 py-2 font-semibold">{form.duracao_minutos} min</output>
+                            </div>
                         </div>
-                        <button className={css.primario} type="submit" disabled={desabilitado}>{textoR4("Salvar alterações")}</button>
+                        <button className={css.primario + transicaoConfirmacao + ' w-full hover:brightness-110 hover:shadow-md'} type="submit" disabled={desabilitado}>{textoR4("Salvar alterações")}</button>
                     </form>}
 
                     {tela === 'observacoes' && <form className={css.form} onSubmit={(e) => {
@@ -525,7 +592,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         {podeEditar && !professor && lembrete?.disponivel && status === 'agendado' && (
                             <button type="button" disabled={ocupado || !lembrete.destino}
                                 className={css.secundario + ' transition-all duration-150 ease-out active:scale-[0.98] hover:brightness-110 hover:shadow-md'}
-                                onClick={() => void enviarWhatsApp('enviarConfirmacao')}>
+                                onClick={() => abrir('confirmacaoWhatsApp')}>
                                 <Send /> {enviandoWhatsApp === 'enviarConfirmacao' ? 'Enviando…' : textoR4("Enviar confirmação")}
                             </button>
                         )}

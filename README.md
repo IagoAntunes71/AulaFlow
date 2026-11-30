@@ -155,3 +155,10 @@ Use dois bancos de teste, um com o cenário fictício e outro vazio, e conexões
 
 3. Consulte os mesmos IDs nos dois bancos e compare o feedback, a situação financeira e a auditoria. Compare também o tamanho e o hash do anexo com `SELECT id, agendamento_id, tamanho, md5(conteudo) FROM r4_agendamento_anexos ORDER BY id;`. Abra a aula no ambiente restaurado, baixe o anexo e confira o arquivo. Registre o tempo medido e o ID do backup usado.
 4. A agenda depende também da configuração do ambiente, como segredos de sessão, CRM e push. Registre onde essas configurações são administradas para recriá-las durante a recuperação em ambiente autorizado. O CSV serve para consulta e portabilidade. Use o dump para reconstruir o banco.
+
+## Mapa do Dia — exibição, pagamentos e recorrência
+
+1. Execute `migrations/011-mapa-do-dia.sql` depois da migração 010 e antes do deploy. Depois de extrair o pacote, use `npm ci` para instalar a dependência usada para copiar a imagem da grade.
+2. Em **Exibição**, alterne entre nomes completos e resumidos e entre cor do status e cor do aluno. Configure a cor pela ficha do aluno em **Alunos → Perfil**. Se o aluno não tiver cor própria, a cor de status será usada. **Copiar print da agenda** copia as colunas exibidas, inclusive as que estiverem fora da área visível por rolagem. Use HTTPS ou localhost em um navegador que aceite copiar imagens e permita acesso à área de transferência.
+3. Em **Editar agendamento → Valores e financeiro**, uma baixa de cobrança usa o mesmo fluxo de Pix e fechamento. Confira as aulas listadas e informe referência e data do pagamento. Para aula pós-paga avulsa, a baixa entra na Recepção e a aula fica fora do próximo fechamento. Aulas pré-pagas sem cobrança usam o fluxo de Pix e créditos. Valores e repasses exibidos seguem a regra vigente.
+4. Ao criar uma recorrência, escolha a frequência e o final, ou preencha até as próximas 52 semanas. Revise as datas livres e os conflitos e confirme as datas disponíveis. A Agenda revalida os horários no momento do salvamento. Para novos períodos, crie e revise outra série.

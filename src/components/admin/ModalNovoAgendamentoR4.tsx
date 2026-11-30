@@ -6,6 +6,8 @@ import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
+import { adicionarDiasISO } from '@/lib/horarios-reforco';
+import type { RecorrenciaMapa, ConflitoMapa } from '@/lib/recorrencia-mapa';
 import { useEffect, useId, useState } from 'react';
 import { Ban, CalendarPlus, Check, Plus, Search, UserPlus, X } from 'lucide-react';
 import { RoleSistema } from '@/lib/admin-auth';
@@ -78,6 +80,11 @@ export default function ModalNovoAgendamentoR4({
     const [duracaoMinutos, setDuracaoMinutos] = useState<number>(40);
     const [reservaSemCobertura, setReservaSemCobertura] = useState(false);
     const [recorrencia, setRecorrencia] = useState<number>(1);
+    const [modoRecorrencia, setModoRecorrencia] = useState<RecorrenciaMapa['modo']>('unica');
+    const [diasRecorrencia, setDiasRecorrencia] = useState<number[]>([]);
+    const [ateRecorrencia, setAteRecorrencia] = useState('');
+    const [anoRecorrencia, setAnoRecorrencia] = useState(false);
+    const [revisaoDatas, setRevisaoDatas] = useState<{ chave: string; livres: string[]; conflitos: ConflitoMapa[] } | null>(null);
     const [buscaAluno, setBuscaAluno] = useState<string>('');
     const [alunoId, setAlunoId] = useState<number>(0);
     const [alunosAdicionais, setAlunosAdicionais] = useState<number[]>([]);
@@ -217,6 +224,34 @@ export default function ModalNovoAgendamentoR4({
     const chaveBloqueio = JSON.stringify([professorId, data, hora, minuto, totalMinutos, recorrencia, tituloBloqueio, descricaoBloqueio]);
     const excecaoAtual = modo === 'bloqueio' && excecao?.chave === chaveBloqueio ? excecao : null;
 
+    const parametrosAula = {
+        unidade_id: unidadeId,
+        professor_id: professorId,
+        aluno_id: cadastroRapido ? null : alunoId,
+        alunos_adicionais: cadastroRapido ? [] : alunosAdicionais,
+        novo_aluno: cadastroRapido
+            ? {
+                nome_aluno: novoAlunoNome,
+                responsavel_nome: novoRespNome,
+                telefone: novoTelefone,
+                colegio_id: criarColegio ? null : Number(colegioId),
+                novo_colegio: criarColegio ? novoColegio.trim() : null,
+                serie: novoSerie,
+            }
+            : null,
+        materia,
+        data,
+        hora_inicio: `${hora}:${minuto}`,
+        duracao_minutos: totalMinutos,
+        status: 'agendado',
+        acompanhamento,
+        reservaSemCobertura,
+        recorrencia: { modo: modoRecorrencia, dias: diasRecorrencia,
+            ate: anoRecorrencia ? adicionarDiasISO(data, 364) : ateRecorrencia },
+    };
+    const chaveAula = JSON.stringify(parametrosAula);
+    const revisaoAtual = revisaoDatas?.chave === chaveAula ? revisaoDatas : null;
+
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
         setErro(null);
@@ -265,35 +300,25 @@ export default function ModalNovoAgendamentoR4({
                     return;
                 }
             } else {
+                const dados = parametrosAula;
+                const verificar = modoRecorrencia !== 'unica' && !revisaoAtual;
                 const res = await fetch('/api/admin/agendamentos', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        unidade_id: unidadeId,
-                        professor_id: professorId,
-                        aluno_id: cadastroRapido ? null : alunoId,
-                        alunos_adicionais: cadastroRapido ? [] : alunosAdicionais,
-                        novo_aluno: cadastroRapido
-                            ? {
-                                nome_aluno: novoAlunoNome,
-                                responsavel_nome: novoRespNome,
-                                telefone: novoTelefone,
-                                colegio_id: criarColegio ? null : Number(colegioId),
-                                novo_colegio: criarColegio ? novoColegio.trim() : null,
-                                serie: novoSerie,
-                            }
-                            : null,
-                        materia,
-                        data,
-                        hora_inicio: horaFormatada,
-                        duracao_minutos: totalMinutos,
-                        status: 'agendado',
-                        acompanhamento,
-                        reservaSemCobertura,
-                        recorrencia_semanas: recorrencia,
-                    }),
+                    body: JSON.stringify({ ...dados, acao: verificar ? 'preverRecorrencia' : undefined,
+                        datas_confirmadas: revisaoAtual?.livres }),
                 });
                 const json = await res.json();
+                if (modoRecorrencia !== 'unica' && (verificar && res.ok || Array.isArray(json.conflitos))) {
+                    const conflitos: ConflitoMapa[] = [
+                        ...(revisaoAtual?.conflitos ?? []).filter((anterior) => !json.conflitos.some((item: ConflitoMapa) => item.data === anterior.data)),
+                        ...json.conflitos,
+                    ];
+                    setRevisaoDatas({ chave: chaveAula, conflitos, livres: (json.livres ?? revisaoAtual?.livres ?? [])
+                        .filter((dia: string) => !conflitos.some((item) => item.data === dia)) });
+                    if (json.error) setErro(json.error);
+                    return;
+                }
                 if (!res.ok) {
                     setErro(json.error || 'Erro ao agendar aula.');
                     return;
@@ -302,6 +327,8 @@ export default function ModalNovoAgendamentoR4({
 
             await onSucessoAction();
             onFecharAction();
+        } catch {
+            setErro('Não foi possível consultar ou salvar a agenda.');
         } finally {
             setSalvando(false);
         }
@@ -680,29 +707,62 @@ export default function ModalNovoAgendamentoR4({
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3">
-                        <span className={`text-xs font-semibold ${clsSubtexto}`}>{textoR4("Recorrência")}</span>
-                        <select
-                            value={recorrencia}
-                            onChange={(e) => setRecorrencia(Number(e.target.value))}
-                            className={`border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                        >
-                            <option value={1}>{textoR4("Não se repete")}</option>
-                            <option value={2}>{textoR4("Repetir semanalmente (2 semanas)")}</option>
-                            <option value={4}>{textoR4("Repetir semanalmente (4 semanas)")}</option>
-                            <option value={8}>{textoR4("Repetir semanalmente (8 semanas)")}</option>
-                            {modo !== 'bloqueio' && [12, 26, 52].map((semanas) =>
-                                <option key={semanas} value={semanas}>Repetir semanalmente ({semanas} semanas)</option>)}
+                    {modo === 'bloqueio' ? <label className="flex items-center justify-between gap-3 text-xs">
+                        Recorrência
+                        <select value={recorrencia} onChange={(e) => setRecorrencia(Number(e.target.value))}
+                            className={`border rounded-xl p-2 ${clsInput}`}>
+                            {[1, 2, 4, 8].map((n) => <option key={n} value={n}>{n === 1 ? 'Não se repete' : `Semanalmente por ${n} semanas`}</option>)}
                         </select>
-                    </div>
-
-                    {modo === 'aula' && !ehProfessor && recorrencia === 1 && (
+                    </label> : <section className={`space-y-3 rounded-xl border p-3 ${clsSubCard}`}>
+                        <label className="flex items-center justify-between gap-3 text-sm">Recorrência
+                            <select aria-label="Recorrência" value={modoRecorrencia} onChange={(e) => {
+                                setModoRecorrencia(e.target.value as RecorrenciaMapa['modo']);
+                                if (!ateRecorrencia || ateRecorrencia < data) setAteRecorrencia(adicionarDiasISO(data, 28));
+                                if (!diasRecorrencia.length) setDiasRecorrencia([new Date(data + 'T12:00:00Z').getUTCDay()]);
+                            }} className={`rounded-xl border p-2 transition-all duration-150 focus:ring-2 focus:ring-sky-500/30 ${clsInput}`}>
+                                <option value="unica">Não se repete</option>
+                                <option value="diaria">Todos os dias</option>
+                                <option value="semanal">Toda {data ? new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(new Date(data + 'T12:00:00Z')) : 'semana'}</option>
+                                <option value="uteis">Dias úteis (seg–sex)</option>
+                                <option value="personalizada">Personalizar…</option>
+                            </select>
+                        </label>
+                        {modoRecorrencia === 'personalizada' && <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold">Repetir em</span>
+                            {['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((dia, i) => <button key={dia} type="button"
+                                aria-pressed={diasRecorrencia.includes(i)}
+                                className="rounded-full border px-2.5 py-1.5 text-xs transition-colors duration-200 ease-in-out aria-pressed:bg-sky-700 aria-pressed:text-white"
+                                onClick={() => setDiasRecorrencia((antes) => antes.includes(i) ? antes.filter((n) => n !== i) : [...antes, i])}>{dia}</button>)}
+                        </div>}
+                        {modoRecorrencia !== 'unica' && <>
+                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={anoRecorrencia}
+                                onChange={(e) => setAnoRecorrencia(e.target.checked)} /> Preencher as próximas 52 semanas</label>
+                            {!anoRecorrencia && <label className="flex items-center justify-between gap-3 text-sm">Terminar em
+                                <input type="date" required min={data} max={adicionarDiasISO(data,364)} value={ateRecorrencia}
+                                    onChange={(e) => setAteRecorrencia(e.target.value)} className={`rounded-lg border p-2 ${clsInput}`} />
+                            </label>}
+                        </>}
+                    </section>}
+                    {modo === 'aula' && !ehProfessor && modoRecorrencia === 'unica' && (
                         <label className="flex items-center gap-2 text-sm">
                             <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)}
                                 className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" />
                             Autorizar reserva sem cobertura se a aula for pré-paga
                         </label>
                     )}
+                    {modo === 'aula' && revisaoAtual && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`} aria-label="Revisão da recorrência">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <strong>{revisaoAtual.livres.length} {revisaoAtual.livres.length === 1 ? 'data disponível' : 'datas disponíveis'}</strong>
+                            <button type="button" disabled={salvando} className="text-xs underline transition-all duration-150 active:scale-[0.98]"
+                                onClick={() => { setRevisaoDatas(null); setErro(null); }}>Alterar ou consultar de novo</button>
+                        </div>
+                        <p className="max-h-24 overflow-auto text-xs">{revisaoAtual.livres.map(formatarDataBR).join(' · ') || 'Altere o horário ou os dias da semana para tentar novamente.'}</p>
+                        {revisaoAtual.conflitos.length > 0 && <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 text-sm">
+                            <strong>Datas em conflito não serão criadas</strong>
+                            <ul className="max-h-32 overflow-auto">{revisaoAtual.conflitos.map(({ data, motivo }) =>
+                                <li key={data + motivo}>{formatarDataBR(data)} · {motivo}</li>)}</ul>
+                        </div>}
+                    </section>}
                     {excecaoAtual && !solicitado && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`}>
                         <strong>Aulas afetadas</strong>
                         <AulasAfetadas aulas={excecaoAtual.aulas} />
@@ -722,7 +782,7 @@ export default function ModalNovoAgendamentoR4({
                         >{textoR4("Cancelar")}</button>
                         <button
                             type="submit"
-                            disabled={salvando || solicitado}
+                            disabled={salvando || (modo === 'aula' && revisaoAtual?.livres.length === 0) || solicitado}
                             className={`active:scale-[0.98] transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md px-5 py-2.5 rounded-xl text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-md ${
                                 modo === 'bloqueio'
                                     ? 'bg-[#C24124] hover:bg-[#D14D30]'
@@ -738,7 +798,8 @@ export default function ModalNovoAgendamentoR4({
                                 ? textoR4("Salvando...")
                                 : modo === 'bloqueio'
                                     ? excecaoAtual ? "Solicitar exceção" : textoR4("Salvar Bloqueio")
-                                    : textoR4("Criar Atendimento")}
+                                    : modoRecorrencia === 'unica' ? textoR4("Criar Atendimento")
+                                        : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
                         </button>
                     </div>
                 </form>

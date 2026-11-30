@@ -62,10 +62,18 @@ function Campo({ nome, name, valor, tipo = 'text', bloqueado = false }: { nome: 
 }
 
 function DadosEscolares({ aluno, bloqueado }: { aluno?: Aluno; bloqueado?: boolean }) {
+    const [usarCor, setUsarCor] = useState(Boolean(aluno?.cor_agenda));
     return <>
         <Campo nome="Nome completo" name="nome_aluno" valor={aluno?.nome_aluno} bloqueado={bloqueado} />
         <Campo nome="Colégio" name="colegio_nome" valor={aluno?.colegio_nome} bloqueado={bloqueado} />
         <label>Série<input name="serie" list="series-ficha-r4" defaultValue={aluno?.serie || ''} disabled={bloqueado} /></label>
+        {aluno && <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={usarCor} disabled={bloqueado}
+                className="transition-colors duration-200 ease-in-out" onChange={(e) => setUsarCor(e.target.checked)} /> Usar cor no Mapa do Dia</label>
+            {usarCor ? <input type="color" aria-label="Cor do aluno na agenda" name="cor_agenda" defaultValue={aluno.cor_agenda || '#38bda9'}
+                disabled={bloqueado} className="h-9 w-14 rounded-lg transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" />
+                : <input type="hidden" name="cor_agenda" value="" />}
+        </div>}
         <datalist id="series-ficha-r4">{SERIES_ESCOLARES.map((serie) => <option key={serie} value={serie} />)}</datalist>
     </>;
 }

@@ -154,3 +154,41 @@
 }
 .rodape button { flex: 1 1 155px; }
 .rodape button:only-child { flex: 0 1 auto; }
+
+.cabecalho .escola { margin-top: 4px; color: var(--texto); font-size: 13px; font-weight: 650; }
+.ficha:has(.statusDetalhe) { overflow: visible; }
+.statusDetalhe { position: relative; margin: 0; }
+.statusDetalhe summary { cursor: pointer; white-space: nowrap; }
+.statusDetalhe summary::-webkit-details-marker { display: none; }
+.statusDetalhe .status { color: var(--texto); border-color: color-mix(in srgb, var(--ponto-status, var(--teal)) 65%, var(--linha)); }
+.statusDetalhe .ponto { color: var(--ponto-status, #1496a1); }
+.opcoesStatus {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 5px);
+    right: 0;
+    width: max-content;
+    min-width: 10rem;
+    max-width: 75vw;
+    list-style: none;
+    padding: 5px;
+    border: 1px solid var(--linha);
+    border-radius: 11px;
+    background: var(--painel);
+    box-shadow: 0 10px 24px #0003;
+}
+.opcoesStatus button { display: flex; align-items: center; gap: 7px; width: 100%; border-radius: 6px; padding: 7px; text-align: left; font-size: 12px; }
+.opcoesStatus button:is(:hover,[aria-current='true']) { background: var(--fundo); }
+.opcoesStatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--ponto-status, #1496a1); flex: none; }
+.opcoesStatus svg { margin-left: auto; }
+.observacao { border: 1px solid #d6a11a66; background: color-mix(in srgb, #eebd38 15%, var(--painel)); padding: 10px 12px; border-radius: 11px; }
+.observacao strong { color: #8b5a00; }
+.dialogo[data-tema='escuro'] .observacao strong { color: #f6cf64; }
+.observacao p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.form .seletorAgenda { display: grid; grid-template-columns: 6.55rem minmax(0,1fr); align-items: center; padding: 5px; border: 1px solid var(--linha); border-radius: 10px; }
+.seletorAgenda span { display: flex; align-items: center; gap: 5px; padding-left: 4px; font-size: 12px; }
+.seletorAgenda span svg { flex: none; color: var(--verde); }
+.previaMensagem, .financeiroBloco { display: grid; gap: 9px; border: 1px solid var(--linha); border-radius: 12px; padding: 12px; }
+.previaMensagem { background: color-mix(in srgb, #38b97a 14%, var(--painel)); }
+.financeiroBloco header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--linha); }
+.financeiroBloco:first-of-type { background: color-mix(in srgb, #0e96a6 9%, var(--painel)); }

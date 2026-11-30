@@ -280,16 +280,17 @@ export async function POST(req: Request) {
     try {
         const cfg = await lerOperacaoR4();
         if (sessao.role === 'professor' || !podeOperacao(cfg, sessao.role, 'agenda')) return erro('Sem permissão para editar lançamentos.', 403);
-        const { ids, campo, valor } = await req.json();
+        const { ids, campo, valor, somenteAulaDesvinculada } = await req.json();
         const campos = ['categoria', 'convenio', 'evento', 'entrada', 'saida'] as const;
         if (!Array.isArray(ids) || !ids.length || ids.length > 5000 ||
             ids.some((id) => !Number.isSafeInteger(id) || id <= 0) ||
             !campos.includes(campo) || typeof valor !== 'string' || valor.length > 100 ||
+            (somenteAulaDesvinculada === true && (ids.length !== 1 || campo !== 'entrada' || valor !== 'baixado')) ||
             (['entrada', 'saida'].includes(campo) && !['pendente', 'baixado', 'isento'].includes(valor))) {
             return erro('Confira o campo e as aulas selecionadas.', 400);
         }
         await garantirHistoricoAgendamento();
-        const [resultado] = await sql`
+        const comandos = sql`
             WITH afetados AS (
                 INSERT INTO r4_recepcao_registros (agendamento_id, categoria, convenio, evento, entrada, saida, atualizado_por)
                 SELECT id, CASE WHEN ${campo} = 'categoria' THEN ${valor} ELSE '' END,
@@ -297,7 +298,13 @@ export async function POST(req: Request) {
                     CASE WHEN ${campo} = 'evento' THEN ${valor} ELSE '' END,
                     CASE WHEN ${campo} = 'entrada' THEN ${valor} ELSE 'pendente' END,
                     CASE WHEN ${campo} = 'saida' THEN ${valor} ELSE 'pendente' END, ${sessao.nome}
-                FROM agendamentos WHERE id = ANY(${ids}::bigint[]) AND excluido_em IS NULL
+                FROM agendamentos a WHERE id = ANY(${ids}::bigint[]) AND excluido_em IS NULL
+                  AND (NOT ${somenteAulaDesvinculada === true} OR (
+                    a.modelo_cobranca = 'pos_pago' AND NOT coalesce(a.acompanhamento,false)
+                    AND a.status IN ('agendado','confirmado','pendente','reservado','realizado','concluido','desmarcado_com_cobranca')
+                    AND NOT EXISTS (SELECT 1 FROM r4_cobranca_aulas i JOIN r4_cobrancas c ON c.id=i.cobranca_id
+                        WHERE i.aula_id=a.id AND c.estado <> 'cancelado')
+                  ))
                 ON CONFLICT (agendamento_id) DO UPDATE SET
                     categoria = CASE WHEN ${campo} = 'categoria' THEN excluded.categoria ELSE r4_recepcao_registros.categoria END,
                     convenio = CASE WHEN ${campo} = 'convenio' THEN excluded.convenio ELSE r4_recepcao_registros.convenio END,
@@ -305,6 +312,7 @@ export async function POST(req: Request) {
                     entrada = CASE WHEN ${campo} = 'entrada' THEN excluded.entrada ELSE r4_recepcao_registros.entrada END,
                     saida = CASE WHEN ${campo} = 'saida' THEN excluded.saida ELSE r4_recepcao_registros.saida END,
                     atualizado_por = excluded.atualizado_por, atualizado_em = now()
+                WHERE NOT ${somenteAulaDesvinculada === true} OR r4_recepcao_registros.entrada = 'pendente'
                 RETURNING agendamento_id
             ), historico AS (
                 INSERT INTO r4_agendamento_historico (agendamento_id, acao, responsavel)
@@ -312,6 +320,9 @@ export async function POST(req: Request) {
             )
             SELECT count(*)::int AS total FROM afetados
         `;
+        const [resultado] = somenteAulaDesvinculada === true
+            ? (await sql.transaction([sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`, comandos]))[1]
+            : await comandos;
         return NextResponse.json({ total: resultado.total });
     } catch (e) {
         if (e instanceof Error && e.message === 'R4_BAIXA_VINCULADA') {

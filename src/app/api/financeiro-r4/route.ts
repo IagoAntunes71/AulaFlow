@@ -26,8 +26,49 @@ const diaValido = (data: unknown): data is string => typeof data === 'string' &&
     /^\d{4}-\d{2}-\d{2}$/.test(data) && Number.isFinite(Date.parse(data)) &&
     new Date(data).toISOString().slice(0, 10) === data;
 
+async function financeiroDaAula(id: number) {
+    if (!idValido(id)) return erro('Aula inválida.', 400);
+    if (!await acesso(false, 0)) return erro('Acesso restrito.', 403);
+    const cfg = await lerOperacaoR4();
+    try {
+        const [aula] = await sql`
+            SELECT a.aluno_id, a.modelo_cobranca, coalesce(a.acompanhamento,false) AS acompanhamento,
+                coalesce(r.entrada,'pendente') AS entrada, coalesce(r.saida,'pendente') AS saida,
+                coalesce(r.convenio,'') AS convenio, credito.estado AS cobertura, a.status,
+                coalesce(credito.valor, vinculo.valor, r4_valor_aula_centavos(d.duracao)) AS valor,
+                CASE WHEN a.status IN ('agendado','confirmado','pendente','reservado','realizado','concluido','desmarcado_com_cobranca')
+                    AND NOT (a.status = 'desmarcado_com_cobranca' AND ${cfg.desmarcadoSemRepasse})
+                    THEN CASE WHEN d.duracao >= 100 THEN 6000 ELSE 3000 END ELSE 0 END AS repasse,
+                vinculo.cobranca
+            FROM agendamentos a
+            CROSS JOIN LATERAL (SELECT coalesce(nullif(extract(epoch FROM (a.hora_fim-coalesce(a.hora_inicio,a.horario)))/60,0)::int,
+                a.duracao_minutos,100) AS duracao) d
+            LEFT JOIN r4_recepcao_registros r ON r.agendamento_id = a.id
+            LEFT JOIN r4_creditos_aula credito ON credito.aula_id = a.id
+            LEFT JOIN LATERAL (
+                SELECT CASE WHEN c.modelo='pre_pago' AND c.estado='pendente' AND c.vencimento < ${obterAgoraBahia().dataISO}::date
+                    THEN i.avulso ELSE i.valor END AS valor,
+                    jsonb_build_object('id', c.id::text, 'estado', c.estado, 'total',
+                        CASE WHEN c.modelo='pre_pago' AND c.estado='pendente' AND c.vencimento < ${obterAgoraBahia().dataISO}::date
+                            THEN sum(it.avulso) ELSE c.total END,
+                        'aulas', jsonb_agg(jsonb_build_object('id', outras.id::text, 'data', outras.data::text, 'materia', outras.materia)
+                            ORDER BY outras.data, outras.id)) AS cobranca
+                FROM r4_cobranca_aulas i JOIN r4_cobrancas c ON c.id=i.cobranca_id
+                JOIN r4_cobranca_aulas it ON it.cobranca_id=c.id JOIN agendamentos outras ON outras.id=it.aula_id
+                WHERE i.aula_id=a.id AND c.estado <> 'cancelado'
+                GROUP BY c.id,i.valor,i.avulso
+                ORDER BY c.id DESC LIMIT 1
+            ) vinculo ON true
+            WHERE a.id=${id} AND a.excluido_em IS NULL`;
+        return aula ? Response.json(aula, { headers: { 'Cache-Control': 'private, no-store' } }) : erro('Aula indisponível.', 404);
+    } catch {
+        return erro('Não foi possível carregar os valores desta aula.', 503);
+    }
+}
+
 export async function GET(req: Request) {
     const parametros = new URL(req.url).searchParams;
+    if (parametros.has('aula')) return financeiroDaAula(Number(parametros.get('aula')));
     const familia = parametros.get('familia') === '1';
     const aluno = Number(parametros.get('aluno'));
     if (!idValido(aluno) && (familia || aluno !== 0)) return erro('Selecione o aluno.', 400);

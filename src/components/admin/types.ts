@@ -84,6 +84,7 @@ export interface AgendamentoAdmin {
     whatsapp_responsavel: string;
     whatsapp_link_aula?: string | null;
     nome_aluno: string;
+    cor_agenda?: string | null;
     colegio_aluno: string;
     serie_aluno: string;
     observacoes: string | null;

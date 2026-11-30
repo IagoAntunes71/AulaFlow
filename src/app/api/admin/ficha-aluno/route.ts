@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
         }
         if (!idValido(id)) return erro('Aluno inválido.', 400);
         const [aluno] = await sql`SELECT a.id, a.nome_aluno, a.colegio_nome, a.serie, coalesce(a.ativo,true) AS ativo,
-            a.responsavel_id, to_char(a.nascimento,'YYYY-MM-DD') AS nascimento,
+            a.cor_agenda, a.responsavel_id, to_char(a.nascimento,'YYYY-MM-DD') AS nascimento,
             a.sexo, a.cpf, a.email, a.endereco, a.foto_ficha, coalesce(r.nome,a.responsavel_nome,'') AS responsavel_nome,
             coalesce(nullif(r.telefone,''),nullif(a.telefone,''),a.contato_importado) AS telefone,
             coalesce(nullif(trim(r.pin_hash),''),nullif(trim(a.pin_hash),'')) IS NOT NULL AS tem_pin,
@@ -109,6 +109,10 @@ export async function POST(req: NextRequest) {
         }
         if (!idValido(id)) return erro('Aluno inválido.',400);
         if (acao === 'perfil') {
+            const cor = dados.cor_agenda;
+            if (cor !== undefined && cor !== '' && (typeof cor !== 'string' || !/^#[0-9a-f]{6}$/i.test(cor))) {
+                return erro('Selecione uma cor válida para a agenda.', 400);
+            }
             const nascimento = texto(dados.nascimento, 10);
             if (nome.length < 2 || (nascimento && (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento) || !Number.isFinite(Date.parse(nascimento)) ||
                 new Date(nascimento).toISOString().slice(0,10) !== nascimento))) return erro('Confira nome e nascimento.',400);
@@ -117,6 +121,7 @@ export async function POST(req: NextRequest) {
             const linhas = await sql`UPDATE alunos SET nome_aluno = ${nome}, colegio_nome = ${colegio}, serie = ${serie},
                 colegio_id = CASE WHEN colegio_nome = ${colegio} THEN colegio_id ELSE
                     (SELECT id FROM colegios WHERE lower(nome) = lower(${colegio}) ORDER BY id LIMIT 1) END,
+                cor_agenda = CASE WHEN ${cor !== undefined} THEN nullif(${cor ?? null}, '') ELSE cor_agenda END,
                 foto_ficha = coalesce(${foto},foto_ficha), nascimento = nullif(${nascimento},'')::date, sexo = ${texto(dados.sexo, 30)}, cpf = ${texto(dados.cpf, 20)}
                 WHERE id = ${id} RETURNING id`;
             return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);

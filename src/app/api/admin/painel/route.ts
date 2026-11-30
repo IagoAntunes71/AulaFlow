@@ -210,6 +210,7 @@ export async function GET(req: NextRequest) {
             NULLIF(trim(al.serie), ''),
             ''
           ) AS serie_aluno,
+          al.cor_agenda,
           a.observacoes,
           nullif(trim(a.feedback_professor), '') IS NOT NULL AS feedback_feito,
           COALESCE(a.status, 'confirmado') AS status,

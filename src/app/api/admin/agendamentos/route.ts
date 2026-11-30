@@ -1,3 +1,4 @@
+import { datasRecorrenciaMapa, type ConflitoMapa } from '@/lib/recorrencia-mapa';
 import { randomUUID } from 'node:crypto';
 import { dadosEvolucao, enviarEvolucao } from '@/lib/evolucao-whatsapp';
 import { montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
@@ -108,11 +109,26 @@ export async function POST(req: NextRequest) {
                 return erro('Aluno fora do seu acesso.', 403);
             }
         }
-        const datas = Array.from({ length: recorrencia }, (_, indice) => adicionarDiasISO(data, indice * 7));
+        const candidatas = body.recorrencia ? datasRecorrenciaMapa(data, body.recorrencia) :
+            Array.from({ length: recorrencia }, (_, indice) => adicionarDiasISO(data, indice * 7));
+        if (!candidatas.length) return erro('Confira os dias e a data final da recorrência.', 400);
         const horaFim = minutosParaHora(horaParaMinutos(horaInicio) + duracaoMinutos);
-        const conflito = await buscarConflitoAgenda(professorId, ids, datas, horaInicio, horaFim,
-            !podeOperacao(cfg, sessao.role, 'simultaneos'));
-        if (conflito) return erro(conflito, 409);
+        const recorrenciaRevisada = Boolean(body.recorrencia && body.recorrencia.modo !== 'unica');
+        const verificarProfessor = recorrenciaRevisada || !podeOperacao(cfg, sessao.role, 'simultaneos');
+        const conflitos = await listarConflitosAgenda(professorId, ids, candidatas, horaInicio, horaFim, verificarProfessor);
+        const livres = candidatas.filter((dia) => !conflitos.some((item) => item.data === dia));
+        if (body.acao === 'preverRecorrencia') return NextResponse.json({ livres, conflitos });
+        let datas = candidatas;
+        if (recorrenciaRevisada) {
+            const escolhidas: unknown = body.datas_confirmadas;
+            if (!Array.isArray(escolhidas) || !escolhidas.length || !escolhidas.every((dia) => candidatas.includes(dia))) {
+                return erro('Revise e selecione as datas disponíveis antes de agendar.', 400);
+            }
+            datas = [...new Set<string>(escolhidas)].sort();
+        }
+        if (conflitos.some((item) => datas.includes(item.data))) {
+            return NextResponse.json({ error: descreverConflitos(conflitos), livres, conflitos }, { status: 409 });
+        }
 
         let alunoId = Number(body?.aluno_id || 0);
         let nomeAluno = '';
@@ -213,9 +229,12 @@ export async function POST(req: NextRequest) {
 
         await sql.transaction([
             sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+            sql`LOCK TABLE r4_bloqueios_agenda IN SHARE MODE`,
+            sql`SELECT r4_validar_datas_mapa(${professorId},${participantes.map((aluno) => aluno.id).filter(Boolean)}::int[],
+                ${datas}::date[],${horaInicio}::time,${horaFim}::time,${verificarProfessor})`,
             ator(sessao),
             sql`SELECT set_config('r4.reserva_sem_cobertura', ${sessao.role !== 'professor' &&
-                (datas.length > 1 || body.reservaSemCobertura === true) ? 'true' : 'false'}, true)`,
+                (candidatas.length > 1 || body.reservaSemCobertura === true) ? 'true' : 'false'}, true)`,
             ...datas.flatMap((dataSemana) => participantes.map((aluno) => sql`
                 INSERT INTO agendamentos (
                     unidade_id,
@@ -258,8 +277,13 @@ export async function POST(req: NextRequest) {
 
         after(() => despacharPushDeAgendamento(professorId));
 
-        return NextResponse.json({ sucesso: true });
+        return NextResponse.json({ sucesso: true, datas });
     } catch (error) {
+        if (error instanceof Error && error.message === 'R4_CONFLITO_MAPA') {
+            const detalhe = (error as Error & { detail?: string }).detail;
+            const conflitos: ConflitoMapa[] = detalhe ? JSON.parse(detalhe) : [];
+            return NextResponse.json({ error: 'A disponibilidade mudou. Revise as datas novamente.', conflitos }, { status: 409 });
+        }
         const financeiro = erroFinanceiro(error);
         if (financeiro) return financeiro;
         console.error('Erro ao criar agendamento:', error);
@@ -316,26 +340,19 @@ async function feedbackPermitido(sessao: SessaoAdmin, aula: Record<string, unkno
         (prazo === null || obterAgoraBahia().dataISO <= adicionarDiasISO(String(aula.data_iso), prazo));
 }
 
-async function buscarConflitoAgenda(professor: number, alunos: number[], datas: string[],
+async function listarConflitosAgenda(professor: number, alunos: number[], datas: string[],
     inicio: string, fim: string, verificarProfessor: boolean, ignorar = 0) {
-    const conflitos = await sql`
-        WITH alvo AS (SELECT id, grupo_professor FROM professores WHERE id = ${professor})
-        SELECT to_char(a.data, 'DD/MM/YYYY') AS dia,
-            CASE WHEN a.aluno_id = ANY(${alunos}::int[]) THEN 'Aluno com aula' ELSE 'Professor com aula' END AS motivo
-        FROM agendamentos a JOIN professores p ON p.id = a.professor_id CROSS JOIN alvo
-        WHERE (a.aluno_id = ANY(${alunos}::int[]) OR (${verificarProfessor} AND
-            (p.id = alvo.id OR nullif(p.grupo_professor,'') = nullif(alvo.grupo_professor,''))))
-          AND a.id <> ${ignorar} AND a.excluido_em IS NULL AND a.data = ANY(${datas}::date[])
-          AND coalesce(a.status,'confirmado') IN ('agendado','confirmado','realizado','concluido','reservado','pendente')
-          AND coalesce(a.hora_inicio,a.horario) < ${fim}::time
-          AND coalesce(a.hora_fim, coalesce(a.hora_inicio,a.horario) + make_interval(mins => coalesce(a.duracao_minutos,100))) > ${inicio}::time
-        UNION
-        SELECT to_char(b.data, 'DD/MM/YYYY'), 'Professor com bloqueio'
-        FROM r4_bloqueios_agenda b JOIN professores p ON p.id = b.professor_id CROSS JOIN alvo
-        WHERE (p.id = alvo.id OR nullif(p.grupo_professor,'') = nullif(alvo.grupo_professor,''))
-          AND b.data = ANY(${datas}::date[]) AND b.hora_inicio < ${fim}::time AND b.hora_fim > ${inicio}::time
-    `;
-    return conflitos.length ? conflitos.map(({ motivo, dia }) => `${motivo} em ${dia}`).join(' · ') : null;
+    return await sql`SELECT * FROM r4_conflitos_mapa(${professor},${alunos}::int[],
+        ${datas}::date[],${inicio}::time,${fim}::time,${verificarProfessor},${ignorar}) ORDER BY data,motivo` as ConflitoMapa[];
+}
+
+function descreverConflitos(conflitos: ConflitoMapa[]) {
+    return conflitos.map(({ motivo, data }) => motivo + ' em ' + data.split('-').reverse().join('/')).join(' · ');
+}
+
+async function buscarConflitoAgenda(...args: Parameters<typeof listarConflitosAgenda>) {
+    const conflitos = await listarConflitosAgenda(...args);
+    return conflitos.length ? descreverConflitos(conflitos) : null;
 }
 
 async function buscarAula(id: number, sessao: SessaoAdmin, outras = false) {

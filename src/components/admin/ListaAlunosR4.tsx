@@ -12,7 +12,7 @@ import css from './ListaAlunosR4.module.css';
 export type Aluno = {
     id: number; nome_aluno: string; colegio_nome: string; serie: string; ativo: boolean; 
     responsavel_id: number | null; responsavel_nome: string; telefone: string; tem_pin: boolean; nascimento: string | null;
-    unidade_nome?: string | null; tem_foto?: boolean;
+    cor_agenda?: string | null; unidade_nome?: string | null; tem_foto?: boolean;
 };
 
 const porPagina = 24;
