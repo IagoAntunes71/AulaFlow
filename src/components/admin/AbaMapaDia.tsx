@@ -215,7 +215,7 @@ export default function AbaMapaDia({
     const fimMapa = (cfg.ultimaHora + 1) * 60;
     const [apresentacao, setApresentacao] = useState(false);
     const [somenteComAula, setSomenteComAula] = useState(false);
-    const [nomeCompleto, setNomeCompleto] = useState(true);
+    const [nomeCompleto, setNomeCompleto] = useState(false);
     const [corAluno, setCorAluno] = useState(false);
     const [copiando, setCopiando] = useState(false);
     const [mensagemCopia, setMensagemCopia] = useState('');

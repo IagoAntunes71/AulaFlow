@@ -494,8 +494,55 @@
 }
 .mapa .aula::before { opacity: 1; }
 .mapa .aula strong { color: inherit; font-size: 13px; line-height: 15px; margin: 2px 0; }
-.mapa .aula :is(small,.aulaHora) { font-size: 11px; line-height: 13px; }
-.mapa .aula small { gap: 4px; }
+.mapa .aula :is(small,.aulaHora) { font-size: 14px; line-height: 17px; }
+.mapa .aula small { gap: 3px; }
 .mapa .aula[data-curta='true'] { padding: 2px 4px 1px 7px; }
 .mapa .aula[data-curta='true'] strong { font-size: 11px; line-height: 12px; }
 .mapa .aula[data-curta='true'] .aulaHora { line-height: 10px; font-size: 10px; }
+
+.mapa .aula strong > span {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.mapa .aula :is(.aulaHora, strong, small) {
+    align-items: center;
+    gap: 5px;
+}
+.mapa .aula :is(.aulaHora, strong, small) > :is(svg, i) {
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+}
+.mapa .aula .aulaHora > i {
+    border: 3px solid transparent;
+    background-clip: content-box;
+}
+
+.painel {
+    position: relative;
+    z-index: 10;
+}
+.painel summary[aria-label="Filtrar por status da aula"] + ul {
+    background: #ffffff;
+    color: #12363b;
+    max-height: 55dvh;
+    overflow-y: auto;
+}
+.mapa[data-tema='escuro'] .painel summary[aria-label="Filtrar por status da aula"] + ul {
+    background: #172b36;
+    color: #f1f5f9;
+}
+
+.mapa .painel summary[aria-label="Filtrar por status da aula"] + ul button[aria-current="true"] {
+    background: #cceef0;
+}
+
+.mapa .painel summary[aria-label="Filtrar por status da aula"] {
+    background: rgb(255 255 255 / 0);
+}
+
+.mapa[data-tema='escuro'] .painel summary[aria-label="Filtrar por status da aula"] {
+    background: rgb(255 255 255 / 0);
+}
