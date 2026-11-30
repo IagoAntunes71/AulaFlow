@@ -1,0 +1,204 @@
+import { sql } from '@/lib/db';
+import { lerSessaoAdmin } from '@/lib/admin-auth';
+import { lerSessaoCliente, buscarFamiliaPorTelefone } from '@/lib/cliente-auth';
+import { prepararOperacaoR4, lerOperacaoR4 } from '@/lib/operacao-r4-db';
+import { podeOperacao } from '@/lib/operacao-r4';
+import { obterAgoraBahia } from '@/lib/horarios-reforco';
+
+function erro(error: string, status: number) {
+    return Response.json({ error }, { status });
+}
+
+async function acesso(familia: boolean, aluno: number) {
+    if (familia) {
+        const sessao = await lerSessaoCliente();
+        if (!sessao) return null;
+        const { alunos } = await buscarFamiliaPorTelefone(sessao.telefone);
+        return alunos.some((a) => a.id === aluno) ? { operador: 'Portal do Aluno', admin: false } : null;
+    }
+    const sessao = await lerSessaoAdmin();
+    if (!sessao || sessao.role === 'professor' || !podeOperacao(await lerOperacaoR4(), sessao.role, 'agenda')) return null;
+    return { operador: sessao.nome + ' · Conta ' + sessao.id, admin: sessao.role === 'admin' };
+}
+
+const idValido = (id: number) => Number.isSafeInteger(id) && id > 0;
+const diaValido = (data: unknown): data is string => typeof data === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(data) && Number.isFinite(Date.parse(data)) &&
+    new Date(data).toISOString().slice(0, 10) === data;
+
+export async function GET(req: Request) {
+    const parametros = new URL(req.url).searchParams;
+    const familia = parametros.get('familia') === '1';
+    const aluno = Number(parametros.get('aluno'));
+    if (!idValido(aluno) && (familia || aluno !== 0)) return erro('Selecione o aluno.', 400);
+    const permissao = await acesso(familia, aluno);
+    if (!permissao) return erro('Acesso restrito.', 403);
+
+    const mes = (parametros.get('mes') || obterAgoraBahia().dataISO.slice(0, 7)) + '-01';
+    if (!diaValido(mes)) return erro('Mês inválido.', 400);
+    try {
+        if (!aluno) {
+            const busca = (parametros.get('busca') || '').trim().slice(0, 100);
+            const alunos = await sql`SELECT id, nome_aluno FROM alunos
+                WHERE strpos(lower(nome_aluno),lower(${busca})) > 0 OR ${busca} = ''
+                ORDER BY nome_aluno,id LIMIT 50`;
+            const [avisos] = await sql`SELECT count(*)::int AS total FROM r4_creditos_avisos WHERE lido_em IS NULL`;
+            const recentes = await sql`SELECT v.id, v.aluno_id, a.nome_aluno, v.mensagem
+                FROM r4_creditos_avisos v JOIN alunos a ON a.id=v.aluno_id
+                WHERE v.lido_em IS NULL ORDER BY v.id DESC LIMIT 15`;
+            return Response.json({ alunos, avisos: avisos.total, recentes });
+        }
+        const [[carteira], aulas, cobrancas, movimentos, avisos, reposicoes] = await Promise.all([
+            sql`SELECT a.modelo_cobranca, r4_saldo_aluno(a.id) AS saldo,
+                coalesce(sum(c.valor) FILTER(WHERE c.estado <> 'consumido'),0) AS comprometido,
+                coalesce(sum(c.valor) FILTER(WHERE c.estado='consumido'),0) AS consumido
+                FROM alunos a LEFT JOIN r4_creditos_aula c ON c.aluno_id=a.id
+                WHERE a.id=${aluno} GROUP BY a.id`,
+            sql`SELECT a.id,a.data::text,a.materia,a.status,a.modelo_cobranca,
+                c.estado AS cobertura,c.valor, coalesce(p.pendente,false) AS em_cobranca,
+                r4_valor_aula_centavos(coalesce(nullif(extract(epoch FROM (a.hora_fim-coalesce(a.hora_inicio,a.horario)))/60,0)::int,a.duracao_minutos,100)) AS avulso
+                FROM agendamentos a LEFT JOIN r4_creditos_aula c ON c.aula_id=a.id
+                LEFT JOIN LATERAL (SELECT true AS pendente FROM r4_cobranca_aulas i JOIN r4_cobrancas b ON b.id=i.cobranca_id
+                    WHERE i.aula_id=a.id AND b.estado='pendente' LIMIT 1) p ON true
+                WHERE a.aluno_id=${aluno} AND a.data>=${mes}::date AND a.data<${mes}::date+interval '1 month'
+                    AND (a.excluido_em IS NULL OR (NOT ${familia} AND c.estado='revisao'))
+                    AND NOT coalesce(a.acompanhamento,false) ORDER BY a.data,a.hora_inicio,a.id`,
+            sql`SELECT c.id,c.competencia::text,c.modelo,c.estado,c.vencimento::text,c.total,
+                CASE WHEN c.modelo='pre_pago' AND c.estado='pendente' AND c.vencimento < (now() AT TIME ZONE 'America/Bahia')::date
+                    THEN sum(i.avulso) ELSE c.total END AS valor_atual
+                FROM r4_cobrancas c JOIN r4_cobranca_aulas i ON i.cobranca_id=c.id
+                WHERE c.aluno_id=${aluno} AND c.competencia=${mes}::date GROUP BY c.id ORDER BY c.id DESC`,
+            sql`SELECT id,tipo,valor,delta,aula_id,criado_em,CASE WHEN NOT ${familia} THEN operador END AS operador,
+                    CASE WHEN NOT ${familia} THEN nota END AS nota FROM r4_creditos_movimentos
+                WHERE aluno_id=${aluno} ORDER BY id DESC LIMIT 30`,
+            familia ? [] : sql`SELECT id,aula_id,mensagem FROM r4_creditos_avisos
+                WHERE aluno_id=${aluno} AND lido_em IS NULL ORDER BY id DESC LIMIT 30`,
+            familia ? [] : sql`SELECT m.id,m.valor,m.aula_id FROM r4_creditos_movimentos m
+                WHERE m.aluno_id=${aluno} AND m.tipo IN ('liberacao','estorno')
+                AND NOT EXISTS (SELECT 1 FROM r4_creditos_reposicoes r WHERE r.movimento_id=m.id)
+                ORDER BY m.id DESC LIMIT 50`,
+        ]);
+        if (!carteira) return erro('Aluno não encontrado.', 404);
+        return Response.json({ carteira, aulas, cobrancas, movimentos, avisos, reposicoes, admin: permissao.admin,
+            chavePix: familia && cobrancas.some((c) => c.modelo === 'pre_pago' && c.estado === 'pendente')
+                ? process.env.R4_PIX_CHAVE?.trim() || null : null }, { headers: { 'Cache-Control': 'private, no-store' } });
+    } catch {
+        return erro('Não foi possível carregar o financeiro. Confira a migração 009.', 503);
+    }
+}
+
+export async function POST(req: Request) {
+    const d = await req.json().catch(() => null);
+    const aluno = Number(d?.aluno);
+    if (!idValido(aluno)) return erro('Selecione o aluno.', 400);
+    const familia = d.familia === true;
+    const permissao = await acesso(familia, aluno);
+    if (!permissao || (familia && d.acao !== 'solicitarPix')) return erro('Acesso restrito.', 403);
+    const { operador, admin } = permissao;
+    const hoje = obterAgoraBahia().dataISO;
+    const id = Number(d.id);
+    const valor = Number(d.valor);
+    const nota = typeof d.nota === 'string' ? d.nota.trim().slice(0, 250) : '';
+    const referencia = typeof d.referencia === 'string' ? d.referencia.trim().slice(0, 120) : '';
+
+    try {
+        if (d.acao === 'modelo' && ['pre_pago','pos_pago'].includes(d.modelo)) {
+            await sql.transaction([
+                sql`SELECT r4_travar_carteira(${aluno})`,
+                sql`UPDATE alunos SET modelo_cobranca=${d.modelo} WHERE id=${aluno}`,
+            ]);
+        } else if (d.acao === 'solicitarPix' || d.acao === 'fecharMes') {
+            const tipo = d.acao === 'solicitarPix' ? 'pre_pago' : 'pos_pago';
+            const ids = Array.isArray(d.aulas) ? [...new Set<number>(d.aulas.map(Number))] : [];
+            const mes = d.mes + '-01';
+            const venc = familia ? hoje : d.vencimento;
+            if (!diaValido(mes) || !diaValido(venc) ||
+                (tipo === 'pre_pago' && (!ids.length || ids.length > 60 || !ids.every(idValido)))) return erro('Confira as aulas e o vencimento.', 400);
+            await prepararOperacaoR4();
+            await sql.transaction([
+                sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+                sql`SELECT r4_criar_cobranca(${aluno},${tipo},${mes}::date,${venc}::date,${ids}::bigint[],${operador})`,
+            ]);
+        } else if (d.acao === 'baixar' && idValido(id) && Number.isInteger(valor) && valor > 0 && valor <= 10000000 && referencia && diaValido(d.dataPagamento)) {
+            await prepararOperacaoR4();
+            const [, linhas] = await sql.transaction([
+                sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+                sql`SELECT r4_confirmar_cobranca(id,${valor},${referencia},${operador},${d.dataPagamento}::date)
+                    FROM r4_cobrancas WHERE id=${id} AND aluno_id=${aluno}`,
+            ]);
+            if (!linhas.length) return erro('Cobrança indisponível.', 404);
+        } else if (d.acao === 'cancelarCobranca' && idValido(id)) {
+            const [, linhas] = await sql.transaction([
+                sql`SELECT r4_travar_carteira(${aluno})`,
+                sql`UPDATE r4_cobrancas SET estado='cancelado',operador=${operador}
+                    WHERE id=${id} AND aluno_id=${aluno} AND estado='pendente' RETURNING id`,
+            ]);
+            if (!linhas.length) return erro('A cobrança já foi encerrada.', 409);
+        } else if (d.acao === 'cobrir' && idValido(id)) {
+            const reposicao = d.reposicao ? Number(d.reposicao) : null;
+            if (reposicao !== null && !idValido(reposicao)) return erro('Reposição inválida.', 400);
+            const [, , linhas] = await sql.transaction([
+                sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+                sql`SELECT r4_travar_carteira(${aluno})`,
+                sql`WITH candidata AS (
+                    SELECT a.id,r4_valor_aula_centavos(coalesce(
+                        nullif(extract(epoch FROM (a.hora_fim-coalesce(a.hora_inicio,a.horario)))/60,0)::int,a.duracao_minutos,100)) AS valor,
+                        CASE WHEN a.status IN ('realizado','concluido','desmarcado_com_cobranca') THEN 'consumido' ELSE 'reservado' END AS estado
+                    FROM agendamentos a WHERE a.id=${id} AND a.aluno_id=${aluno} AND a.modelo_cobranca='pre_pago'
+                        AND a.excluido_em IS NULL AND NOT coalesce(a.acompanhamento,false)
+                        AND coalesce(a.status,'confirmado') IN ('agendado','confirmado','reservado','pendente','realizado','concluido','desmarcado_com_cobranca')
+                        AND NOT EXISTS (SELECT 1 FROM r4_cobranca_aulas i JOIN r4_cobrancas b ON b.id=i.cobranca_id
+                            WHERE i.aula_id=a.id AND b.estado='pendente')
+                ), origem AS (
+                    SELECT m.id,m.valor FROM r4_creditos_movimentos m JOIN agendamentos a ON a.id=m.aula_id
+                    CROSS JOIN candidata
+                    WHERE m.id=${reposicao} AND m.aluno_id=${aluno} AND m.tipo IN ('liberacao','estorno')
+                        AND m.aula_id <> candidata.id
+                        AND r4_valor_aula_centavos(coalesce(nullif(extract(epoch FROM (a.hora_fim-coalesce(a.hora_inicio,a.horario)))/60,0)::int,
+                            a.duracao_minutos,100)) = candidata.valor
+                        AND NOT EXISTS (SELECT 1 FROM r4_creditos_reposicoes r WHERE r.movimento_id=m.id)
+                ), cobertura AS (
+                    INSERT INTO r4_creditos_aula(aula_id,aluno_id,valor,estado)
+                    SELECT candidata.id,${aluno},coalesce(origem.valor,candidata.valor),estado FROM candidata LEFT JOIN origem ON true
+                    WHERE (${reposicao}::bigint IS NULL OR origem.id IS NOT NULL)
+                        AND r4_saldo_aluno(${aluno})>=coalesce(origem.valor,candidata.valor)
+                    ON CONFLICT DO NOTHING RETURNING *
+                ), vinculo AS (
+                    INSERT INTO r4_creditos_reposicoes(movimento_id,aula_id,autorizado_por)
+                    SELECT origem.id,cobertura.aula_id,${operador} FROM origem CROSS JOIN cobertura
+                )
+                INSERT INTO r4_creditos_movimentos(aluno_id,tipo,delta,valor,aula_id,operador)
+                    SELECT aluno_id,'compromisso',-valor,valor,aula_id,${operador} FROM cobertura
+                    UNION ALL SELECT aluno_id,'consumo',0,valor,aula_id,${operador} FROM cobertura WHERE estado='consumido'
+                    RETURNING id`,
+            ]);
+            if (!linhas.length) return erro('Confira o saldo e, na reposição, escolha uma aula da mesma duração.', 409);
+        } else if (d.acao === 'estornar' && idValido(id) && nota) {
+            const [, linhas] = await sql.transaction([
+                sql`SELECT r4_travar_carteira(${aluno})`,
+                sql`WITH liberacao AS (DELETE FROM r4_creditos_aula WHERE aula_id=${id} AND aluno_id=${aluno} AND estado='revisao' RETURNING *)
+                    INSERT INTO r4_creditos_movimentos(aluno_id,tipo,delta,valor,aula_id,operador,nota)
+                    SELECT aluno_id,'estorno',valor,valor,aula_id,${operador},${nota} FROM liberacao RETURNING id`,
+            ]);
+            if (!linhas.length) return erro('Aula sem crédito em revisão.', 409);
+        } else if (['reembolso','correcao'].includes(d.acao) && admin && nota && referencia &&
+            Number.isInteger(valor) && valor !== 0 && Math.abs(valor) <= 10000000 && (d.acao !== 'reembolso' || valor > 0)) {
+            const delta = d.acao === 'reembolso' ? -valor : valor;
+            const [, linhas] = await sql.transaction([
+                sql`SELECT r4_travar_carteira(${aluno})`,
+                sql`INSERT INTO r4_creditos_movimentos(aluno_id,tipo,delta,valor,operador,nota,referencia)
+                    SELECT ${aluno},${d.acao},${delta},${Math.abs(valor)},${operador},${nota},${referencia}
+                    WHERE r4_saldo_aluno(${aluno})+${delta}>=0 RETURNING id`,
+            ]);
+            if (!linhas.length) return erro('Saldo disponível insuficiente.', 409);
+        } else if (d.acao === 'lerAviso' && idValido(id)) {
+            await sql`UPDATE r4_creditos_avisos SET lido_em=now() WHERE id=${id} AND aluno_id=${aluno} AND lido_em IS NULL`;
+        } else return erro('Confira os campos da operação.', 400);
+        return Response.json({ sucesso: true });
+    } catch (falha) {
+        const codigo = (falha as { code?: string }).code;
+        if (codigo === '23505') return erro('Já existe um lançamento para essa referência ou competência.', 409);
+        if (codigo === 'P0001' && falha instanceof Error) return erro(falha.message, 409);
+        return erro('Não foi possível concluir a operação. Confira a migração 009.', 503);
+    }
+}

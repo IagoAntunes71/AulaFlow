@@ -1,4 +1,5 @@
 'use client';
+import FinanceiroR4 from '@/components/FinanceiroR4';
 import InstalacaoPwaR4 from '@/components/pwa/InstalacaoPwaR4';
 import AvatarProfessor from '@/components/agendamento/AvatarProfessor';
 import { useCoresR4, variaveisCoresR4 } from '@/components/CoresInterfaceR4';
@@ -77,6 +78,8 @@ interface ProximaAula {
   colegio_nome: string;
   serie: string;
   observacoes: string | null;
+  modelo_cobranca?: string;
+  cobertura_financeira?: string;
   pode_cancelar: boolean;
   cancelamento_disponivel: boolean;
   versao_whatsapp: string;
@@ -153,6 +156,7 @@ export default function PaginaAgendamentoReforco() {
   const [erroCliente, setErroCliente] = useState<string | null>(null);
 
   const [alunos, setAlunos] = useState<AlunoCadastrado[]>([]);
+  const [financeiroAberto, setFinanceiroAberto] = useState(false);
   const [alunoSelecionadoId, setAlunoSelecionadoId] = useState<number>(0);
   const [alunoEditandoId, setAlunoEditandoId] = useState<number | null>(null);
   const [colegiosOficiais, setColegiosOficiais] = useState<ColegioOficial[]>(
@@ -2245,6 +2249,12 @@ export default function PaginaAgendamentoReforco() {
                                   className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${clsSubCard}`}
                               >
                                 <div className="space-y-1.5">
+                                  {aula.modelo_cobranca === 'pre_pago' && (
+                                      <p className="text-xs font-semibold">
+                                          {aula.cobertura_financeira === 'reservado' ? 'Pagamento coberto'
+                                              : aula.cobertura_financeira === 'revisao' ? 'Pagamento em revisão' : 'Reserva sem cobertura'}
+                                      </p>
+                                  )}
                                   <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-[#0284c7]">
                               {aula.data_formatada} • {aula.horario}
@@ -2330,6 +2340,12 @@ export default function PaginaAgendamentoReforco() {
                 {/* GRADE DE AGENDAMENTO */}
                 {alunoAtivo && (
                     <>
+                      <button type="button" onClick={() => setFinanceiroAberto(true)}
+                          className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] hover:shadow-md ${clsCard}`}>
+                          Pagamentos e créditos
+                      </button>
+                      {financeiroAberto && <FinanceiroR4 key={alunoAtivo.id} familia alunoInicial={alunoAtivo.id} escuro={escuro}
+                          onFechar={() => setFinanceiroAberto(false)} />}
                       {!sistemaAberto && (
                           <section className="rounded-2xl border border-[#C24124]/45 bg-[#C24124]/15 p-5 flex items-start gap-3">
                             <AlertCircle className="w-5 h-5 text-[#E07A5F] shrink-0 mt-0.5" />

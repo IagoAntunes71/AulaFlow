@@ -1,0 +1,246 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { Wallet, X } from 'lucide-react';
+
+type Aluno = { id: number; nome_aluno: string };
+type Aula = { id: number; data: string; materia: string; status: string; modelo_cobranca: string;
+    cobertura: 'reservado' | 'consumido' | 'revisao' | null; valor: number | null; avulso: number; em_cobranca: boolean };
+type Cobranca = { id: string; modelo: string; estado: string; vencimento: string; total: number; valor_atual: number };
+type Movimento = { id: string; tipo: string; valor: number; aula_id: number | null; criado_em: string; operador?: string; nota?: string };
+type Aviso = { id: string; aula_id: number; mensagem: string; aluno_id?: number; nome_aluno?: string };
+type Painel = { carteira: { modelo_cobranca: string; saldo: number; comprometido: number; consumido: number };
+    aulas: Aula[]; cobrancas: Cobranca[]; movimentos: Movimento[]; avisos: Aviso[]; reposicoes: { id: string; valor: number; aula_id: number }[]; admin: boolean; chavePix?: string };
+
+const reais = (centavos: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100);
+const dataBR = (data: string) => data.slice(0, 10).split('-').reverse().join('/');
+const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bahia' }).format(new Date());
+const foco = 'transition-all duration-150 focus:ring-2 focus:ring-sky-500/30';
+const campo = 'min-w-0 rounded-lg border border-[var(--r4-borda,#b8c7d3)] bg-[var(--r4-painel,#fff)] p-2 ' + foco;
+const acao = 'rounded-lg border border-[var(--r4-borda,#b8c7d3)] px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] hover:shadow-md disabled:opacity-50';
+const rotulos: Record<string, string> = {
+    reservado: 'Coberta', consumido: 'Consumida', revisao: 'Em revisão',
+    pendente: 'Pendente', pago: 'Pago', cancelado: 'Cancelado', pre_pago: 'Pré-pago', pos_pago: 'Pós-pago',
+    recarga: 'Recarga', compromisso: 'Crédito comprometido', consumo: 'Consumo', liberacao: 'Liberação',
+    estorno: 'Estorno ao saldo', reembolso: 'Reembolso em dinheiro', correcao: 'Correção',
+};
+const ativa = ['agendado', 'confirmado', 'reservado', 'pendente', 'realizado', 'concluido', 'desmarcado_com_cobranca'];
+type AcaoFinanceira = { acao: string; titulo: string; id?: string | number; modelo?: string; valor?: number; aulas?: number[] };
+
+export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, onFechar }: {
+    familia?: boolean; alunoInicial?: number; escuro?: boolean; onFechar: () => void;
+}) {
+    const [aluno, setAluno] = useState(alunoInicial);
+    const [mes, setMes] = useState(() => hoje().slice(0, 7));
+    const [busca, setBusca] = useState('');
+    const [alunos, setAlunos] = useState<Aluno[]>([]);
+    const [recentes, setRecentes] = useState<Aviso[]>([]);
+    const [selecao, setSelecao] = useState<number[]>([]);
+    const [dados, setDados] = useState<Painel | null>(null);
+    const [revisao, setRevisao] = useState(0);
+    const [erro, setErro] = useState('');
+    const [aviso, setAviso] = useState('');
+    const [operacao, setOperacao] = useState<AcaoFinanceira | null>(null);
+    const [salvando, setSalvando] = useState(false);
+
+    useEffect(() => {
+        const controle = new AbortController();
+        const query = new URLSearchParams({ aluno: String(aluno), mes, familia: familia ? '1' : '0', busca });
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch('/api/financeiro-r4?' + query, { cache: 'no-store', signal: controle.signal });
+                const json = await res.json();
+                if (!res.ok) throw new Error(json.error);
+                if (controle.signal.aborted) return;
+                if (aluno) setDados(json);
+                else { setAlunos(json.alunos); setRecentes(json.recentes); }
+                setErro('');
+            } catch (falha) {
+                if (!controle.signal.aborted) setErro(falha instanceof Error ? falha.message : 'Falha de conexão.');
+            }
+        }, aluno ? 0 : 200);
+        return () => { clearTimeout(timer); controle.abort(); };
+    }, [aluno, mes, familia, busca, revisao]);
+
+    function selecionarAluno(id: number) {
+        setAluno(id);
+        setDados(null);
+        setSelecao([]);
+        setOperacao(null);
+        setAviso('');
+    }
+
+    async function executar(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (!operacao || salvando) return;
+        const campos = new FormData(e.currentTarget);
+        const quantia = String(campos.get('valor') ?? '').replace(',', '.');
+        if (campos.has('valor') && !/^-?\d+(?:\.\d{1,2})?$/.test(quantia)) {
+            setErro('Informe o valor em reais com até duas casas decimais.');
+            return;
+        }
+        setSalvando(true);
+        setErro('');
+        try {
+            const res = await fetch('/api/financeiro-r4', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...operacao, aluno, familia, mes, vencimento: campos.get('vencimento'),
+                    valor: campos.has('valor') ? Math.round(Number(quantia) * 100) : undefined,
+                    reposicao: campos.get('reposicao'), nota: campos.get('nota'), referencia: campos.get('referencia'), dataPagamento: campos.get('dataPagamento'),
+                }),
+            });
+            const json = await res.json();
+            if (!res.ok) throw new Error(json.error);
+            setOperacao(null);
+            setSelecao([]);
+            setAviso(operacao.acao === 'solicitarPix' ? 'Solicitação criada. O saldo muda após a conferência do pagamento.' : 'Operação registrada.');
+            setRevisao((v) => v + 1);
+        } catch (falha) {
+            setErro(falha instanceof Error ? falha.message : 'Falha de conexão.');
+        } finally { setSalvando(false); }
+    }
+
+    const selecionadas = dados?.aulas.filter((aula) => selecao.includes(aula.id)) || [];
+    const percentual = selecionadas.length >= 8 ? 85 : selecionadas.length >= 4 ? 90 : 100;
+    const total = selecionadas.reduce((soma, aula) => soma + aula.avulso * percentual / 100, 0);
+    const pedeValor = operacao && ['baixar', 'reembolso', 'correcao'].includes(operacao.acao);
+    const pedeMotivo = operacao && ['estornar', 'reembolso', 'correcao'].includes(operacao.acao);
+    const pedeVencimento = !familia && operacao && ['solicitarPix', 'fecharMes'].includes(operacao.acao);
+    return (
+        <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
+            onCancel={(e) => { e.preventDefault(); if (salvando) return; if (operacao) setOperacao(null); else onFechar(); }}
+            className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border p-0 shadow-xl backdrop:bg-slate-950/65 transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0 ${escuro ? 'bg-slate-900 text-slate-100 [--r4-painel:#0f172a]' : 'bg-white text-slate-800'}`}>
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-500/25 bg-[var(--r4-painel,#fff)] p-4">
+                <h2 id="financeiro-r4-titulo" className="flex items-center gap-2 text-lg font-bold"><Wallet size={20} />{familia ? 'Pagamentos e créditos' : 'Pix, créditos e fechamento'}</h2>
+                <button type="button" aria-label="Fechar" className={acao} disabled={salvando} onClick={onFechar}><X size={16} /></button>
+            </header>
+            <div className="space-y-4 p-4">
+                {erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
+                {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
+                {!aluno && !familia && <>
+                    <label className="grid gap-1 text-sm font-semibold">Buscar aluno
+                        <input className={campo} value={busca} onChange={(e) => setBusca(e.target.value)} />
+                    </label>
+                    {recentes.length > 0 && <section className="space-y-2 rounded-xl bg-sky-500/10 p-3">
+                        <h3 className="font-semibold">Avisos do atendimento</h3>
+                        {recentes.map((item) => <button key={item.id} className={acao + ' block text-left'} type="button"
+                            onClick={() => selecionarAluno(Number(item.aluno_id))}>{item.nome_aluno} · {item.mensagem}</button>)}
+                    </section>}
+                    <ul className="grid gap-2 sm:grid-cols-2">{alunos.map((item) => <li key={item.id}>
+                        <button type="button" className={acao + ' w-full text-left hover:-translate-y-0.5 hover:border-sky-500/40 duration-200'}
+                            onClick={() => selecionarAluno(item.id)}>{item.nome_aluno}</button>
+                    </li>)}</ul>
+                </>}
+                {aluno > 0 && <>
+                    <div className="flex flex-wrap items-end gap-2">
+                        {!familia && <button type="button" className={acao} disabled={salvando} onClick={() => selecionarAluno(0)}>Trocar aluno</button>}
+                        <label className="grid gap-1 text-sm">Competência
+                            <input type="month" required className={campo} value={mes} disabled={salvando}
+                                onChange={(e) => { if (e.target.value) { setMes(e.target.value); setDados(null); setOperacao(null); setSelecao([]); } }} />
+                        </label>
+                    </div>
+                    {dados ? <>
+                        <section className="grid gap-2 rounded-xl bg-sky-500/10 p-3 text-sm sm:grid-cols-3" aria-label="Resumo de crédito">
+                            <p>Disponível <strong className="block text-lg">{reais(dados.carteira.saldo)}</strong></p>
+                            <p>Comprometido <strong className="block text-lg">{reais(dados.carteira.comprometido)}</strong></p>
+                            <p>Consumido <strong className="block text-lg">{reais(dados.carteira.consumido)}</strong></p>
+                        </section>
+                        {dados.carteira.modelo_cobranca === 'pre_pago' && Number(dados.carteira.saldo) < 10000 &&
+                            <p className="text-sm">Saldo disponível abaixo de {reais(10000)}.</p>}
+                        {!familia && <div className="flex flex-wrap gap-2">
+                            <span className="self-center text-sm">Novos agendamentos · {rotulos[dados.carteira.modelo_cobranca]}</span>
+                            <button className={acao} type="button" onClick={() => setOperacao({ acao: 'modelo', titulo: 'Alterar modelo para novas aulas',
+                                modelo: dados.carteira.modelo_cobranca === 'pre_pago' ? 'pos_pago' : 'pre_pago' })}>Alterar modelo</button>
+                            <button className={acao} type="button" disabled={mes >= hoje().slice(0, 7)}
+                                onClick={() => setOperacao({ acao: 'fecharMes', titulo: 'Gerar fechamento pós-pago' })}>Fechar mês</button>
+                            {dados.admin && <>
+                                <button className={acao} type="button" onClick={() => setOperacao({ acao: 'reembolso', titulo: 'Registrar devolução já feita' })}>Registrar reembolso</button>
+                                <button className={acao} type="button" onClick={() => setOperacao({ acao: 'correcao', titulo: 'Corrigir saldo' })}>Corrigir saldo</button>
+                            </>}
+                        </div>}
+                        {dados.avisos.length > 0 && <ul className="space-y-2 rounded-xl bg-amber-500/10 p-3 text-sm">
+                            {dados.avisos.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+                                <span>Aula #{item.aula_id} · {item.mensagem}</span>
+                                <button className={acao} type="button" onClick={() => setOperacao({ acao: 'lerAviso', id: item.id, titulo: 'Marcar aviso como lido' })}>Marcar como lido</button>
+                            </li>)}
+                        </ul>}
+                        <section className="space-y-2"><h3 className="font-semibold">Aulas do mês</h3>
+                            {!dados.aulas.length && <p className="text-sm">Nenhuma aula nesta competência.</p>}
+                            <ul className="divide-y divide-slate-500/20">{dados.aulas.map((aula) => {
+                                const pre = aula.modelo_cobranca === 'pre_pago';
+                                const elegivel = pre && !aula.cobertura && !aula.em_cobranca && ativa.includes(aula.status || 'confirmado');
+                                return <li key={aula.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                                    <label className="flex items-center gap-2">
+                                        {elegivel && <input className={foco} type="checkbox" checked={selecao.includes(aula.id)}
+                                            onChange={(e) => setSelecao((ids) => e.target.checked ? [...ids, aula.id] : ids.filter((id) => id !== aula.id))} />}
+                                        {dataBR(aula.data)} · {aula.materia}
+                                    </label>
+                                    <span>{aula.cobertura ? rotulos[aula.cobertura] : aula.em_cobranca ? 'Pagamento pendente'
+                                        : pre && ativa.includes(aula.status || 'confirmado') ? 'Sem cobertura' : rotulos[aula.status] || rotulos[aula.modelo_cobranca]} · {reais(aula.valor ?? aula.avulso)}</span>
+                                    {!familia && elegivel && <button type="button" className={acao} disabled={Number(dados.carteira.saldo) < aula.avulso && !dados.reposicoes.some((r) => r.valor <= Number(dados.carteira.saldo))}
+                                        onClick={() => setOperacao({ acao: 'cobrir', id: aula.id, titulo: 'Vincular saldo à aula', valor: aula.avulso })}>Usar saldo</button>}
+                                    {!familia && aula.cobertura === 'revisao' && <button type="button" className={acao}
+                                        onClick={() => setOperacao({ acao: 'estornar', id: aula.id, titulo: 'Autorizar reposição e devolver crédito ao saldo' })}>Autorizar reposição</button>}
+                                </li>;
+                            })}</ul>
+                            {selecionadas.length > 0 && <button type="button" className={acao + ' bg-sky-700 text-white hover:brightness-110'}
+                                onClick={() => setOperacao({ acao: 'solicitarPix', titulo: 'Solicitar pagamento Pix', aulas: selecao, valor: total })}>
+                                Solicitar Pix · {reais(total)}{percentual < 100 ? ' · ' + (100 - percentual) + '% de desconto' : ''}
+                            </button>}
+                        </section>
+                        <section className="space-y-2"><h3 className="font-semibold">Cobranças e solicitações Pix</h3>
+                            {!dados.cobrancas.length && <p className="text-sm">Nenhuma cobrança nesta competência.</p>}
+                            {dados.chavePix && <p className="break-all rounded-lg bg-sky-500/10 p-2 text-sm"><strong>Chave Pix</strong> {dados.chavePix}</p>}
+                            {dados.cobrancas.map((c) => <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-500/25 p-3 text-sm">
+                                <strong>{rotulos[c.modelo]} #{c.id}</strong>
+                                <span>{rotulos[c.estado]} · {reais(c.valor_atual)} · Vence em {dataBR(c.vencimento)}</span>
+                                {Number(c.valor_atual) !== Number(c.total) && <span>Preço avulso após o vencimento</span>}
+                                {!familia && c.estado === 'pendente' && <>
+                                    <button type="button" className={acao} onClick={() => setOperacao({ acao: 'baixar', titulo: 'Confirmar pagamento conferido', id: c.id, valor: c.valor_atual })}>Dar baixa</button>
+                                    <button type="button" className={acao} onClick={() => setOperacao({ acao: 'cancelarCobranca', titulo: 'Cancelar cobrança pendente', id: c.id })}>Cancelar cobrança</button>
+                                </>}
+                            </div>)}
+                        </section>
+                        <details className="rounded-xl border border-slate-500/25 p-3">
+                            <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">Extrato recente</summary>
+                            {!dados.movimentos.length && <p className="pt-2 text-sm">Nenhum movimento registrado.</p>}
+                            {dados.movimentos.map((m) => <p key={m.id} className="py-1 text-sm">
+                                {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {reais(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
+                            </p>)}
+                        </details>
+                    </> : !erro && <p role="status">Carregando financeiro…</p>}
+                </>}
+                {operacao && <form key={operacao.acao + ':' + (operacao.id ?? '')} onSubmit={(e) => void executar(e)}
+                    className="sticky bottom-0 grid gap-2 rounded-xl border border-slate-500/35 bg-[var(--r4-painel,#fff)] p-3 shadow-lg">
+                    <h3 className="font-semibold">{operacao.titulo}</h3>
+                    {operacao.modelo && <p className="text-sm">Novo padrão do aluno · {rotulos[operacao.modelo]}</p>}
+                    {operacao.valor !== undefined && !pedeValor && operacao.acao !== 'cobrir' && <p className="text-sm">Valor {reais(operacao.valor)}</p>}
+                    {pedeVencimento && <label className="grid gap-1 text-sm">Vencimento<input className={campo} name="vencimento" type="date" min={hoje()} defaultValue={hoje()} required /></label>}
+                    {familia && operacao.acao === 'solicitarPix' && <p className="text-sm">O desconto fica válido até o fim de hoje.</p>}
+                    {pedeValor && <>
+                        <label className="grid gap-1 text-sm">Valor em reais<input className={campo} name="valor" inputMode="decimal"
+                            defaultValue={operacao.valor === undefined ? undefined : (operacao.valor / 100).toFixed(2)} required /></label>
+                        <label className="grid gap-1 text-sm">{operacao.acao === 'correcao' ? 'Referência do ajuste' : 'Referência do comprovante'}
+                            <input className={campo} name="referencia" maxLength={120} required /></label>
+                    </>}
+                    {operacao.acao === 'baixar' && <label className="grid gap-1 text-sm">Data efetiva de pagamento
+                        <input className={campo} name="dataPagamento" type="date" max={hoje()} defaultValue={hoje()} required /></label>}
+                    {operacao.acao === 'cobrir' && !!dados?.reposicoes.length && (
+                        <label className="grid gap-1 text-sm">Crédito para reposição de aula da mesma duração
+                            <select name="reposicao" className={campo} defaultValue="">
+                                <option value="">Usar saldo pelo preço avulso</option>
+                                {dados.reposicoes.map((r) => <option key={r.id} value={r.id}>Aula #{r.aula_id} · {reais(r.valor)}</option>)}
+                            </select>
+                        </label>
+                    )}
+                    {pedeMotivo && <label className="grid gap-1 text-sm">Motivo<input className={campo} name="nota" maxLength={250} required /></label>}
+                    <div className="flex justify-end gap-2">
+                        <button className={acao} type="button" disabled={salvando} onClick={() => setOperacao(null)}>Voltar</button>
+                        <button className={acao + ' bg-sky-700 text-white hover:brightness-110'} disabled={salvando}>{salvando ? 'Registrando…' : 'Confirmar'}</button>
+                    </div>
+                </form>}
+            </div>
+        </dialog>
+    );
+}

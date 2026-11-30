@@ -1,4 +1,5 @@
 'use client';
+import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 
@@ -14,7 +15,7 @@ import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
 import css from './RecepcaoR4.module.css';
 
-type Aula = { id: number; aluno: string; aluno_id: number; aluno_cadastro?: string | null; professor: string; professor_id: number; unidade: string; unidade_id: number; materia: string; data: string; inicio: string; fim: string; serie: string; colegio: string; status: StatusAulaR4; cobrar: number; repasse: number; entrada: string; saida: string; categoria: string; convenio: string; evento: string; duracao: number; acompanhamento: boolean; previsao: boolean };
+type Aula = { id: number; aluno: string; aluno_id: number; aluno_cadastro?: string | null; professor: string; professor_id: number; unidade: string; unidade_id: number; materia: string; data: string; inicio: string; fim: string; serie: string; colegio: string; status: StatusAulaR4; modelo_cobranca?: string; cobrar: number; repasse: number; entrada: string; saida: string; categoria: string; convenio: string; evento: string; duracao: number; acompanhamento: boolean; previsao: boolean };
 type Resposta = { resultados: Aula[]; total: number; temMais: boolean; resumo: Record<string, number>; erro?: string;
     bloqueios: { data: string; inicio: string; fim: string; professor: string; unidade: string; motivo: string }[] };
 const financeiro = { pendente: 'Pendente', baixado: 'Baixado', isento: 'Isento' };
@@ -43,6 +44,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
 }) {
     const { cfg } = useOperacaoR4();
     const podeEditar = podeOperacao(cfg, perfil, 'agenda');
+    const [financeiroAberto, setFinanceiroAberto] = useState(false);
     const [filtros, setFiltros] = useState(filtrosPadrao);
     const [previa, setPrevia] = useState<{ chave: string; aulas: Aula[] } | null>(null);
     const [offset, setOffset] = useState(0);
@@ -303,6 +305,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     <button type="button" className={transicaoAba} {...layout?.item("aba_financeiro", "abas_recepcao", "Financeiro")} aria-pressed={visao === 'financeiro'} onClick={() => setVisao('financeiro')}><TextoLayoutR4 id="aba_financeiro" campo="titulo" texto="Financeiro" /></button>
                 </div>
                 <div className={css.acoesPrincipais}>
+                <button type="button" className={transicaoAcao} onClick={() => setFinanceiroAberto(true)}>Pix e fechamento</button>
+                {financeiroAberto && <FinanceiroR4 escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
                 <button type="button" disabled={ocupado} className={transicaoAcao} onClick={() => void exportar()}><Download size={15} /> CSV detalhado</button>
                 {visao === 'financeiro' && <button type="button" className={transicaoAcao} disabled={ocupado}
                     aria-expanded={!!previaAtual} aria-controls={previaAtual ? 'recepcao-consolidado' : undefined}
@@ -407,7 +411,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                             </div>
                         </div>
                         {visao === 'financeiro' && <dl className={css.financeiroAula}>
-                            <div><dt>Família</dt><dd>{dinheiro(aula.cobrar)} <small>{financeiro[aula.entrada as keyof typeof financeiro]}</small></dd></div>
+                            <div><dt>Família</dt><dd>{aula.modelo_cobranca === 'pre_pago' ? 'Pré-pago' : <>{dinheiro(aula.cobrar)} <small>{financeiro[aula.entrada as keyof typeof financeiro]}</small></>}</dd></div>
                             <div><dt>Repasse</dt><dd>{dinheiro(aula.repasse)} <small>{financeiro[aula.saida as keyof typeof financeiro]}</small></dd></div>
                         </dl>}
                     </article>;

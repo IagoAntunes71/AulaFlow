@@ -211,7 +211,12 @@ export async function POST(req: NextRequest) {
             participantes.push(...adicionais);
         }
 
-        await sql.transaction(datas.flatMap((dataSemana) => participantes.map((aluno) => sql`
+        await sql.transaction([
+            sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+            ator(sessao),
+            sql`SELECT set_config('r4.reserva_sem_cobertura', ${sessao.role !== 'professor' &&
+                (datas.length > 1 || body.reservaSemCobertura === true) ? 'true' : 'false'}, true)`,
+            ...datas.flatMap((dataSemana) => participantes.map((aluno) => sql`
                 INSERT INTO agendamentos (
                     unidade_id,
                     professor_id,
@@ -248,18 +253,32 @@ export async function POST(req: NextRequest) {
                     ${status},
                     ${sessao.nome}, ${acompanhamento}
                 )
-        `)));
+        `)),
+        ]);
 
         after(() => despacharPushDeAgendamento(professorId));
 
         return NextResponse.json({ sucesso: true });
     } catch (error) {
+        const financeiro = erroFinanceiro(error);
+        if (financeiro) return financeiro;
         console.error('Erro ao criar agendamento:', error);
         return NextResponse.json(
             { error: 'Não foi possível criar o agendamento.' },
             { status: 500 }
         );
     }
+}
+
+function erroFinanceiro(falha: unknown) {
+    if (!(falha instanceof Error)) return null;
+    const mensagens: Record<string, string> = {
+        R4_CREDITO_INSUFICIENTE: 'Saldo insuficiente. O atendimento pode autorizar a reserva sem cobertura.',
+        R4_AULA_FECHADA: 'Esta aula está vinculada a um fechamento mensal. Confira a cobrança antes de alterar.',
+        R4_COBERTURA_VINCULADA: 'Esta aula já tem crédito comprometido. Confira a cobertura na Recepção.',
+        R4_MODELO_FIXADO: 'Esta aula pré-paga mantém o aluno e o modelo financeiro originais.',
+    };
+    return mensagens[falha.message] ? erro(mensagens[falha.message], 409) : null;
 }
 
 const MAX_ANEXO = 2 * 1024 * 1024;
@@ -656,6 +675,8 @@ export async function PATCH(req: NextRequest) {
         }
         return NextResponse.json({ sucesso: true, status: linhas[0].status });
     } catch (error) {
+        const financeiro = erroFinanceiro(error);
+        if (financeiro) return financeiro;
         console.error('Atualização do agendamento:', error);
         if (typeof error === 'object' && error && 'code' in error && error.code === '23514') {
             return erro('O banco recusou a alteração por uma restrição de dados. Confira a configuração da agenda.', 409);
@@ -733,6 +754,8 @@ export async function DELETE(req: NextRequest) {
         if (!linhas.length) return erro('Aula não encontrada.', 404);
         return NextResponse.json({ sucesso: true });
     } catch (error) {
+        const financeiro = erroFinanceiro(error);
+        if (financeiro) return financeiro;
         console.error('Exclusão do agendamento:', error);
         return erro('Não foi possível concluir a exclusão.', 500);
     }

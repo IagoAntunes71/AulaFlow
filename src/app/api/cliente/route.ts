@@ -96,6 +96,8 @@ async function buscarProximasAulasPorTelefone(telefoneBruto: string) {
           ''
         ) AS serie,
         a.observacoes,
+        a.modelo_cobranca,
+        credito.estado AS cobertura_financeira,
         (
           EXTRACT(
             EPOCH FROM (
@@ -109,6 +111,7 @@ async function buscarProximasAulasPorTelefone(telefoneBruto: string) {
       FROM agendamentos a
       LEFT JOIN unidades u ON u.id = a.unidade_id
       LEFT JOIN professores p ON p.id = a.professor_id
+      LEFT JOIN r4_creditos_aula credito ON credito.aula_id = a.id
       WHERE COALESCE(a.status, 'confirmado') IN ('confirmado','agendado')
         AND a.excluido_em IS NULL
         AND ((a.data + COALESCE(a.hora_fim, a.hora_inicio, a.horario, '20:50'::time)) AT TIME ZONE 'America/Bahia') >= NOW()

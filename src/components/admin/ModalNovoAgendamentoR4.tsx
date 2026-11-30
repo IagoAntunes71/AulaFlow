@@ -76,6 +76,7 @@ export default function ModalNovoAgendamentoR4({
 
     const [duracaoHoras, setDuracaoHoras] = useState<number>(1);
     const [duracaoMinutos, setDuracaoMinutos] = useState<number>(40);
+    const [reservaSemCobertura, setReservaSemCobertura] = useState(false);
     const [recorrencia, setRecorrencia] = useState<number>(1);
     const [buscaAluno, setBuscaAluno] = useState<string>('');
     const [alunoId, setAlunoId] = useState<number>(0);
@@ -138,6 +139,7 @@ export default function ModalNovoAgendamentoR4({
 
     useEffect(() => {
         if (!aberto) return;
+        setReservaSemCobertura(false);
         setExcecao(null);
         setSolicitado(false);
         const modoAlvo = podeAgendar ? modoInicial : 'bloqueio';
@@ -287,6 +289,7 @@ export default function ModalNovoAgendamentoR4({
                         duracao_minutos: totalMinutos,
                         status: 'agendado',
                         acompanhamento,
+                        reservaSemCobertura,
                         recorrencia_semanas: recorrencia,
                     }),
                 });
@@ -693,6 +696,13 @@ export default function ModalNovoAgendamentoR4({
                         </select>
                     </div>
 
+                    {modo === 'aula' && !ehProfessor && recorrencia === 1 && (
+                        <label className="flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)}
+                                className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" />
+                            Autorizar reserva sem cobertura se a aula for pré-paga
+                        </label>
+                    )}
                     {excecaoAtual && !solicitado && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`}>
                         <strong>Aulas afetadas</strong>
                         <AulasAfetadas aulas={excecaoAtual.aulas} />

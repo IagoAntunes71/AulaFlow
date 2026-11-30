@@ -81,6 +81,7 @@ export async function GET(req: NextRequest) {
             SELECT a.id, a.aluno_id, coalesce(nullif(a.aluno_nome,''), nullif(a.nome_aluno,''), 'Aluno') AS aluno,
                 al.nome_aluno AS aluno_cadastro, p.nome AS professor, p.id AS professor_id, u.nome AS unidade, a.unidade_id,
                 a.materia, a.status, a.acompanhamento,
+                coalesce(to_jsonb(a)->>'modelo_cobranca','pos_pago') AS modelo_cobranca,
                 coalesce(al.serie,a.serie,a.serie_aluno) AS serie, coalesce(al.colegio_nome,a.colegio_nome,a.colegio_aluno) AS colegio,
                 coalesce(r.categoria,'') AS categoria, coalesce(r.convenio,'') AS convenio, coalesce(r.evento,'') AS evento,
                 coalesce(r.entrada,'pendente') AS entrada, coalesce(r.saida,'pendente') AS saida,
@@ -144,6 +145,7 @@ export async function GET(req: NextRequest) {
                           AND NOT (coalesce(status,'confirmado') = 'desmarcado_com_cobranca' AND ${cfg.desmarcadoSemRepasse})
                         THEN CASE WHEN duracao >= 100 THEN 60 ELSE 30 END ELSE 0 END AS repasse,
                     CASE WHEN (previsao OR status IN ('realizado','concluido','desmarcado_com_cobranca')) AND NOT acompanhamento
+                        AND modelo_cobranca = 'pos_pago'
                         THEN CASE WHEN duracao >= 100 THEN 200 ELSE 100 END ELSE 0 END AS cobrar
                 FROM escopo
             )
@@ -178,7 +180,7 @@ export async function GET(req: NextRequest) {
             if (sessao.role === 'professor') return { id, data, materia, repasse, previsao, status: situacao };
             return { id, data, materia, repasse, previsao, status: situacao, aluno: linha.aluno,
                 aluno_cadastro: linha.aluno_cadastro, professor: linha.professor, unidade: linha.unidade, inicio: linha.inicio, fim: linha.fim,
-                cobrar: linha.cobrar, acompanhamento: linha.acompanhamento, aluno_id: linha.aluno_id,
+                cobrar: linha.cobrar, modelo_cobranca: linha.modelo_cobranca, acompanhamento: linha.acompanhamento, aluno_id: linha.aluno_id,
                 professor_id: linha.professor_id, unidade_id: linha.unidade_id, duracao: linha.duracao,
                 serie: linha.serie, colegio: linha.colegio, categoria: linha.categoria, convenio: linha.convenio,
                 evento: linha.evento, entrada: linha.entrada, saida: linha.saida };
@@ -312,6 +314,9 @@ export async function POST(req: Request) {
         `;
         return NextResponse.json({ total: resultado.total });
     } catch (e) {
+        if (e instanceof Error && e.message === 'R4_BAIXA_VINCULADA') {
+            return erro('A seleção inclui aulas pré-pagas ou vinculadas a um fechamento. Use Pix e fechamento para registrar o pagamento.', 409);
+        }
         console.error('Atualização da recepção:', e);
         return erro('Não foi possível salvar os lançamentos.', 500);
     }

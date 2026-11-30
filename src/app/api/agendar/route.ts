@@ -505,6 +505,9 @@ export async function POST(req: NextRequest) {
             { status: remarcarId ? 200 : 201 }
         );
     } catch (error) {
+        if (error instanceof Error && error.message === 'R4_CREDITO_INSUFICIENTE') {
+            return NextResponse.json({ error: 'Saldo insuficiente. Fale com o atendimento para solicitar uma reserva ou regularizar a cobertura.' }, { status: 409 });
+        }
         console.error('Erro ao registrar agendamento:', error);
         return NextResponse.json(
             { error: 'Não foi possível concluir o agendamento.' },
