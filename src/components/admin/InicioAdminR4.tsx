@@ -1,3 +1,4 @@
+import ExportacaoR4 from './ExportacaoR4';
 import AutomacoesWhatsAppR4 from './AutomacoesWhatsAppR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 import { useState, type ReactNode } from 'react';
@@ -159,6 +160,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                 </Link>;
             })}
                 {perfil.role === 'admin' && <AutomacoesWhatsAppR4 className={css.card} />}
+                {perfil.role === 'admin' && <ExportacaoR4 className={css.card} />}
                 <CardsLayoutR4 grupo="atalhos" perfil={perfil.role} />
             </div>
         </section>}

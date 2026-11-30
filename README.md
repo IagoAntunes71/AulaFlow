@@ -99,3 +99,59 @@ O envio de novas aulas para hoje ou amanhã começa depois que o Mapa do Dia ou 
 5. Quando o responsável desmarca sem cobrança pelo botão do DataCrazy, o crédito reservado volta ao disponível e é criado um aviso na Recepção. Em cancelamentos da equipe, a cobertura fica em revisão. A ação **Autorizar reposição** pede um motivo e estorna o crédito ao saldo. Em **Usar saldo**, a equipe pode vincular o crédito liberado à reposição de mesma duração pelo valor pago na aula original. Se a família encerrar o pacote, primeiro trate as reservas que ainda têm valor comprometido. Faça a devolução pelo banco e então use **Registrar reembolso** para baixar somente o valor devolvido do saldo disponível. Informe o motivo e a referência da devolução. **Corrigir saldo** registra um ajuste positivo ou negativo com motivo e referência, sem apagar o extrato.
 6. Para alunos pós-pagos, selecione uma competência encerrada e clique em **Fechar mês**. Por exemplo, selecione dezembro em janeiro. Informe o vencimento. O fechamento reúne aulas pós-pagas realizadas e desmarcadas com cobrança conforme os valores-base do financeiro e exclui aulas já baixadas ou isentas. A Agenda registra um fechamento por aluno e competência. Emita o boleto fora da Agenda, se usado, e dê baixa após conferência. Pré-pago e pós-pago ficam separados por aula.
 7. Na homologação, use um aluno pré-pago e outro pós-pago. Confira os descontos com uma compra mista, faça uma baixa de teste, teste desmarcação com e sem cobrança, verifique o aviso do DataCrazy e confira que a aula pré-paga não aparece no fechamento mensal. Use apenas dados e pagamentos de teste até concluir a conferência.
+
+## Etapa 6 — Auditoria, exportação e recuperação
+
+1. Com as etapas anteriores instaladas, execute `migrations/010-auditoria-r4.sql` no SQL Editor do Neon de homologação. A nova trilha começa nesse momento. O histórico de atendimento já gravado continua disponível no Mapa e na exportação **Histórico de atendimento**.
+2. Rode `npm run dev` com o banco de homologação. Em **Visão geral → Exportação e auditoria**, escolha um CSV para baixar. Abra com UTF-8 e separador ponto e vírgula. Valores da etapa 5 estão em centavos. Use o ID da aula ou do aluno para cruzar arquivos. **Referências aos anexos** lista ID, nome, data e tamanho dos arquivos. Os binários ficam no backup do banco. Restrinja o acesso às cópias porque elas contêm dados de alunos.
+3. Crie e remaneje uma aula pelo Mapa, cancele uma aula de teste pelo WhatsApp, decida uma exceção de bloqueio e registre uma baixa ou reposição. Baixe **Auditoria de alterações** e confira o ator, a data e os campos que mudaram. Confira também o fluxo de confirmação, os avisos push de agendamento e a consulta da aula no Portal do Aluno.
+4. Entre como administrador, atendente e professor. Com cada perfil, confirme o que a equipe já usa no dia a dia. O administrador acessa os CSVs. O atendente consulta a operação conforme as permissões configuradas e recebe HTTP 403 ao acessar `/api/admin/exportacao-r4?tipo=aulas`. O professor usa a própria agenda, vê o histórico de alunos para os quais tem acesso e edita o feedback da sua aula conforme o prazo. Deve receber HTTP 403 na exportação e tentar abrir também uma aula de um aluno sem vínculo para confirmar o bloqueio.
+5. Depois da homologação, aplique a migração 010 no banco de produção e suba o código. A rotina manual do ClinCare continua usando os scripts e workflows existentes.
+
+### Conferência de aulas do ClinCare
+
+Monte um JSON com as aulas de referência exportadas ou conferidas no ClinCare. Use a unidade presencial em `unidade` e o nome da sala em `sala` (por exemplo, `Online Itaigara`). Use `""` para campos realmente vazios e acrescente `"aulaId": 123` quando o vínculo com o ID da Agenda já estiver identificado.
+
+```json
+[
+  {
+    "referencia": "aula-teste-001",
+    "data": "2026-12-09",
+    "horario": "14:00",
+    "aluno": "Aluno de teste",
+    "colegio": "CAV",
+    "serie": "1º ano",
+    "professor": "Professor de teste",
+    "unidade": "Itaigara",
+    "sala": "Online Itaigara"
+  }
+]
+```
+
+No PowerShell, com a conexão de homologação no ambiente do processo, rode:
+
+```powershell
+npx tsx scripts/conferir-migracao-clincare.ts .\referencias-clincare.json
+```
+
+O relatório mostra a referência, o ID localizado e os nomes dos campos divergentes. Correspondências ambíguas ou ausentes ficam para revisão manual. O script roda consultas de leitura e termina com código 1 se houver pendências. A conferência depende das informações que vierem no arquivo de origem e da representação da sala na Agenda.
+
+### Exercício de recuperação com dados fictícios
+
+Use dois bancos de teste, um com o cenário fictício e outro vazio, e conexões diretas do Postgres. Tenha `pg_dump` e `pg_restore` disponíveis no PowerShell. Defina `R4_ORIGEM_TESTE_URL` e `R4_RESTAURACAO_TESTE_URL` na sessão, cada uma apontando para seu banco. Use uma aplicação local conectada ao banco restaurado com agendadores desligados e sem credenciais de envio.
+
+1. Na origem de teste, crie um aluno, uma aula com feedback, um lançamento financeiro e anexe um arquivo pequeno de conteúdo conhecido. Guarde os respectivos IDs.
+2. Faça o backup e restaure no banco vazio. O dump inclui os arquivos das aulas armazenados em `r4_agendamento_anexos.conteudo`. Use `--exit-on-error` para detectar falha na restauração.
+
+   ```powershell
+   pg_dump --format=custom --no-owner --no-privileges --file=r4-homologacao.dump "$env:R4_ORIGEM_TESTE_URL"
+   if ($LASTEXITCODE -ne 0) { throw "Falha no backup" }
+
+   Measure-Command {
+       pg_restore --exit-on-error --no-owner --no-privileges --dbname="$env:R4_RESTAURACAO_TESTE_URL" r4-homologacao.dump
+       if ($LASTEXITCODE -ne 0) { throw "Falha na restauração" }
+   }
+   ```
+
+3. Consulte os mesmos IDs nos dois bancos e compare o feedback, a situação financeira e a auditoria. Compare também o tamanho e o hash do anexo com `SELECT id, agendamento_id, tamanho, md5(conteudo) FROM r4_agendamento_anexos ORDER BY id;`. Abra a aula no ambiente restaurado, baixe o anexo e confira o arquivo. Registre o tempo medido e o ID do backup usado.
+4. A agenda depende também da configuração do ambiente, como segredos de sessão, CRM e push. Registre onde essas configurações são administradas para recriá-las durante a recuperação em ambiente autorizado. O CSV serve para consulta e portabilidade. Use o dump para reconstruir o banco.

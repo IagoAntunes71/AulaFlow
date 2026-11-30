@@ -105,6 +105,7 @@ export async function POST(req: Request) {
         if (d.acao === 'modelo' && ['pre_pago','pos_pago'].includes(d.modelo)) {
             await sql.transaction([
                 sql`SELECT r4_travar_carteira(${aluno})`,
+                sql`SELECT set_config('r4.ator_agenda', ${operador}, true)`,
                 sql`UPDATE alunos SET modelo_cobranca=${d.modelo} WHERE id=${aluno}`,
             ]);
         } else if (d.acao === 'solicitarPix' || d.acao === 'fecharMes') {

@@ -359,7 +359,7 @@ async function buscarAula(id: number, sessao: SessaoAdmin, outras = false) {
 }
 
 function ator(sessao: SessaoAdmin) {
-    return sql`SELECT set_config('r4.ator_agenda', ${sessao.nome}, true)`;
+    return sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
 }
 
 export async function GET(req: NextRequest) {

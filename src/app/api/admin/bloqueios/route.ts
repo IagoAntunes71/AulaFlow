@@ -273,8 +273,9 @@ export async function PATCH(req: NextRequest) {
                 error: 'Para bloquear neste prazo, solicite uma exceção pelo formulário de novo bloqueio.',
             }, { status: 409 });
         }
+        const ator = sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
         if (sessao.role === 'professor') {
-            await sql`
+            await sql.transaction([ator, sql`
                 UPDATE r4_bloqueios_agenda
                 SET
                     motivo = ${titulo},
@@ -289,9 +290,9 @@ export async function PATCH(req: NextRequest) {
                       WHERE id = ${sessao.professor_id || 0}
                          OR lower(trim(nome)) = lower(trim(${sessao.nome}))
                   )
-            `;
+            `]);
         } else {
-            await sql`
+            await sql.transaction([ator, sql`
                 UPDATE r4_bloqueios_agenda
                 SET
                     motivo = ${titulo},
@@ -301,7 +302,7 @@ export async function PATCH(req: NextRequest) {
                     hora_fim = ${horaFim}::time,
                     atualizado_em = now()
                 WHERE id = ${id}
-            `;
+            `]);
         }
 
         return NextResponse.json({ sucesso: true });
@@ -327,8 +328,9 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'ID inválido.' }, { status: 400 });
         }
 
+        const ator = sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
         if (sessao.role === 'professor') {
-            await sql`
+            await sql.transaction([ator, sql`
         DELETE FROM r4_bloqueios_agenda
         WHERE id = ${id}
           AND professor_id IN (
@@ -336,9 +338,9 @@ export async function DELETE(req: NextRequest) {
             WHERE id = ${sessao.professor_id || 0}
                OR lower(trim(nome)) = lower(trim(${sessao.nome}))
           )
-      `;
+      `]);
         } else {
-            await sql`DELETE FROM r4_bloqueios_agenda WHERE id = ${id}`;
+            await sql.transaction([ator, sql`DELETE FROM r4_bloqueios_agenda WHERE id = ${id}`]);
         }
 
         return NextResponse.json({ sucesso: true });
