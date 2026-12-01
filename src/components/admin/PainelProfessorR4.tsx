@@ -6,7 +6,7 @@ import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
 import MetaFeedbackR4 from './MetaFeedbackR4';
-import PerfilProfessorR4 from './PerfilProfessorR4';
+import PerfilProfessorR4, { ConfirmarSaidaProfessorR4 } from './PerfilProfessorR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, type PerfilAdmin, type ProfessorAdmin, type UnidadeAdmin } from './types';
 import css from './PainelProfessorR4.module.css';
@@ -58,10 +58,10 @@ function useRelatorio<T>(painel: string, mes: string, revisao: number, offset = 
 }
 
 export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregando, erro, atualizar, sair,
-    alternarTema, escuro, trocarFoto, abrirConta, onPerfilAtualizado, unidades, professores, alunos, operacao, notificacoes }: {
+    alternarTema, escuro, trocarFoto, abrirPush, onPerfilAtualizado, unidades, professores, alunos, operacao, notificacoes }: {
     perfil: PerfilAdmin; mes: string; onMes: (mes: string) => void; aulas: AgendamentoAdmin[];
     carregando: boolean; erro?: string; atualizar: () => Promise<void>; sair: () => Promise<void>;
-    alternarTema: () => void; escuro: boolean; trocarFoto: () => void; abrirConta: () => void;
+    alternarTema: () => void; escuro: boolean; trocarFoto: () => void; abrirPush: () => void;
     onPerfilAtualizado: (perfil: PerfilAdmin) => void; unidades: UnidadeAdmin[];
     professores: ProfessorAdmin[]; alunos: AlunoAdmin[]; operacao: OperacaoR4; notificacoes: ReactNode;
 }) {
@@ -69,6 +69,8 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
     const [aba, setAba] = useState<AbaProfessor>('inicio');
     const [filtroFeedback, setFiltroFeedback] = useState<FiltroFeedback>('faltam');
     const painel = useRef<HTMLElement>(null);
+    const dialogoSaida = useRef<HTMLDialogElement>(null);
+    const pedirSaida = () => dialogoSaida.current?.showModal();
     const tituloFeedbacks = useRef<HTMLHeadingElement>(null);
     const [dia, setDia] = useState(hoje);
     const [selecionada, setSelecionada] = useState<AgendamentoAdmin | null>(null);
@@ -130,8 +132,8 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
         await atualizar();
     }
 
-    return <main ref={painel} className={css.painel} data-navegacao-professor>
-        <header className={css.topo} hidden={aba !== 'inicio'}>
+    return <main ref={painel} className={css.painel} data-navegacao-professor data-aba-professor={aba}>
+        <header className={css.topo} data-inativo={aba !== 'inicio'}>
             <div>
                 <h1>Olá, <span>{nomeCurto}</span></h1>
                 <p>Veja sua agenda e acompanhe suas aulas.</p>
@@ -152,8 +154,8 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
                         <strong>{perfil.nome}</strong><small>Professor · R4 Ensina</small>
                     </button>
                 </div>
-                {notificacoes}
-                <button type="button" className={css.icone} onClick={() => void sair()} aria-label="Sair do painel"><LogOut size={17} /></button>
+                <div className={css.notificacoes}>{notificacoes}</div>
+                <button type="button" className={css.icone} onClick={pedirSaida} aria-label="Sair do painel"><LogOut size={17} /></button>
             </div>
         </header>
 
@@ -293,13 +295,10 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
             </section>
         </div>}
 
-        {aba === 'perfil' && <div className={`${css.resumos} ${entradaSecao}`}>
-            <section aria-labelledby="perfil-professor">
-                <h2 id="perfil-professor">Meu perfil</h2>
-                <PerfilProfessorR4 onSalvo={onPerfilAtualizado} abrirConta={abrirConta} />
-            </section>
-        </div>}
+        {aba === 'perfil' && <PerfilProfessorR4 perfil={perfil} onSalvo={onPerfilAtualizado}
+            trocarFoto={trocarFoto} abrirPush={abrirPush} pedirSaida={pedirSaida} />}
 
+        <ConfirmarSaidaProfessorR4 dialogo={dialogoSaida} sair={sair} />
         <nav aria-label="Navegação do professor" className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--linha)] bg-[var(--r4-painel)] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_22px_rgba(0,0,0,0.09)]">
             <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1 px-[max(0.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] py-1.5">
                 {abas.map(({ id, rotulo, Icone }) => <li key={id}>

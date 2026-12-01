@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Bell, X } from 'lucide-react';
 
 async function inscricaoEquipe() {
@@ -33,13 +33,14 @@ export async function desativarPushEquipe() {
 
 const botao = 'rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-60';
 
-export default function NotificacoesEquipeR4({ convidarNoLogin }: { convidarNoLogin: boolean }) {
+export default function NotificacoesEquipeR4({ convidarNoLogin, refSino }: { convidarNoLogin: boolean; refSino?: RefObject<HTMLButtonElement | null> }) {
     const [ativo, setAtivo] = useState(false);
     const [ocupado, setOcupado] = useState(false);
     const [mensagem, setMensagem] = useState('');
     const [disponivel, setDisponivel] = useState<boolean | null>(null);
     const dialogo = useRef<HTMLDialogElement>(null);
-    const sino = useRef<HTMLButtonElement>(null);
+    const sinoInterno = useRef<HTMLButtonElement>(null);
+    const sino = refSino ?? sinoInterno;
     const conviteExibido = useRef(false);
     const titulo = useId();
     const descricao = useId();
@@ -120,7 +121,7 @@ export default function NotificacoesEquipeR4({ convidarNoLogin }: { convidarNoLo
         <dialog ref={dialogo} aria-labelledby={titulo} aria-describedby={descricao}
             className="r4-painel fixed inset-0 m-auto max-h-[85dvh] w-[min(420px,calc(100%_-_2rem))] overflow-y-auto rounded-2xl border border-[var(--r4-borda)] p-5 shadow-xl backdrop:bg-black/50 motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0"
             onCancel={(e) => { if (ocupado) e.preventDefault(); }}
-            onClose={() => { setMensagem(''); sino.current?.focus(); }}>
+            onClose={() => { setMensagem(''); if (sino.current?.getClientRects().length) sino.current.focus(); }}>
             <div className="mb-3 flex items-center gap-3">
                 <span className="r4-painel-secundario grid size-10 shrink-0 place-items-center rounded-xl">
                     <Bell size={20} aria-hidden="true" />

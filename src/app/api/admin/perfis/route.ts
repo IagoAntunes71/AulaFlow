@@ -183,6 +183,9 @@ export async function PATCH(req: NextRequest) {
             body?.email !== undefined ? String(body.email).trim().toLowerCase() : undefined;
         const novaSenha =
             body?.nova_senha !== undefined ? String(body.nova_senha) : undefined;
+        if (sessao.role === 'professor' && novaSenha) {
+            return NextResponse.json({ error: 'Altere a senha em Perfil → Configurações → Alterar Senha.' }, { status: 400 });
+        }
         const fotoUrl =
             body?.foto_url !== undefined
                 ? body.foto_url

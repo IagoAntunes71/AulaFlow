@@ -14,7 +14,10 @@
     display: flex; align-items: center; gap: 9px;
 }
 .topo { justify-content: space-between; flex-wrap: wrap; gap: 15px; margin-bottom: 5px; }
-.topo[hidden] { display: none; }
+.notificacoes, .topo[data-inativo='true'], .topo[data-inativo='true'] .perfil { display: contents; }
+.topo[data-inativo='true'] > :not(.perfil),
+.topo[data-inativo='true'] .perfil > :not(.notificacoes),
+.topo[data-inativo='true'] .notificacoes > button { display: none; }
 :global(body:has([data-navegacao-professor]) aside[aria-label="Instalação do app"]) {
     bottom: calc(4.5rem + env(safe-area-inset-bottom));
 }
@@ -102,4 +105,47 @@
 @media (max-width: 660px) {
     .detalhes li button { grid-template-columns: auto minmax(0,1fr); gap: 3px 9px; }
     .indicadoresAula { grid-column: 2; }
+}
+
+
+.painel {
+    --perfil-fundo: #f5f9fc;
+    --perfil-card: #fff;
+    --perfil-capa: #e2f0f9;
+    --perfil-texto: #13243a;
+    --perfil-destaque: #075985;
+    --perfil-acao: #036b9c;
+    --perfil-acao-texto: #fff;
+    --perfil-perigo: #b42342;
+    --perfil-perigo-acao: #b42342;
+}
+:global(.r4-admin[data-tema='escuro']) .painel {
+    --perfil-fundo: #0b0f19;
+    --perfil-card: #151e32;
+    --perfil-capa: #172941;
+    --perfil-texto: #f1f5f9;
+    --perfil-destaque: #38bdf8;
+    --perfil-acao: #38bdf8;
+    --perfil-acao-texto: #0b0f19;
+    --perfil-perigo: #fda4af;
+    --perfil-perigo-acao: #ae2743;
+}
+:global(.r4-admin):has(.painel[data-aba-professor='perfil']) {
+    background: #f5f9fc;
+}
+:global(.r4-admin[data-tema='escuro']):has(.painel[data-aba-professor='perfil']) {
+    background: #0b0f19;
+}
+.painel[data-aba-professor='perfil'] {
+    --linha: color-mix(in srgb, var(--perfil-texto) 16%, var(--perfil-card));
+    --muted: color-mix(in srgb, var(--perfil-texto) 77%, var(--perfil-card));
+    color: var(--perfil-texto);
+}
+
+
+.painel[data-aba-professor='perfil'] > nav {
+    --r4-painel: var(--perfil-card);
+    --r4-botao: var(--perfil-acao);
+    --r4-botao-texto: var(--perfil-acao-texto);
+    --suave: color-mix(in srgb, var(--perfil-acao) 9%, var(--perfil-card));
 }

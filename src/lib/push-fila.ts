@@ -13,7 +13,7 @@ export async function processarFilaPush(professorId?: number) {
     const avisos = await sql`
         WITH lote AS (
             SELECT id FROM r4_push_avisos fila
-            WHERE (tipo = 'chegada' OR (tipo = 'marcada' AND aulas_hoje + aulas_amanha > 0)
+            WHERE (tipo IN ('chegada','lembrete_aula') OR (tipo = 'marcada' AND aulas_hoje + aulas_amanha > 0)
                 OR (tipo = 'cancelada' AND agendamento_id IS NOT NULL
                     AND deduplicacao LIKE 'cancelamento-datacrazy:%')) AND concluido_em IS NULL AND tentar_em <= now() AND tentativas < 4
                 AND criado_em > now() - interval '20 minutes'
@@ -37,7 +37,9 @@ export async function processarFilaPush(professorId?: number) {
             JOIN admins_sistema conta ON conta.id = s.conta_id AND conta.ativo AND conta.role = 'professor'
             JOIN professores vinculo ON vinculo.id = conta.professor_id
             JOIN professores alvo ON alvo.id = ${aviso.professor_id}
-            WHERE vinculo.id = alvo.id OR nullif(vinculo.grupo_professor, '') = nullif(alvo.grupo_professor, '')` as DispositivoPush[];
+            WHERE (vinculo.id = alvo.id OR nullif(vinculo.grupo_professor, '') = nullif(alvo.grupo_professor, ''))
+              AND coalesce(to_jsonb(conta)->'preferencias_notificacoes'->${aviso.tipo}::text,
+                  to_jsonb(${aviso.tipo !== 'lembrete_aula'}::boolean)) = 'true'::jsonb` as DispositivoPush[];
         const lembrete = aviso.tipo === 'chegada';
         let titulo = lembrete ? 'Resumo da agenda do dia' : tituloMarcacao(aviso.aulas_hoje, aviso.aulas_amanha);
         let mensagem = 'Confira os horários na sua agenda.';
@@ -56,6 +58,20 @@ export async function processarFilaPush(professorId?: number) {
             const horarios = [...new Set(dia.horarios as string[])];
             const proximos = horarios.slice(0, 5).join(', ');
             mensagem = `${dia.total} ${dia.total === 1 ? 'aula' : 'aulas'} na agenda · ${proximos}${horarios.length > 5 ? ' e mais' : ''}.`;
+        } else if (aviso.tipo === 'lembrete_aula') {
+            const [aula] = await sql`
+                SELECT u.nome AS unidade, to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS hora
+                FROM agendamentos a LEFT JOIN unidades u ON u.id = a.unidade_id
+                WHERE a.id = ${aviso.agendamento_id} AND a.versao_whatsapp = ${aviso.agenda_versao}
+                    AND a.professor_id = ${aviso.professor_id} AND a.excluido_em IS NULL
+                    AND a.status IN ('agendado','confirmado','reservado','pendente')
+                    AND ((a.data + coalesce(a.hora_inicio,a.horario)) AT TIME ZONE 'America/Bahia') > now()`;
+            if (!aula || !dispositivos.length) {
+                await sql`UPDATE r4_push_avisos SET concluido_em = now() WHERE id = ${aviso.id}`;
+                return false;
+            }
+            titulo = 'Sua próxima aula';
+            mensagem = ['Aula às ' + aula.hora, aula.unidade].filter(Boolean).join(' · ');
         } else if (aviso.tipo === 'cancelada') {
             const [aula] = await sql`
                 SELECT u.nome AS unidade, to_char(a.data,'DD/MM') AS dia,

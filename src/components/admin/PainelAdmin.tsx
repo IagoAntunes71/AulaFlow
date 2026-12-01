@@ -155,6 +155,7 @@ export default function PainelAdmin({
         texto: string;
     } | null>(null);
 
+    const sinoProfessor = useRef<HTMLButtonElement>(null);
     const inputFotoRapidaRef = useRef<HTMLInputElement | null>(null);
 
     const [textosPortal, setTextosPortal] = useState<TextosPortal>(
@@ -417,7 +418,8 @@ export default function PainelAdmin({
 
     async function handleLogout() {
         if (perfilAtual.role === 'professor') await desativarPushEquipe().catch(() => {});
-        await fetch('/api/admin/login', { method: 'DELETE' });
+        const resposta = await fetch('/api/admin/login', { method: 'DELETE' });
+        if (!resposta.ok && perfilAtual.role === 'professor') throw new Error('Não foi possível sair.');
         setConvidarPush(false);
         setAutenticado(false);
         window.dispatchEvent(new Event('r4-sessao-alterada'));
@@ -1017,11 +1019,11 @@ export default function PainelAdmin({
             <input ref={inputFotoRapidaRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => void handleTrocaFotoRapida(e)} />
             <PainelProfessorR4
-                notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} convidarNoLogin={convidarPush} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
+                notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} convidarNoLogin={convidarPush} refSino={sinoProfessor} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
                 aulas={consulta && !consulta.erro ? agendamentos : []} carregando={!consulta || carregandoDados}
                 erro={consulta?.erro} atualizar={carregarDados} sair={handleLogout} alternarTema={alternarTema}
                 escuro={escuro} trocarFoto={() => inputFotoRapidaRef.current?.click()}
-                abrirConta={() => { setAbaModalPerfil('meu'); setModalPerfilAberto(true); }}
+                abrirPush={() => sinoProfessor.current?.click()}
                 onPerfilAtualizado={setPerfilAtual}
                 unidades={unidades} professores={professores} alunos={alunos} operacao={operacao} />
             <ModalPerfilAdmin aberto={modalPerfilAberto} onFecharAction={() => setModalPerfilAberto(false)}
