@@ -8,6 +8,8 @@ import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { padraoEscolarR4 } from '../padrao-escolar-r4';
 import { useRouter } from 'next/navigation';
 import type { SessaoAdmin } from '@/lib/admin-auth';
 import { enderecoAdmin, MODULOS_GESTAO, MODULOS_PORTAL, podeAcessarModulo } from '@/lib/admin-navegacao';
@@ -15,7 +17,6 @@ import { BarraLayoutR4, BotoesLayoutR4, LayoutR4Context, useEditorLayoutR4 } fro
 import { CardsLayoutR4, TextosLivresR4, TextoLayoutR4 } from './ConteudoLayoutR4';
 import InicioAdminR4, { type ResumoSemana } from './InicioAdminR4';
 import {
-    ArrowLeft,
     Building2,
     CalendarCheck2,
     CalendarDays,
@@ -30,8 +31,10 @@ import {
     EyeOff,
     FileText,
     GraduationCap,
-    KeyRound,
+    Fingerprint,
     Lock,
+    Mail,
+    ScanFace,
     LayoutGrid,
     LogOut,
     Menu,
@@ -112,12 +115,12 @@ export default function PainelAdmin({
     const { cfg: operacao } = useOperacaoR4();
     const router = useRouter();
     const [autenticado, setAutenticado] = useState(Boolean(sessaoInicial));
-    const [modoLogin, setModoLogin] = useState<'perfil' | 'master'>('perfil');
     const [emailLogin, setEmailLogin] = useState('');
     const [senha, setSenha] = useState('');
     const [mostrarSenhaLogin, setMostrarSenhaLogin] = useState(false);
     const [erroLogin, setErroLogin] = useState<string | null>(null);
     const [entrando, setEntrando] = useState(false);
+    const [avisoBiometria, setAvisoBiometria] = useState(false);
     const [convidarPush, setConvidarPush] = useState(false);
 
     const [tema, setTema] = useState<'escuro' | 'claro'>('escuro');
@@ -378,8 +381,16 @@ export default function PainelAdmin({
         }
     }
 
+    function handleBiometricLogin() {
+        setAvisoBiometria(true);
+    }
+
     async function handleLogin(e: React.FormEvent) {
         e.preventDefault();
+        if (entrando || !senha) return;
+
+        const modoLogin = emailLogin.trim() ? 'perfil' : 'master';
+        setAvisoBiometria(false);
         setErroLogin(null);
         setEntrando(true);
         try {
@@ -464,160 +475,145 @@ export default function PainelAdmin({
     };
 
     if (!autenticado) {
+        const rotuloTema = escuro ? 'Ativar tema claro' : 'Ativar tema escuro';
+        const rotuloSenha = mostrarSenhaLogin ? textoR4('Ocultar senha') : textoR4('Ver senha');
+        const campoLogin = `min-h-12 w-full rounded-xl border py-3 pl-11 text-base outline-none transition-all duration-150 ease-out focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 ${
+            escuro
+                ? 'border-slate-600 bg-[#151E32] text-slate-100 placeholder:text-slate-400'
+                : 'border-slate-300 bg-[#F8FAFC] text-[#10233B] placeholder:text-slate-500'
+        }`;
+        const botaoIcone = `grid size-11 cursor-pointer place-items-center rounded-xl transition-all duration-150 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
+            escuro ? 'text-sky-300 hover:bg-[#151E32]' : 'text-sky-800 hover:bg-sky-50'
+        }`;
+
         return (
-            <div
-                className="r4-admin min-h-screen flex items-center justify-center p-4 transition-colors"
-                data-tema={tema} style={variaveisCoresR4(paleta[tema])}
+            <main
+                data-tema={tema}
+                className={`relative isolate grid min-h-[100dvh] place-items-center px-4 pb-10 pt-20 transition-colors duration-200 ease-in-out sm:px-6 ${
+                    escuro ? 'bg-[#0B0F19] text-slate-100' : 'bg-white text-[#10233B]'
+                }`}
             >
                 <div
-                    className={`max-w-md w-full border rounded-2xl p-7 sm:p-8 space-y-6 ${clsCard}`}
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 -z-10 bg-repeat transition-opacity duration-200 ${escuro ? 'opacity-[0.05]' : 'opacity-[0.06]'}`}
+                    style={{ backgroundImage: padraoEscolarR4[tema] }}
+                />
+                <button
+                    type="button"
+                    onClick={alternarTema}
+                    aria-label={rotuloTema}
+                    title={rotuloTema}
+                    className={`absolute right-4 top-[max(1rem,env(safe-area-inset-top))] sm:right-6 ${botaoIcone}`}
                 >
-                    <div className="flex items-center justify-between">
-                        <LogoR4 temaEscuro={escuro} subtitulo={textoR4("Painel Administrativo")} />
-                        <button
-                            type="button"
-                            onClick={alternarTema}
-                            title={textoR4("Alternar tema claro/escuro")}
-                            className={`p-2.5 rounded-xl border transition cursor-pointer ${
-                                escuro
-                                    ? 'bg-[#251b19] border-[#60443d] text-amber-300 hover:border-stone-500'
-                                    : 'bg-slate-200 border-slate-300 text-slate-800 hover:bg-slate-300'
-                            }`}
-                        >
-                            {escuro ? (
-                                <Sun className="w-4 h-4" />
-                            ) : (
-                                <Moon className="w-4 h-4" />
-                            )}
-                        </button>
-                    </div>
+                    {escuro ? <Sun aria-hidden="true" className="size-5" /> : <Moon aria-hidden="true" className="size-5" />}
+                </button>
 
-                    <div className="space-y-1">
-                        <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0E7C86] dark:text-[#1496A1]">
-                            <Lock className="w-3.5 h-3.5" />{' ' + textoR4("Acesso Administrativo R4 Ensina")}</div>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Entrar no Sistema")}</h2>
-                    </div>
+                <section aria-labelledby="titulo-login-r4" className="w-full max-w-sm">
+                    <header className="mb-8 flex flex-col items-center gap-3 text-center">
+                        <Image src="/logo-r4.png" alt="" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
+                        <h1 id="titulo-login-r4" className="text-3xl font-extrabold tracking-[0.14em]">PORTAL R4</h1>
+                    </header>
 
-                    <div
-                        className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl border ${clsSubCard}`}
-                    >
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setModoLogin('perfil');
-                                setErroLogin(null);
-                            }}
-                            className={`py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                modoLogin === 'perfil'
-                                    ? 'r4-acao shadow-xs'
-                                    : `${clsSubtexto} hover:text-[#0E7C86]`
-                            }`}
-                        >{textoR4("Perfil (E-mail e Senha)")}</button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setModoLogin('master');
-                                setErroLogin(null);
-                            }}
-                            className={`py-2 px-3 rounded-lg text-xs font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-                                modoLogin === 'master'
-                                    ? 'r4-acao shadow-xs'
-                                    : `${clsSubtexto} hover:text-[#0E7C86]`
-                            }`}
-                        >
-                            <KeyRound className="w-3.5 h-3.5" />{textoR4("Chave Mestra")}</button>
-                    </div>
-
-                    <form onSubmit={handleLogin} className="space-y-4">
-                        {modoLogin === 'perfil' ? (
+                    <div className={`rounded-2xl border p-5 transition-colors duration-200 sm:p-6 ${
+                        escuro ? 'border-slate-700 bg-[#151E32] shadow-xl shadow-black/20' : 'border-slate-200 bg-white shadow-xl shadow-slate-900/5'
+                    }`}>
+                        <form onSubmit={handleLogin} aria-busy={entrando} className="space-y-4">
                             <div>
-                                <label
-                                    htmlFor="email-admin"
-                                    className={`block text-xs font-semibold mb-1.5 ${clsSubtexto}`}
-                                >{textoR4("E-mail do Perfil *")}</label>
-                                <input
-                                    id="email-admin"
-                                    type="email"
-                                    required
-                                    value={emailLogin}
-                                    onChange={(e) => setEmailLogin(e.target.value)}
-                                    placeholder={textoR4("seuemail@r4ensina.com.br")}
-                                    className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none ${clsInput}`}
-                                />
+                                <label htmlFor="email-admin" className="mb-1.5 block text-sm font-semibold">E-mail</label>
+                                <div className="relative">
+                                    <Mail aria-hidden="true" className={`pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 ${escuro ? 'text-sky-300' : 'text-sky-700'}`} />
+                                    <input
+                                        id="email-admin"
+                                        name="email"
+                                        type="email"
+                                        autoComplete="username"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        value={emailLogin}
+                                        onChange={(e) => setEmailLogin(e.target.value)}
+                                        placeholder="seuemail@metodor4.com.br"
+                                        className={`${campoLogin} pr-3`}
+                                    />
+                                </div>
                             </div>
-                        ) : (
-                            <div
-                                className={`border rounded-xl p-3 text-xs leading-relaxed ${clsSubCard} ${clsSubtexto}`}
-                            >
-                                <strong className="text-[#0E7C86] dark:text-[#1496A1]">{textoR4("Modo Chave Mestra:")}</strong>{' '}{textoR4("use a senha geral do sistema para entrar sem e-mail ou redefinir a senha de perfis esquecidos.")}</div>
-                        )}
 
-                        <div>
-                            <label
-                                htmlFor="senha-admin"
-                                className={`block text-xs font-semibold mb-1.5 ${clsSubtexto}`}
-                            >
-                                {modoLogin === 'master'
-                                    ? textoR4("Senha da Chave Mestra *")
-                                    : textoR4("Senha do Perfil *")}
-                            </label>
-                            <div className="relative">
-                                <input
-                                    id="senha-admin"
-                                    type={mostrarSenhaLogin ? 'text' : 'password'}
-                                    required
-                                    value={senha}
-                                    onChange={(e) => setSenha(e.target.value)}
-                                    placeholder="••••••••"
-                                    className={`w-full border rounded-xl pl-4 pr-11 py-3 text-base focus:outline-none ${clsInput}`}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setMostrarSenhaLogin((v) => !v)}
-                                    title={mostrarSenhaLogin ? textoR4("Ocultar senha") : textoR4("Ver senha")}
-                                    className={`absolute right-3 top-3.5 cursor-pointer ${clsSubtexto} hover:text-[#0E7C86]`}
-                                >
-                                    {mostrarSenhaLogin ? (
-                                        <EyeOff className="w-4 h-4" />
-                                    ) : (
-                                        <Eye className="w-4 h-4" />
-                                    )}
-                                </button>
+                            <div>
+                                <label htmlFor="senha-admin" className="mb-1.5 block text-sm font-semibold">Senha</label>
+                                <div className="relative">
+                                    <Lock aria-hidden="true" className={`pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 ${escuro ? 'text-sky-300' : 'text-sky-700'}`} />
+                                    <input
+                                        id="senha-admin"
+                                        name="senha"
+                                        type={mostrarSenhaLogin ? 'text' : 'password'}
+                                        autoComplete="current-password"
+                                        required
+                                        value={senha}
+                                        onChange={(e) => setSenha(e.target.value)}
+                                        placeholder="Digite sua senha"
+                                        className={`${campoLogin} pr-11`}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setMostrarSenhaLogin((valor) => !valor)}
+                                        aria-label={rotuloSenha}
+                                        title={rotuloSenha}
+                                        className={`absolute right-0.5 top-1/2 -translate-y-1/2 ${botaoIcone}`}
+                                    >
+                                        {mostrarSenhaLogin ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+                                    </button>
+                                </div>
                             </div>
+
+                            {erroLogin && (
+                                <p role="alert" className={`rounded-xl border px-3.5 py-2.5 text-sm font-medium ${
+                                    escuro ? 'border-red-400/30 bg-red-400/10 text-red-300' : 'border-red-200 bg-red-50 text-red-800'
+                                }`}>
+                                    {erroLogin}
+                                </p>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={entrando}
+                                className={`min-h-12 w-full cursor-pointer rounded-xl px-4 py-3 text-base font-semibold transition-all duration-150 ease-out enabled:hover:brightness-110 enabled:hover:shadow-md enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:cursor-wait disabled:opacity-70 ${
+                                    escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white'
+                                }`}
+                            >
+                                {entrando ? textoR4('Verificando...') : textoR4('Acessar Painel')}
+                            </button>
+                        </form>
+
+                        <div className={`my-4 flex items-center gap-3 text-xs font-medium ${escuro ? 'text-slate-400' : 'text-slate-600'}`}>
+                            <span aria-hidden="true" className={`h-px flex-1 ${escuro ? 'bg-slate-700' : 'bg-slate-200'}`} />
+                            Ou
+                            <span aria-hidden="true" className={`h-px flex-1 ${escuro ? 'bg-slate-700' : 'bg-slate-200'}`} />
                         </div>
 
-                        {erroLogin && (
-                            <p className="text-xs text-[#BE1E23] dark:text-[#F87171] bg-[#BE1E23]/15 border border-[#BE1E23]/40 rounded-xl px-3.5 py-2.5 font-medium">
-                                {erroLogin}
-                            </p>
-                        )}
-
                         <button
-                            type="submit"
-                            disabled={entrando}
-                            className="w-full py-3 px-4 r4-acao  font-semibold rounded-xl text-base shadow-md shadow-[#0E7C86]/25 transition cursor-pointer"
+                            type="button"
+                            onClick={handleBiometricLogin}
+                            className={`flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-3 text-left text-sm font-semibold transition-all duration-200 ease-out hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 motion-safe:hover:-translate-y-0.5 ${
+                                escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-[#F8FAFC]'
+                            }`}
                         >
-                            {entrando
-                                ? textoR4("Verificando...")
-                                : modoLogin === 'master'
-                                    ? textoR4("Entrar com Chave Mestra")
-                                    : textoR4("Acessar Painel")}
+                            <span aria-hidden="true" className={`flex shrink-0 items-center gap-1.5 ${escuro ? 'text-sky-300' : 'text-sky-700'}`}>
+                                <ScanFace className="size-5" />
+                                <Fingerprint className="size-5" />
+                            </span>
+                            <span>Entrar com Face ID ou biometria do celular</span>
                         </button>
-                    </form>
-
-                    <div
-                        className={`pt-3 border-t text-center ${
-                            escuro ? 'border-[#513932]' : 'border-slate-300'
-                        }`}
-                    >
-                        <Link
-                            href="/"
-                            className={`text-xs font-medium inline-flex items-center gap-1.5 hover:text-[#0E7C86] ${clsSubtexto}`}
-                        >
-                            <ArrowLeft className="w-3.5 h-3.5" />{' ' + textoR4("Voltar para o agendamento")}</Link>
+                        <div role="status">
+                            {avisoBiometria && (
+                                <p className={`mt-3 rounded-xl px-3 py-2.5 text-sm leading-relaxed motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0 ${
+                                    escuro ? 'bg-sky-400/10 text-sky-200' : 'bg-sky-50 text-sky-900'
+                                }`}>
+                                    A biometria estará disponível na versão PWA instalada.
+                                </p>
+                            )}
+                        </div>
                     </div>
-                </div>
-            </div>
+                </section>
+            </main>
         );
     }
 
