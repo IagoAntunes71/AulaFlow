@@ -6,6 +6,7 @@ import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
 import MetaFeedbackR4 from './MetaFeedbackR4';
+import CardFeedbackProfessorR4 from './CardFeedbackProfessorR4';
 import PerfilProfessorR4, { ConfirmarSaidaProfessorR4 } from './PerfilProfessorR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
@@ -71,6 +72,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const hoje = obterAgoraBahia().dataISO;
     const [aba, setAba] = useState<AbaProfessor>('inicio');
     const [filtroFeedback, setFiltroFeedback] = useState<FiltroFeedback>('faltam');
+    const [acaoFeedbackAberta, setAcaoFeedbackAberta] = useState<number | null>(null);
     const painel = useRef<HTMLElement>(null);
     const dialogoSaida = useRef<HTMLDialogElement>(null);
     const pedirSaida = () => dialogoSaida.current?.showModal();
@@ -79,7 +81,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const [diaBloqueio, setDiaBloqueio] = useState<string | null>(null);
     const [pedidosAbertos, setPedidosAbertos] = useState(false);
     const [revisaoPedidos, setRevisaoPedidos] = useState(0);
-    const [selecionada, setSelecionada] = useState<AgendamentoAdmin | null>(null);
+    const [selecionada, setSelecionada] = useState<{ aula: AgendamentoAdmin; iniciarNoFeedback?: boolean } | null>(null);
     const [revisao, setRevisao] = useState(0);
     const [offset, setOffset] = useState(0);
     const [filtroRepasse, setFiltroRepasse] = useState<FiltroRepasse>('todas');
@@ -103,9 +105,14 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
         JSON.stringify([bloqueio.hora_inicio, bloqueio.hora_fim, bloqueio.motivo, bloqueio.descricao, bloqueio.origem]),
         bloqueio,
     ])).values()];
-    const aulasDeFeedback = aba === 'feedbacks' ? aulas.filter((aula) =>
-        aula.data <= hoje && obterMetaStatusR4(aula.status).valor === 'realizado'
-        && (aula.feedback_feito === true) === (filtroFeedback === 'feitos')) : [];
+    const aulasDeFeedback: Record<FiltroFeedback, AgendamentoAdmin[]> = { faltam: [], feitos: [] };
+    if (aba === 'feedbacks') {
+        for (const aula of aulas) {
+            if (aula.data <= hoje && obterMetaStatusR4(aula.status).valor === 'realizado') {
+                aulasDeFeedback[aula.feedback_feito === true ? 'feitos' : 'faltam'].push(aula);
+            }
+        }
+    }
     const somasMes = repasses?.dados?.somas;
     const formatarRepasse = (valor: number) => ocultarValores ? 'R$ •••••' : real.format(valor);
     const textoSecundarioValores = escuro ? 'text-slate-300' : 'text-slate-600';
@@ -118,6 +125,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
 
     function mudarMes(novo: string, novoDia?: string) {
         if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(novo)) return;
+        setAcaoFeedbackAberta(null);
         onMes(novo);
         setDia(novoDia ?? (hoje.startsWith(novo) ? hoje : novo + '-01'));
         setOffset(0);
@@ -129,9 +137,16 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
         mudarMes(data.toISOString().slice(0, 7));
     }
 
+    function selecionarFiltroFeedback(filtro: FiltroFeedback) {
+        if (filtro === filtroFeedback) return;
+        setFiltroFeedback(filtro);
+        setAcaoFeedbackAberta(null);
+    }
+
     function abrirAba(proxima: AbaProfessor, filtro?: FiltroFeedback) {
-        if (filtro) setFiltroFeedback(filtro);
+        if (filtro) selecionarFiltroFeedback(filtro);
         if (proxima === aba) return;
+        setAcaoFeedbackAberta(null);
         setAba(proxima);
         painel.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
         if (filtro) requestAnimationFrame(() => tituloFeedbacks.current?.focus({ preventScroll: true }));
@@ -250,7 +265,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                                     <h4 className="mb-2 mt-3 text-sm font-semibold">{rotulo}</h4>
                                     <ul>{aulasGrupo.map((aula) => {
                                         const status = obterMetaStatusR4(aula.status);
-                                        return <li key={aula.id}><button type="button" className="transition-all duration-150 ease-out active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40" onClick={() => setSelecionada(aula)}>
+                                        return <li key={aula.id}><button type="button" className="transition-all duration-150 ease-out active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40" onClick={() => setSelecionada({ aula })}>
                                             <strong>{(aula.hora_inicio || aula.horario).slice(0, 5)}{aula.hora_fim && '–' + aula.hora_fim.slice(0, 5)}</strong>
                                             <span><b>{aula.nome_aluno}</b><small>{[aula.materia, aula.unidade_nome].filter(Boolean).join(' · ')}</small></span>
                                             <span className={css.indicadoresAula}>
@@ -392,36 +407,47 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
             </>}
         </section>}
 
-        {aba === 'feedbacks' && <div className={`${css.resumos} ${entradaSecao}`}>
-            <section aria-labelledby="feedbacks-professor">
-                <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h2 id="feedbacks-professor" ref={tituloFeedbacks} tabIndex={-1}>Feedbacks das minhas aulas</h2>
-                    {seletorMes}
-                </div>
-                <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filtrar feedbacks">
-                    {([
-                        ['faltam', 'Faltam'],
-                        ['feitos', 'Feitos'],
-                    ] as const).map(([filtro, rotulo]) => <button key={filtro} type="button"
-                        aria-pressed={filtroFeedback === filtro} onClick={() => setFiltroFeedback(filtro)}
-                        className="min-h-11 rounded-full border border-[var(--linha)] px-4 text-sm font-semibold transition-colors duration-200 ease-in-out hover:bg-[var(--suave)] aria-pressed:border-[var(--r4-principal)] aria-pressed:bg-[var(--r4-botao)] aria-pressed:text-[var(--r4-botao-texto)] motion-reduce:transition-none">{rotulo}</button>)}
-                </div>
-                {carregando ? <p role="status">Carregando aulas…</p> : erro ?
-                    <p role="alert">{erro} <button type="button" onClick={() => void atualizarTudo()}>Tentar novamente</button></p> :
-                    aulasDeFeedback.length ? <ul className="grid gap-2">
-                        {aulasDeFeedback.map((aula) => <li key={aula.id}>
-                            <button type="button" onClick={() => setSelecionada(aula)}
-                                className={`flex w-full items-center justify-between gap-3 rounded-xl border border-[var(--linha)] px-3 py-3 text-left hover:-translate-y-0.5 hover:border-sky-500/40 hover:bg-[var(--suave)] hover:shadow-md ${movimento}`}>
-                                <span className="min-w-0">
-                                    <strong className="block break-words text-sm">{aula.nome_aluno}</strong>
-                                    <small className="block text-[var(--muted)]">{[formatarDataBR(aula.data), (aula.hora_inicio || aula.horario).slice(0, 5), aula.materia, aula.unidade_nome].filter(Boolean).join(' · ')}</small>
-                                </span>
-                                <ChevronRight className="shrink-0 text-[var(--r4-principal)]" size={17} aria-hidden="true" />
-                            </button>
-                        </li>)}
-                    </ul> : <p>{filtroFeedback === 'feitos' ? 'Nenhum feedback feito neste mês.' : 'Nenhum feedback pendente neste mês.'}</p>}
-            </section>
-        </div>}
+        {aba === 'feedbacks' && <section aria-labelledby="feedbacks-professor"
+            className={`grid gap-4 ${entradaSecao} ${escuro ? 'text-slate-100' : 'text-slate-900'}`}>
+            <header className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="feedbacks-professor" ref={tituloFeedbacks} tabIndex={-1} className="text-lg font-bold">Feedbacks das minhas aulas</h2>
+                {seletorMes}
+            </header>
+            <div role="group" aria-label="Filtrar feedbacks" className={`relative isolate grid grid-cols-2 rounded-xl border p-1 ${
+                escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-slate-100'
+            }`}>
+                <span aria-hidden="true" className={`pointer-events-none absolute inset-y-1 left-1 -z-10 w-[calc(50%-0.25rem)] rounded-lg
+                    motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out
+                    ${filtroFeedback === 'feitos' ? 'translate-x-full' : ''} ${escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'}`} />
+                {([
+                    ['faltam', 'Faltam'], ['feitos', 'Feitos'],
+                ] as const).map(([filtro, rotulo]) => <button key={filtro} type="button" aria-pressed={filtroFeedback === filtro}
+                    onClick={() => selecionarFiltroFeedback(filtro)}
+                    className={`min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold transition-colors duration-200 ease-in-out
+                        motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2
+                        ${filtroFeedback === filtro
+                        ? escuro ? 'text-[#0B0F19] focus-visible:outline-slate-900' : 'text-white focus-visible:outline-white'
+                        : escuro ? 'text-slate-300 hover:text-sky-300 focus-visible:outline-sky-400' : 'text-slate-700 hover:text-sky-800 focus-visible:outline-sky-700'}`}>
+                    {rotulo}{!carregando && !erro && ` (${aulasDeFeedback[filtro].length})`}
+                </button>)}
+            </div>
+            {carregando ? <p role="status">Carregando aulas.</p> : erro ?
+                <p role="alert">{erro}{' '}
+                    <button type="button" className={`cursor-pointer underline ${movimento}`} onClick={() => void atualizarTudo()}>
+                        Tentar novamente
+                    </button>
+                </p> : aulasDeFeedback[filtroFeedback].length ? <ul key={filtroFeedback} className={`grid gap-3 ${entradaSecao}`}>
+                    {aulasDeFeedback[filtroFeedback].map((aula) => <CardFeedbackProfessorR4 key={aula.id}
+                        aula={aula} escuro={escuro} revelado={acaoFeedbackAberta === aula.id}
+                        onRevelar={(revelar) => setAcaoFeedbackAberta(revelar ? aula.id : null)}
+                        onAbrir={() => {
+                            setAcaoFeedbackAberta(null);
+                            setSelecionada({ aula, iniciarNoFeedback: true });
+                        }} />)}
+                </ul> : <p className={escuro ? 'text-slate-300' : 'text-slate-600'}>
+                    {filtroFeedback === 'feitos' ? 'Nenhum feedback feito neste mês.' : 'Nenhum feedback pendente neste mês.'}
+                </p>}
+        </section>}
 
         {aba === 'perfil' && <PerfilProfessorR4 perfil={perfil} onSalvo={onPerfilAtualizado}
             trocarFoto={trocarFoto} abrirPush={abrirPush} pedirSaida={pedirSaida} />}
@@ -451,7 +477,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                 clsTitulo: 'r4-texto',
                 clsSubtexto: 'r4-subtexto',
             }} />}
-        <ModalDetalhesAulaR4 aula={selecionada} roleUsuario="professor" unidades={unidades} professores={professores}
+        <ModalDetalhesAulaR4 aula={selecionada?.aula ?? null} iniciarNoFeedback={selecionada?.iniciarNoFeedback} roleUsuario="professor" unidades={unidades} professores={professores}
             alunos={alunos} escuro={escuro} onFecharAction={() => setSelecionada(null)} onAtualizadoAction={atualizarTudo} />
     </main>;
 }

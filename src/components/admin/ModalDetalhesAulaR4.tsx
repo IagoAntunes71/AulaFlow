@@ -28,6 +28,7 @@ type Props = {
     alunos: AlunoAdmin[];
     escuro: boolean;
     iniciarNoHistorico?: boolean;
+    iniciarNoFeedback?: boolean;
     onFecharAction: () => void;
     onAtualizadoAction: () => Promise<void>;
 };
@@ -89,10 +90,12 @@ interface LembreteAula {
     ultimo?: { estado: string; erro?: string | null };
 }
 
-function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro, iniciarNoHistorico, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
+function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro, iniciarNoHistorico, iniciarNoFeedback, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
     const textoR4 = useTextoR4();
     const [aula, setAula] = useState(inicial);
-    const [tela, setTela] = useState<Tela>(iniciarNoHistorico && roleUsuario !== 'professor' ? 'historico' : 'detalhes');
+    const [tela, setTela] = useState<Tela>(
+        iniciarNoFeedback ? 'feedback' : iniciarNoHistorico && roleUsuario !== 'professor' ? 'historico' : 'detalhes'
+    );
     const [form, setForm] = useState(() => montarFormulario(inicial));
     const [observacoes, setObservacoes] = useState(inicial.observacoes || '');
     const [podeEditarFeedback, setPodeEditarFeedback] = useState(false);
@@ -262,7 +265,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
         void alterar({ method: 'PUT', body: dados }, 'Anexo adicionado.');
     }
 
-    const volta = tela === 'detalhes' || iniciarNoHistorico ? onFecharAction :
+    const volta = tela === 'detalhes' || iniciarNoHistorico || (iniciarNoFeedback && tela === 'feedback') ? onFecharAction :
         () => abrir(!professor && (['agenda', 'observacoes', 'excluir', 'feedback', 'financeiro'].includes(tela) ||
             (tela === 'anexos' && podeEditar)) ? 'editar' : 'detalhes');
     const desabilitado = ocupado || carregando;
