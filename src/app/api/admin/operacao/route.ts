@@ -76,6 +76,10 @@ export async function GET(req: NextRequest) {
         if (de && ate && Date.parse(ate) - Date.parse(de) > 366 * 86400000) return erro('Escolha um período de até um ano.', 400);
         const limite = recepcao && params.get('exportar') === '1' ? 5001 : 51;
         const filtro = painel === 'alunos';
+        const extratoProfessor = painel === 'recepcao' && sessao.role === 'professor';
+        const filtroRepasse = extratoProfessor ? params.get('filtroRepasse') : null;
+        const previsaoFiltro = filtroRepasse === 'previstas' ? true : filtroRepasse === 'apuradas' ? false : null;
+        const condicaoRepasse = sql`(${previsaoFiltro}::boolean IS NULL OR previsao = ${previsaoFiltro}::boolean)`;
         const linhas = await sql`
             WITH escopo AS (
             SELECT a.id, a.aluno_id, coalesce(nullif(a.aluno_nome,''), nullif(a.nome_aluno,''), 'Aluno') AS aluno,
@@ -149,26 +153,35 @@ export async function GET(req: NextRequest) {
                         THEN CASE WHEN duracao >= 100 THEN 200 ELSE 100 END ELSE 0 END AS cobrar
                 FROM escopo
             )
-            SELECT *, count(*) OVER ()::int AS total,
-                coalesce(sum(repasse) FILTER (WHERE previsao) OVER (),0)::int AS repasse_previsto,
-                coalesce(sum(repasse) FILTER (WHERE NOT previsao) OVER (),0)::int AS repasse_apurado,
-                coalesce(sum(cobrar) OVER (),0)::int AS total_cobrar,
-                coalesce(sum(cobrar) FILTER (WHERE entrada = 'pendente') OVER (),0)::int AS a_receber,
-                coalesce(sum(cobrar) FILTER (WHERE entrada = 'baixado') OVER (),0)::int AS recebido,
-                coalesce(sum(cobrar) FILTER (WHERE entrada <> 'isento') OVER (),0)::int AS receita,
-                coalesce(sum(repasse) FILTER (WHERE saida <> 'isento') OVER (),0)::int AS custo,
-                coalesce(sum(repasse) FILTER (WHERE saida = 'pendente') OVER (),0)::int AS a_pagar,
-                coalesce(sum(duracao) OVER (),0)::int AS minutos,
-                (SELECT count(DISTINCT professor_id)::int FROM financeiro) AS professores,
-                (SELECT count(DISTINCT materia)::int FROM financeiro) AS materias,
-                (SELECT count(DISTINCT coalesce(aluno_id::text, aluno))::int FROM financeiro) AS alunos,
-                (SELECT count(DISTINCT nullif(convenio,''))::int FROM financeiro) AS convenios
-            FROM financeiro
-            ORDER BY data DESC, inicio, id
-            LIMIT ${limite} OFFSET ${limite === 51 ? deslocamento : 0}
+            SELECT pagina.*, resumo.*
+            FROM (
+                SELECT (count(*) FILTER (WHERE ${condicaoRepasse}))::int AS total,
+                    coalesce(sum(repasse) FILTER (WHERE previsao),0)::int AS repasse_previsto,
+                    coalesce(sum(repasse) FILTER (WHERE NOT previsao),0)::int AS repasse_apurado,
+                    coalesce(sum(cobrar),0)::int AS total_cobrar,
+                    coalesce(sum(cobrar) FILTER (WHERE entrada = 'pendente'),0)::int AS a_receber,
+                    coalesce(sum(cobrar) FILTER (WHERE entrada = 'baixado'),0)::int AS recebido,
+                    coalesce(sum(cobrar) FILTER (WHERE entrada <> 'isento'),0)::int AS receita,
+                    coalesce(sum(repasse) FILTER (WHERE saida <> 'isento'),0)::int AS custo,
+                    coalesce(sum(repasse) FILTER (WHERE saida = 'pendente'),0)::int AS a_pagar,
+                    coalesce(sum(duracao),0)::int AS minutos,
+                    count(DISTINCT professor_id)::int AS professores,
+                    count(DISTINCT materia)::int AS materias,
+                    count(DISTINCT coalesce(aluno_id::text, aluno))::int AS alunos,
+                    count(DISTINCT nullif(convenio,''))::int AS convenios
+                FROM financeiro
+            ) resumo
+            LEFT JOIN LATERAL (
+                SELECT * FROM financeiro
+                WHERE ${condicaoRepasse}
+                ORDER BY data DESC, inicio, id
+                LIMIT ${limite} OFFSET ${limite === 51 ? deslocamento : 0}
+            ) pagina ON true
+            ORDER BY pagina.data DESC, pagina.inicio, pagina.id
         `;
-        if (limite > 51 && linhas.length === limite) return erro('Refine os filtros para exportar até 5.000 aulas.', 400);
-        const resultados = linhas.slice(0, limite === 51 ? 50 : limite).map((linha) => {
+        const linhasPagina = linhas.filter((linha) => linha.id != null);
+        if (limite > 51 && linhasPagina.length === limite) return erro('Refine os filtros para exportar até 5.000 aulas.', 400);
+        const resultados = linhasPagina.slice(0, limite === 51 ? 50 : limite).map((linha) => {
             const situacao = normalizarStatusAulaR4(linha.status);
             if (filtro) return {
                 id: linha.id, aluno_id: linha.aluno_id, aluno: linha.aluno, professor: linha.professor,
@@ -177,7 +190,7 @@ export async function GET(req: NextRequest) {
                 inicio: cfg.exibirHorario ? linha.inicio : undefined, fim: cfg.exibirHorario ? linha.fim : undefined,
             };
             const { id, data, materia, repasse, previsao } = linha;
-            if (sessao.role === 'professor') return { id, data, materia, repasse, previsao, status: situacao };
+            if (sessao.role === 'professor') return { id, data, materia, repasse, previsao, status: situacao, aluno: linha.aluno };
             return { id, data, materia, repasse, previsao, status: situacao, aluno: linha.aluno,
                 aluno_cadastro: linha.aluno_cadastro, professor: linha.professor, unidade: linha.unidade, inicio: linha.inicio, fim: linha.fim,
                 cobrar: linha.cobrar, modelo_cobranca: linha.modelo_cobranca, acompanhamento: linha.acompanhamento, aluno_id: linha.aluno_id,
@@ -213,7 +226,7 @@ export async function GET(req: NextRequest) {
                 AND strpos(lower(p.nome), ${termo('professor')}) > 0
             ORDER BY data, inicio LIMIT 200
         ` : [];
-        return NextResponse.json({ resultados, somas, resumo, bloqueios, total: primeira?.total ?? 0, temMais: limite === 51 && linhas.length > 50 });
+        return NextResponse.json({ resultados, somas, resumo, bloqueios, total: primeira?.total ?? 0, temMais: limite === 51 && linhasPagina.length > 50 });
     } catch (e) {
         console.error('Operação do R4:', e);
         return erro('Não foi possível carregar os dados.', 500);

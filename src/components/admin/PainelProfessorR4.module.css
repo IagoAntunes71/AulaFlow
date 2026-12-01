@@ -22,7 +22,7 @@
     bottom: calc(4.5rem + var(--r4-espaco-inferior, env(safe-area-inset-bottom, 0px)));
 }
 .topo h1 { font-size: clamp(24px,3vw,34px); font-weight: 770; letter-spacing: -.04em; }
-.topo h1 span, .valores div:first-child dd { color: var(--acento); }
+.topo h1 span { color: var(--acento); }
 .topo p, .identidade small, .detalhes p, .resumos section > p { color: var(--muted); font-size: 13px; }
 .perfil { gap: 12px; }
 .identidade { border-inline: 1px solid var(--linha); padding-inline: 12px; font-size: 13px; }
@@ -74,13 +74,13 @@
 .marcas i { flex: 1; height: 4px; border-radius: 4px; }
 .detalhes { border-top: 1px solid var(--linha); padding: 10px 15px 13px; }
 .detalhes h3 { font-size: 13px; font-weight: 740; margin-bottom: 5px; }
-.detalhes li button, .repasses li {
+.detalhes li button {
     display: grid; grid-template-columns: minmax(88px,auto) 1fr auto; align-items: center; gap: 10px;
     width: 100%; text-align: left; padding: 8px 0; border-top: 1px solid var(--linha); font-size: 12px;
 }
 .detalhes li button { cursor: pointer; }
 .detalhes li button:hover { background: var(--suave); }
-.detalhes li small, .repasses li small { display: block; color: var(--muted); }
+.detalhes li small { display: block; color: var(--muted); }
 .situacao { font-size: 11px; }
 .indicadoresAula { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .feedbackAula {
@@ -93,12 +93,12 @@
 .resumos > section { padding: 13px 15px; }
 .resumos h2 { margin-bottom: 9px; }
 :is(.resumos, .detalhes) p button { text-decoration: underline; cursor: pointer; }
-.valores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.valores div { padding: 9px; background: var(--suave); border-radius: 7px; }
-.valores dt { color: var(--muted); font-size: 12px; }
-.valores dd { font-size: clamp(17px,2vw,26px); font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.repasses summary { padding: 9px 0 4px; cursor: pointer; font-size: 12px; font-weight: 680; }
-.repasses li { grid-template-columns: 1fr auto; }
+:global(.r4-admin[data-tema='claro']):has(.painel[data-aba-professor='valores']) {
+    background: #f8fafc;
+}
+:global(.r4-admin[data-tema='escuro']):has(.painel[data-aba-professor='valores']) {
+    background: #0b0f19;
+}
 .paginacao { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 .paginacao button:disabled { opacity: .5; cursor: default; }
 

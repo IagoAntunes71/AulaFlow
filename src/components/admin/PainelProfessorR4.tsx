@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Ban, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleDollarSign, Home, LogOut, MessageSquareText, Moon, Sun, UserRound } from 'lucide-react';
+import { Ban, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Clock3, Eye, EyeOff, Home, LogOut, MessageSquareText, Moon, Sun, UserRound } from 'lucide-react';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
@@ -28,17 +28,18 @@ const entradaSecao = 'motion-safe:transition-[opacity,scale] motion-safe:duratio
 
 type AbaProfessor = (typeof abas)[number]['id'];
 type FiltroFeedback = 'feitos' | 'faltam';
+type FiltroRepasse = 'todas' | 'apuradas' | 'previstas';
 
 type Meta = { professor: string; feitos: number; total: number; vencidos: number };
 type Repasses = {
     somas: { repassePrevisto: number; repasseApurado: number };
-    resultados: { id: number; materia: string; data: string; repasse: number; previsao: boolean }[];
+    resultados: { id: number; aluno: string; materia: string; data: string; repasse: number; previsao: boolean }[];
     temMais: boolean;
     total: number;
 };
 
-function useRelatorio<T>(painel: string, mes: string, revisao: number, offset = 0, habilitado = true) {
-    const chave = new URLSearchParams({ painel, mes, offset: String(offset), revisao: String(revisao) }).toString();
+function useRelatorio<T>(painel: string, mes: string, revisao: number, offset = 0, habilitado = true, filtroRepasse: FiltroRepasse = 'todas') {
+    const chave = new URLSearchParams({ painel, mes, offset: String(offset), revisao: String(revisao), filtroRepasse }).toString();
     const [resultado, setResultado] = useState<{ chave: string; dados?: T; erro?: string } | null>(null);
     useEffect(() => {
         if (!habilitado) return;
@@ -81,8 +82,10 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const [selecionada, setSelecionada] = useState<AgendamentoAdmin | null>(null);
     const [revisao, setRevisao] = useState(0);
     const [offset, setOffset] = useState(0);
+    const [filtroRepasse, setFiltroRepasse] = useState<FiltroRepasse>('todas');
+    const [ocultarValores, setOcultarValores] = useState(false);
     const metas = useRelatorio<{ metas: Meta[] }>('metas', mes, revisao, 0, aba === 'inicio');
-    const repasses = useRelatorio<Repasses>('recepcao', mes, revisao, offset, aba === 'valores' && operacao.exibirRepasses);
+    const repasses = useRelatorio<Repasses>('recepcao', mes, revisao, offset, aba === 'valores' && operacao.exibirRepasses, filtroRepasse);
     const inicioMes = mes + '-01';
     const dataMes = new Date(inicioMes + 'T12:00:00Z');
     const inicioGrade = adicionarDiasISO(inicioMes, -((dataMes.getUTCDay() + 6) % 7));
@@ -103,7 +106,11 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const aulasDeFeedback = aba === 'feedbacks' ? aulas.filter((aula) =>
         aula.data <= hoje && obterMetaStatusR4(aula.status).valor === 'realizado'
         && (aula.feedback_feito === true) === (filtroFeedback === 'feitos')) : [];
-    const aulasPorId = new Map(aulas.map((aula) => [aula.id, aula]));
+    const somasMes = repasses?.dados?.somas;
+    const formatarRepasse = (valor: number) => ocultarValores ? 'R$ •••••' : real.format(valor);
+    const textoSecundarioValores = escuro ? 'text-slate-300' : 'text-slate-600';
+    const tomApurado = escuro ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200' : 'border-emerald-200 bg-emerald-50/85 text-emerald-800';
+    const tomPrevisto = escuro ? 'border-sky-400/25 bg-sky-400/10 text-[#38BDF8]' : 'border-sky-200 bg-sky-50/85 text-sky-800';
     const estados = [...new Set(aulas.map((aula) => obterMetaStatusR4(aula.status).valor))];
     const nomeCurto = perfil.nome.trim().split(/\s+/)[0];
     const corStatus = (estado: (typeof estados)[number]) =>
@@ -290,34 +297,100 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
             </div>
         </div>}
 
-        {aba === 'valores' && <div className={`${css.resumos} ${entradaSecao}`}>
-            <section aria-labelledby="repasse-professor">
-                <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    <h2 id="repasse-professor">Valores das minhas aulas</h2>
-                    {operacao.exibirRepasses && seletorMes}
-                </div>
-                {!operacao.exibirRepasses ? <p>A consulta de valores está indisponível para este perfil.</p> : !repasses ? <p role="status">Carregando valores…</p> : repasses.erro ?
-                    <p role="alert">{repasses.erro} <button type="button" onClick={() => setRevisao((valor) => valor + 1)}>Tentar novamente</button></p> :
-                    repasses.dados && <>
-                        <dl className={css.valores}>
-                            <div><dt>Repasse apurado</dt><dd>{real.format(repasses.dados.somas.repasseApurado)}</dd></div>
-                            <div><dt>Repasse previsto</dt><dd>{real.format(repasses.dados.somas.repassePrevisto)}</dd></div>
-                        </dl>
-                        {repasses.dados.resultados.length > 0 ? <details className={css.repasses} open={offset > 0 || undefined}>
-                            <summary className={movimento}>Ver valores por aula ({repasses.dados.total})</summary>
-                            <ul>{repasses.dados.resultados.map((item) => <li key={item.id}>
-                                <span>{aulasPorId.get(item.id)?.nome_aluno || item.materia}<small>{formatarDataBR(item.data)} · {item.previsao ? 'Previsto' : 'Apurado'}</small></span>
-                                <strong>{real.format(item.repasse)}</strong>
-                            </li>)}</ul>
+        {aba === 'valores' && <section aria-labelledby="repasse-professor"
+            className={`grid gap-5 ${entradaSecao} ${escuro ? 'text-slate-100' : 'text-slate-900'}`}>
+            <header className="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="repasse-professor" className="text-lg font-bold">Valores das minhas aulas</h2>
+                {operacao.exibirRepasses && seletorMes}
+            </header>
+
+            {!operacao.exibirRepasses ? <p>A consulta de valores está indisponível para este perfil.</p> : <>
+                <section aria-label="Resumo de repasses do mês" className={`rounded-2xl border bg-linear-to-br p-4 shadow-sm sm:p-6 ${
+                    escuro ? 'border-sky-500/30 from-[#151E32] to-[#0F172A]' : 'border-sky-200 from-sky-50 to-slate-100'
+                }`}>
+                    <div className="mb-4 flex items-start justify-between gap-3">
+                        <div>
+                            <h3 className={`text-sm font-semibold ${textoSecundarioValores}`}>Total do mês</h3>
+                            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums sm:text-4xl">
+                                {somasMes ? formatarRepasse(somasMes.repasseApurado + somasMes.repassePrevisto) : '—'}
+                            </p>
+                        </div>
+                        <button type="button" aria-label={ocultarValores ? 'Exibir valores' : 'Ocultar valores'}
+                            title={ocultarValores ? 'Exibir valores' : 'Ocultar valores'}
+                            onClick={() => setOcultarValores((oculto) => !oculto)}
+                            className={`grid size-11 shrink-0 place-items-center rounded-xl border hover:brightness-110 hover:shadow-md ${movimento} ${
+                                escuro ? 'border-sky-500/30 bg-sky-400/10 text-sky-300' : 'border-sky-200 bg-white/80 text-sky-800'
+                            }`}>
+                            {ocultarValores ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                        </button>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-2 sm:gap-3">
+                        {([
+                            { titulo: 'Repasse apurado', valor: somasMes?.repasseApurado, Icone: CircleCheck, cor: tomApurado },
+                            { titulo: 'Repasse previsto', valor: somasMes?.repassePrevisto, Icone: Clock3, cor: tomPrevisto },
+                        ]).map(({ titulo, valor, Icone, cor }) => <div key={titulo} className={`min-w-0 rounded-xl border p-2.5 sm:p-3 ${cor}`}>
+                            <dt className="flex flex-wrap items-center gap-1.5 text-xs font-medium sm:text-sm">
+                                <Icone size={15} aria-hidden="true" />{titulo}
+                            </dt>
+                            <dd className="mt-1 text-sm font-bold break-words tabular-nums sm:text-xl">
+                                {valor === undefined ? '—' : formatarRepasse(valor)}
+                            </dd>
+                        </div>)}
+                    </dl>
+                </section>
+
+                <section aria-labelledby="extrato-professor" className="grid gap-3">
+                    <h3 id="extrato-professor" className="text-base font-bold">Valores por aula</h3>
+                    <div role="group" aria-label="Filtrar valores por aula" className="flex flex-wrap gap-2">
+                        {([
+                            ['todas', 'Todas'], ['apuradas', 'Apuradas'], ['previstas', 'Previstas'],
+                        ] as const).map(([filtro, rotulo]) => <button key={filtro} type="button" aria-pressed={filtroRepasse === filtro}
+                            onClick={() => { if (filtroRepasse !== filtro) { setFiltroRepasse(filtro); setOffset(0); } }}
+                            className={`min-h-10 cursor-pointer rounded-full border px-3.5 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${
+                                filtroRepasse === filtro
+                                    ? escuro ? 'border-sky-400 bg-[#38BDF8] text-[#0B0F19]' : 'border-sky-700 bg-sky-700 text-white'
+                                    : escuro ? 'border-slate-700 bg-[#151E32] text-slate-200 hover:border-sky-500/40'
+                                        : 'border-slate-200 bg-white text-slate-700 hover:border-sky-500/40'
+                            }`}>{rotulo}</button>)}
+                    </div>
+
+                    {!repasses ? <p role="status" className={textoSecundarioValores}>Carregando valores.</p> : repasses.erro ?
+                        <p role="alert">{repasses.erro}{' '}
+                            <button type="button" className={`underline ${movimento}`} onClick={() => setRevisao((valor) => valor + 1)}>Tentar novamente</button>
+                        </p> : repasses.dados && <>
+                            {repasses.dados.resultados.length ? <ul className="grid gap-2.5">
+                                {repasses.dados.resultados.map((item) => {
+                                    const cor = item.previsao ? tomPrevisto : tomApurado;
+                                    return <li key={item.id} className={`relative flex min-w-0 items-start gap-2.5 overflow-hidden rounded-xl border py-3 pl-3.5 pr-3 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none sm:gap-3 sm:p-4 ${
+                                        escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-white'
+                                    }`}>
+                                        <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${item.previsao ? 'bg-[#38BDF8]' : 'bg-emerald-500'}`} />
+                                        <span className={`grid size-8 shrink-0 place-items-center rounded-lg border sm:size-10 ${cor}`}>
+                                            <BookOpen size={16} aria-hidden="true" />
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="break-words text-sm font-bold">{item.aluno || 'Aluno'}</p>
+                                            <p className={`break-words text-xs ${textoSecundarioValores}`}>{item.materia}</p>
+                                            <time dateTime={item.data} className={`text-xs ${textoSecundarioValores}`}>{formatarDataBR(item.data)}</time>
+                                        </div>
+                                        <div className="grid shrink-0 justify-items-end gap-1.5 text-right">
+                                            <strong className="whitespace-nowrap text-sm tabular-nums">{formatarRepasse(item.repasse)}</strong>
+                                            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${cor}`}>
+                                                <span aria-hidden="true">•</span> {item.previsao ? 'Previsto' : 'Apurado'}
+                                            </span>
+                                        </div>
+                                    </li>;
+                                })}
+                            </ul> : <p className={textoSecundarioValores}>{filtroRepasse === 'todas' ? 'Nenhum lançamento neste mês.' : 'Nenhum lançamento para este filtro.'}</p>}
                             {(offset > 0 || repasses.dados.temMais) && <div className={css.paginacao}>
                                 <button type="button" disabled={!offset} className={movimento} onClick={() => setOffset(offset - 50)}>Anterior</button>
                                 <span>Página {offset / 50 + 1}</span>
                                 <button type="button" disabled={!repasses.dados.temMais} className={movimento} onClick={() => setOffset(offset + 50)}>Próxima</button>
                             </div>}
-                        </details> : <p>Nenhum lançamento neste mês.</p>}
-                    </>}
-            </section>
-        </div>}
+                        </>}
+                </section>
+            </>}
+        </section>}
 
         {aba === 'feedbacks' && <div className={`${css.resumos} ${entradaSecao}`}>
             <section aria-labelledby="feedbacks-professor">
