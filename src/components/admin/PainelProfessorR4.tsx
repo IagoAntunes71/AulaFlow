@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CalendarDays, Camera, ChevronLeft, ChevronRight, LogOut, Moon, Sun } from 'lucide-react';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -45,11 +45,11 @@ function useRelatorio<T>(painel: string, mes: string, revisao: number, offset = 
 }
 
 export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregando, erro, atualizar, sair,
-    alternarTema, escuro, trocarFoto, abrirPerfil, unidades, professores, alunos, operacao }: {
+    alternarTema, escuro, trocarFoto, abrirPerfil, unidades, professores, alunos, operacao, notificacoes }: {
     perfil: PerfilAdmin; mes: string; onMes: (mes: string) => void; aulas: AgendamentoAdmin[];
     carregando: boolean; erro?: string; atualizar: () => Promise<void>; sair: () => Promise<void>;
     alternarTema: () => void; escuro: boolean; trocarFoto: () => void; abrirPerfil: () => void; unidades: UnidadeAdmin[];
-    professores: ProfessorAdmin[]; alunos: AlunoAdmin[]; operacao: OperacaoR4;
+    professores: ProfessorAdmin[]; alunos: AlunoAdmin[]; operacao: OperacaoR4; notificacoes: ReactNode;
 }) {
     const hoje = obterAgoraBahia().dataISO;
     const [dia, setDia] = useState(hoje);
@@ -72,7 +72,8 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
     const aulasPorId = new Map(aulas.map((aula) => [aula.id, aula]));
     const estados = [...new Set(aulas.map((aula) => obterMetaStatusR4(aula.status).valor))];
     const nomeCurto = perfil.nome.trim().split(/\s+/)[0];
-    const corStatus = (estado: (typeof estados)[number]) => operacao.status[estado]?.cor || CORES_STATUS_R4[estado];
+    const corStatus = (estado: (typeof estados)[number]) =>
+        estado === 'realizado' ? '#65a30d' : operacao.status[estado]?.cor || CORES_STATUS_R4[estado];
 
     function mudarMes(novo: string, novoDia?: string) {
         if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(novo)) return;
@@ -114,6 +115,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
                         <strong>{perfil.nome}</strong><small>Professor · R4 Ensina</small>
                     </button>
                 </div>
+                {notificacoes}
                 <button type="button" className={css.icone} onClick={() => void sair()} aria-label="Sair do painel"><LogOut size={17} /></button>
             </div>
         </header>

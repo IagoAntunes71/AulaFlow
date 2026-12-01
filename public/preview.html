@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <title>Mobile Preview</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #090D16;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+        }
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .toolbar button {
+            background: #151E32;
+            color: #94A3B8;
+            border: 1px solid #1E293B;
+            padding: 5px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .toolbar button:hover, .toolbar button.active {
+            color: #38BDF8;
+            border-color: #38BDF8;
+        }
+        .phone-frame {
+            position: relative;
+            width: 390px;
+            height: min(812px, 86vh);
+            background: #0B0F19;
+            border: 10px solid #1E293B;
+            border-radius: 46px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px #334155;
+            overflow: hidden;
+            transition: width 0.25s ease, border-radius 0.25s ease;
+        }
+        .phone-frame.android {
+            width: 360px;
+            border-radius: 28px;
+        }
+        .notch {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 110px;
+            height: 24px;
+            background: #020617;
+            border-radius: 20px;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .phone-frame.android .notch {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background: #0B0F19;
+        }
+    </style>
+</head>
+<body>
+<div class="toolbar">
+    <button id="btn-iphone" class="active" onclick="setDevice('iphone')">iPhone (390px)</button>
+    <button id="btn-android" onclick="setDevice('android')">Android (360px)</button>
+    <button onclick="document.getElementById('app').src += ''">↻ Recarregar</button>
+</div>
+
+<div id="frame" class="phone-frame">
+    <div class="notch"></div>
+    <iframe id="app" src="http://localhost:3000/admin"></iframe>
+</div>
+
+<script>
+    function setDevice(type) {
+        const frame = document.getElementById('frame');
+        frame.className = type === 'android' ? 'phone-frame android' : 'phone-frame';
+        document.getElementById('btn-iphone').classList.toggle('active', type === 'iphone');
+        document.getElementById('btn-android').classList.toggle('active', type === 'android');
+    }
+</script>
+</body>
+</html>

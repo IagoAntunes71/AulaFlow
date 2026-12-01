@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Exportacoes locais do Clin Care
 /.exportacoes-clincare/
+
+#Preview para tela de celular/iphone
+public/preview.html

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Bell } from 'lucide-react';
 
 async function inscricaoEquipe() {
     if (!('serviceWorker' in navigator)) return null;
@@ -30,23 +31,41 @@ export async function desativarPushEquipe() {
     }
 }
 
-export default function NotificacoesEquipeR4() {
+const botao = 'rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-60';
+
+export default function NotificacoesEquipeR4({ convidarNoLogin }: { convidarNoLogin: boolean }) {
     const [ativo, setAtivo] = useState(false);
     const [ocupado, setOcupado] = useState(false);
     const [mensagem, setMensagem] = useState('');
-    const [disponivel, setDisponivel] = useState(false);
+    const [disponivel, setDisponivel] = useState<boolean | null>(null);
+    const dialogo = useRef<HTMLDialogElement>(null);
+    const sino = useRef<HTMLButtonElement>(null);
+    const conviteExibido = useRef(false);
+    const titulo = useId();
+    const descricao = useId();
+
+    function abrir() {
+        conviteExibido.current = true;
+        if (dialogo.current && !dialogo.current.open) dialogo.current.showModal();
+    }
 
     useEffect(() => {
-        setDisponivel('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator);
         let vigente = true;
-        void inscricaoEquipe().then(async (sub) => {
-            if (sub) {
-                const status = await chamadaPush({ acao: 'status', endpoint: sub.endpoint });
-                if (vigente) setAtivo(status.ativo);
-            }
-        }).catch(() => {});
+
+        async function consultar() {
+            const suportaPush = 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
+            const sub = suportaPush && Notification.permission === 'granted'
+                ? await inscricaoEquipe().catch(() => null) : null;
+            const status = sub ? await chamadaPush({ acao: 'status', endpoint: sub.endpoint }).catch(() => null) : null;
+            if (!vigente) return;
+            setDisponivel(suportaPush);
+            setAtivo(status?.ativo === true);
+            if (convidarNoLogin && !status?.ativo && !conviteExibido.current) abrir();
+        }
+
+        void consultar();
         return () => { vigente = false; };
-    }, []);
+    }, [convidarNoLogin]);
 
     async function executar(acao: 'ativar' | 'desativar' | 'teste') {
         setOcupado(true);
@@ -93,16 +112,38 @@ export default function NotificacoesEquipeR4() {
         }
     }
 
-    return <details className="mx-4 my-3 rounded-xl border border-[var(--r4-borda,#64748b)] p-3 text-sm">
-        <summary className="cursor-pointer font-semibold">Notificações da agenda</summary>
-        {disponivel ? <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" className="r4-acao rounded-lg px-3 py-2" disabled={ocupado}
-                onClick={() => void executar(ativo ? 'desativar' : 'ativar')}>
-                {ativo ? 'Desativar neste aparelho' : 'Ativar notificações'}
-            </button>
-            {ativo && <button type="button" className="rounded-lg border px-3 py-2" disabled={ocupado}
-                onClick={() => void executar('teste')}>Enviar teste</button>}
-        </div> : <p className="mt-2">No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador com suporte a notificações.</p>}
-        {mensagem && <p role="status" className="mt-2">{mensagem}</p>}
-    </details>;
+    return <>
+        <button type="button" ref={sino} aria-label="Notificações da agenda" aria-haspopup="dialog"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--r4-borda)] bg-[var(--r4-painel)] text-[var(--r4-principal)] transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sky-500/50"
+            onClick={abrir}><Bell size={17} aria-hidden="true" /></button>
+
+        <dialog ref={dialogo} aria-labelledby={titulo} aria-describedby={descricao}
+            className="r4-painel fixed inset-0 m-auto max-h-[85dvh] w-[min(420px,calc(100%_-_2rem))] overflow-y-auto rounded-2xl border border-[var(--r4-borda)] p-5 shadow-xl backdrop:bg-black/50 motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0"
+            onCancel={(e) => { if (ocupado) e.preventDefault(); }}
+            onClose={() => { setMensagem(''); sino.current?.focus(); }}>
+            <div className="mb-3 flex items-center gap-3">
+                <span className="r4-painel-secundario grid size-10 shrink-0 place-items-center rounded-xl">
+                    <Bell size={20} aria-hidden="true" />
+                </span>
+                <h2 id={titulo} className="text-lg font-bold">{ativo ? 'Notificações da agenda' : 'Ativar notificações da agenda?'}</h2>
+            </div>
+            <p id={descricao} className="mb-4 text-sm">
+                {ativo ? 'Os avisos da agenda estão ativados neste aparelho.' : 'Receba avisos da sua agenda neste aparelho, mesmo quando o R4 Equipe estiver fechado.'}
+            </p>
+            {disponivel === false && <p className="r4-painel-secundario mb-4 rounded-lg p-3 text-sm">
+                No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador com suporte a notificações.
+            </p>}
+            {mensagem && <p role="status" className="mb-4 text-sm">{mensagem}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" className={botao + ' border border-[var(--r4-borda)] hover:bg-black/5'} disabled={ocupado}
+                    onClick={() => dialogo.current?.close()}>{ativo ? 'Fechar' : 'Agora não'}</button>
+                {ativo && <button type="button" className={botao + ' border border-[var(--r4-borda)]'} disabled={ocupado}
+                    onClick={() => void executar('desativar')}>Desativar neste aparelho</button>}
+                {disponivel && <button type="button" className={botao + ' r4-acao hover:brightness-110 hover:shadow-md'} disabled={ocupado}
+                    onClick={() => void executar(ativo ? 'teste' : 'ativar')}>
+                    {ocupado ? 'Aguarde…' : ativo ? 'Enviar teste' : 'Ativar notificações'}
+                </button>}
+            </div>
+        </dialog>
+    </>;
 }

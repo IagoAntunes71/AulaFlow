@@ -118,6 +118,7 @@ export default function PainelAdmin({
     const [mostrarSenhaLogin, setMostrarSenhaLogin] = useState(false);
     const [erroLogin, setErroLogin] = useState<string | null>(null);
     const [entrando, setEntrando] = useState(false);
+    const [convidarPush, setConvidarPush] = useState(false);
 
     const [tema, setTema] = useState<'escuro' | 'claro'>('escuro');
     const [menuMobileAberto, setMenuMobileAberto] = useState(false);
@@ -406,6 +407,7 @@ export default function PainelAdmin({
                     professor_id: json.perfil.professor_id ?? null,
                 });
             }
+            setConvidarPush(json.perfil?.role === 'professor');
             setAutenticado(true);
             window.dispatchEvent(new Event('r4-sessao-alterada'));
         } finally {
@@ -416,6 +418,7 @@ export default function PainelAdmin({
     async function handleLogout() {
         if (perfilAtual.role === 'professor') await desativarPushEquipe().catch(() => {});
         await fetch('/api/admin/login', { method: 'DELETE' });
+        setConvidarPush(false);
         setAutenticado(false);
         window.dispatchEvent(new Event('r4-sessao-alterada'));
         if (pagina !== 'inicio') router.replace('/admin');
@@ -1013,8 +1016,8 @@ export default function PainelAdmin({
         return <div className="r4-admin min-h-screen" data-tema={tema} style={variaveisCoresR4(paleta[tema])}>
             <input ref={inputFotoRapidaRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => void handleTrocaFotoRapida(e)} />
-            <NotificacoesEquipeR4 />
-            <PainelProfessorR4 perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
+            <PainelProfessorR4
+                notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} convidarNoLogin={convidarPush} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
                 aulas={consulta && !consulta.erro ? agendamentos : []} carregando={!consulta || carregandoDados}
                 erro={consulta?.erro} atualizar={carregarDados} sair={handleLogout} alternarTema={alternarTema}
                 escuro={escuro} trocarFoto={() => inputFotoRapidaRef.current?.click()}
