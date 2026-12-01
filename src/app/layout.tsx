@@ -25,7 +25,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-      <html lang="pt-BR">
+      <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+          <style>{`@media (width < 768px) {
+    html[data-r4-splash-inicial]::before { content: ""; position: fixed; inset: 0; z-index: 999; background: #0B0F19; }
+    html[data-r4-splash-inicial="claro"]::before { background: #fff; }
+  }`}</style>
+          <script dangerouslySetInnerHTML={{ __html: `(() => {
+    if (!matchMedia('(width < 768px)').matches) return;
+    try { if (sessionStorage.getItem('r4_mobile_splash_exibida')) return; } catch {}
+    let tema = 'escuro';
+    try { tema = localStorage.getItem(/^\\/admin(?:\\/|$)/.test(location.pathname) ? 'r4_admin_tema' : 'r4_cliente_tema') || tema; } catch {}
+    document.documentElement.dataset.r4SplashInicial = tema;
+    setTimeout(() => delete document.documentElement.dataset.r4SplashInicial, 4000);
+  })();` }} />
+      </head>
       <body className={`${inter.className} ${inter.variable} bg-slate-950 text-slate-100 antialiased`}>
       <MobileSplashScreen />
       <ProvedorCoresR4><ProvedorTextosR4>{children}</ProvedorTextosR4></ProvedorCoresR4>

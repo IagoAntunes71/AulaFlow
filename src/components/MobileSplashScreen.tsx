@@ -81,6 +81,7 @@ export default function MobileSplashScreen() {
 
             setTema(temaInicial);
             encerrar = window.setTimeout(() => {
+                delete document.documentElement.dataset.r4SplashInicial;
                 if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                     setTema(null);
                     return;
