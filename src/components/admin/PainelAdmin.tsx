@@ -1021,7 +1021,8 @@ export default function PainelAdmin({
                 aulas={consulta && !consulta.erro ? agendamentos : []} carregando={!consulta || carregandoDados}
                 erro={consulta?.erro} atualizar={carregarDados} sair={handleLogout} alternarTema={alternarTema}
                 escuro={escuro} trocarFoto={() => inputFotoRapidaRef.current?.click()}
-                abrirPerfil={() => { setAbaModalPerfil('meu'); setModalPerfilAberto(true); }}
+                abrirConta={() => { setAbaModalPerfil('meu'); setModalPerfilAberto(true); }}
+                onPerfilAtualizado={setPerfilAtual}
                 unidades={unidades} professores={professores} alunos={alunos} operacao={operacao} />
             <ModalPerfilAdmin aberto={modalPerfilAberto} onFecharAction={() => setModalPerfilAberto(false)}
                 abaInicial="meu" perfilAtual={perfilAtual} perfisAdmin={perfisAdmin} professores={professores}

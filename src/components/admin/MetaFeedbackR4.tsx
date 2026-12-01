@@ -9,14 +9,21 @@ const marcos = [
     [55, 'Já foi mais da metade'], [70, 'Bom'], [85, 'Muito bom'], [100, 'Excelente professor'],
 ] as const;
 
-export default function MetaFeedbackR4({ professor, feitos, total, vencidos, compacto = false, itemLayout, children }: {
+export default function MetaFeedbackR4({ professor, feitos, total, vencidos, compacto = false, itemLayout, children, onFiltrar }: {
     professor: string; feitos: number; total: number; vencidos: number; compacto?: boolean;
     children?: ReactNode;
+    onFiltrar?: (filtro: 'feitos' | 'faltam') => void;
     itemLayout?: ReturnType<ReturnType<typeof useEditorLayoutR4>['item']>;
 }) {
     const percentual = total > 0 ? Math.min(100, Math.max(0, feitos / total * 100)) : 0;
     const rotulo = marcos.reduce<string>((atual, [marca, nome]) => percentual >= marca ? nome : atual, marcos[0][1]);
     const exibicao = Math.floor(percentual);
+    function atalho(filtro: 'feitos' | 'faltam', contagem: number) {
+        return onFiltrar && <button type="button" onClick={() => onFiltrar(filtro)}
+            aria-label={filtro === 'feitos' ? `Ver feedbacks feitos (${contagem})` : `Ver feedbacks que faltam (${contagem})`}
+            className="absolute inset-0 rounded-[inherit] transition-all duration-150 ease-out hover:bg-sky-500/10 active:scale-[0.98] motion-reduce:transition-none" />;
+    }
+
     return <article className={css.meta} data-compacto={compacto} {...itemLayout}>
         <div className={css.cabecalho}>
             <div className={css.identidade}>
@@ -26,8 +33,8 @@ export default function MetaFeedbackR4({ professor, feitos, total, vencidos, com
                 <span className={css.faixa}>{rotulo}</span>
             </div>
             <dl className={css.indicadores}>
-                <div><dt><CheckCircle2 size={15} /> Feitos</dt><dd>{feitos} <small>de {total}</small></dd></div>
-                <div><dt><Flag size={15} /> Faltam</dt><dd>{Math.max(0, total - feitos)}</dd></div>
+                <div className="relative"><dt><CheckCircle2 size={15} /> Feitos</dt><dd>{feitos} <small>de {total}</small>{atalho('feitos', feitos)}</dd></div>
+                <div className="relative"><dt><Flag size={15} /> Faltam</dt><dd>{Math.max(0, total - feitos)}{atalho('faltam', Math.max(0, total - feitos))}</dd></div>
                 <div><dt><Clock3 size={15} /> Vencidos</dt><dd>{vencidos}</dd></div>
             </dl>
         </div>

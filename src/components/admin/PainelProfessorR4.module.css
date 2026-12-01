@@ -6,6 +6,7 @@
     width: min(100%,1200px);
     margin-inline: auto;
     padding: clamp(16px,3vw,36px);
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
     display: grid;
     gap: 18px;
 }
@@ -13,6 +14,10 @@
     display: flex; align-items: center; gap: 9px;
 }
 .topo { justify-content: space-between; flex-wrap: wrap; gap: 15px; margin-bottom: 5px; }
+.topo[hidden] { display: none; }
+:global(body:has([data-navegacao-professor]) aside[aria-label="Instalação do app"]) {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+}
 .topo h1 { font-size: clamp(24px,3vw,34px); font-weight: 770; letter-spacing: -.04em; }
 .topo h1 span, .valores div:first-child dd { color: var(--acento); }
 .topo p, .identidade small, .detalhes p, .resumos section > p { color: var(--muted); font-size: 13px; }
@@ -82,8 +87,6 @@
 .feedbackAula[data-feito='true'] { color: #166534; background: #dcfce7; }
 :global(.r4-admin[data-tema='escuro']) .feedbackAula { color: #fcd34d; background: #483a22; }
 :global(.r4-admin[data-tema='escuro']) .feedbackAula[data-feito='true'] { color: #bbf7d0; background: #194434; }
-.resumos { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
-.resumos[data-financeiro='false'] { grid-template-columns: 1fr; }
 .resumos > section { padding: 13px 15px; }
 .resumos h2 { margin-bottom: 9px; }
 :is(.resumos, .detalhes) p button { text-decoration: underline; cursor: pointer; }
@@ -97,7 +100,6 @@
 .paginacao button:disabled { opacity: .5; cursor: default; }
 
 @media (max-width: 660px) {
-    .resumos { grid-template-columns: 1fr; }
     .detalhes li button { grid-template-columns: auto minmax(0,1fr); gap: 3px 9px; }
     .indicadoresAula { grid-column: 2; }
 }
