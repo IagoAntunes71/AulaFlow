@@ -79,7 +79,7 @@ export default function LogoR4({
                 <div className="leading-tight">
                     <p
                         className={`font-extrabold tracking-tight text-base ${
-                            temaEscuro ? 'text-stone-100' : 'text-stone-900'
+                            temaEscuro ? 'text-slate-100' : 'text-slate-900'
                         }`}
                     >{textoR4("R4 ENSINA")}</p>
                     <p

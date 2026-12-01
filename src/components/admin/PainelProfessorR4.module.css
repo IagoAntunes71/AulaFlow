@@ -88,15 +88,15 @@
     padding: 3px 9px; font-size: 11px; font-weight: 700;
 }
 .feedbackAula[data-feito='true'] { color: #166534; background: #dcfce7; }
-:global(.r4-admin[data-tema='escuro']) .feedbackAula { color: #fcd34d; background: #483a22; }
+:global(.r4-admin[data-tema='escuro']) .feedbackAula { color: #fcd34d; background: color-mix(in srgb, #fbbf24 12%, #151e32); }
 :global(.r4-admin[data-tema='escuro']) .feedbackAula[data-feito='true'] { color: #bbf7d0; background: #194434; }
 .resumos > section { padding: 13px 15px; }
 .resumos h2 { margin-bottom: 9px; }
 :is(.resumos, .detalhes) p button { text-decoration: underline; cursor: pointer; }
-:global(.r4-admin[data-tema='claro']):has(.painel:is([data-aba-professor='valores'], [data-aba-professor='feedbacks'])) {
+:global(.r4-admin[data-tema='claro']):has(.painel[data-aba-professor='valores']) {
     background: #f8fafc;
 }
-:global(.r4-admin[data-tema='escuro']):has(.painel:is([data-aba-professor='valores'], [data-aba-professor='feedbacks'])) {
+:global(.r4-admin[data-tema='escuro']):has(.painel[data-aba-professor='valores']) {
     background: #0b0f19;
 }
 .paginacao { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }

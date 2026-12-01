@@ -72,9 +72,9 @@ export const LISTA_STATUS_AULA_R4: MetaStatusAula[] = [
     {
         valor: 'cancelado',
         rotulo: 'Cancelado',
-        corPonto: 'bg-stone-400',
-        clsBadge: 'bg-stone-500/15 text-stone-400 border-stone-500/35',
-        clsCardAgenda: 'bg-stone-500/10 border-stone-500/30 opacity-75',
+        corPonto: 'bg-slate-400',
+        clsBadge: 'bg-slate-500/15 text-slate-400 border-slate-500/35',
+        clsCardAgenda: 'bg-slate-500/10 border-slate-500/30 opacity-75',
         ocupaHorario: false,
     },
     { valor: 'reservado', rotulo: 'Reservado', corPonto: 'bg-slate-400', clsBadge: 'border-slate-400', clsCardAgenda: '', ocupaHorario: true },

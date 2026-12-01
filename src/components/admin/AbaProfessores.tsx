@@ -93,15 +93,15 @@ function SeletorSeriesPorMateria({
         <div
             className={`border rounded-xl p-3.5 space-y-3 ${
                 escuro
-                    ? 'bg-[#0E1217] border-[#232B35]'
-                    : 'bg-stone-50 border-stone-200/80'
+                    ? 'bg-[#151E32] border-[#334155]'
+                    : 'bg-slate-50 border-slate-200/80'
             }`}
         >
             <div>
                 <p className="text-xs font-bold text-[#1496A1]">{textoR4("Séries permitidas por matéria")}</p>
                 <p
                     className={`text-[11px] ${
-                        escuro ? 'text-stone-400' : 'text-stone-500'
+                        escuro ? 'text-slate-400' : 'text-slate-500'
                     }`}
                 >{textoR4("Deixe em") + ' '}<strong>{textoR4("Todas as séries")}</strong>{' ' + textoR4("ou clique nas séries específicas para restringir o agendamento dos pais.")}</p>
             </div>
@@ -116,14 +116,14 @@ function SeletorSeriesPorMateria({
                             key={mat}
                             className={`border rounded-xl p-3 space-y-2.5 ${
                                 escuro
-                                    ? 'bg-[#151A21] border-[#232B35]'
-                                    : 'bg-white border-stone-200'
+                                    ? 'bg-[#151A21] border-[#334155]'
+                                    : 'bg-white border-slate-200'
                             }`}
                         >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span
                                     className={`text-xs font-bold ${
-                                        escuro ? 'text-stone-100' : 'text-stone-900'
+                                        escuro ? 'text-slate-100' : 'text-slate-900'
                                     }`}
                                 >
                                     {mat}
@@ -141,8 +141,8 @@ function SeletorSeriesPorMateria({
                                         todasAtivas
                                             ? 'bg-[#0E7C86] border-[#1496A1] text-white'
                                             : escuro
-                                                ? 'bg-[#0E1217] border-[#232B35] text-stone-400'
-                                                : 'bg-stone-100 border-stone-200 text-stone-600'
+                                                ? 'bg-[#151E32] border-[#334155] text-slate-400'
+                                                : 'bg-slate-100 border-slate-200 text-slate-600'
                                     }`}
                                 >{textoR4("Todas as séries")}</button>
                                 <button
@@ -152,8 +152,8 @@ function SeletorSeriesPorMateria({
                                     }
                                     className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
                                         escuro
-                                            ? 'bg-[#0E1217] border-[#232B35] text-stone-300 hover:border-[#0E7C86]'
-                                            : 'bg-stone-100 border-stone-200 text-stone-700 hover:border-[#0E7C86]'
+                                            ? 'bg-[#151E32] border-[#334155] text-slate-300 hover:border-[#0E7C86]'
+                                            : 'bg-slate-100 border-slate-200 text-slate-700 hover:border-[#0E7C86]'
                                     }`}
                                 >{textoR4("Fund. I (1º-5º)")}</button>
                                 <button
@@ -163,8 +163,8 @@ function SeletorSeriesPorMateria({
                                     }
                                     className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
                                         escuro
-                                            ? 'bg-[#0E1217] border-[#232B35] text-stone-300 hover:border-[#0E7C86]'
-                                            : 'bg-stone-100 border-stone-200 text-stone-700 hover:border-[#0E7C86]'
+                                            ? 'bg-[#151E32] border-[#334155] text-slate-300 hover:border-[#0E7C86]'
+                                            : 'bg-slate-100 border-slate-200 text-slate-700 hover:border-[#0E7C86]'
                                     }`}
                                 >{textoR4("Fund. II (6º-9º)")}</button>
                                 <button
@@ -174,8 +174,8 @@ function SeletorSeriesPorMateria({
                                     }
                                     className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
                                         escuro
-                                            ? 'bg-[#0E1217] border-[#232B35] text-stone-300 hover:border-[#0E7C86]'
-                                            : 'bg-stone-100 border-stone-200 text-stone-700 hover:border-[#0E7C86]'
+                                            ? 'bg-[#151E32] border-[#334155] text-slate-300 hover:border-[#0E7C86]'
+                                            : 'bg-slate-100 border-slate-200 text-slate-700 hover:border-[#0E7C86]'
                                     }`}
                                 >{textoR4("Fundamental (1º-9º)")}</button>
                                 <button
@@ -185,8 +185,8 @@ function SeletorSeriesPorMateria({
                                     }
                                     className={`px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
                                         escuro
-                                            ? 'bg-[#0E1217] border-[#232B35] text-stone-300 hover:border-[#0E7C86]'
-                                            : 'bg-stone-100 border-stone-200 text-stone-700 hover:border-[#0E7C86]'
+                                            ? 'bg-[#151E32] border-[#334155] text-slate-300 hover:border-[#0E7C86]'
+                                            : 'bg-slate-100 border-slate-200 text-slate-700 hover:border-[#0E7C86]'
                                     }`}
                                 >{textoR4("Médio + ENEM")}</button>
                             </div>
@@ -209,8 +209,8 @@ function SeletorSeriesPorMateria({
                                                 marcada
                                                     ? 'bg-[#0E7C86]/25 border-[#1496A1] text-[#39B8C4]'
                                                     : escuro
-                                                        ? 'bg-[#0E1217] border-[#232B35] text-stone-400 hover:text-stone-200'
-                                                        : 'bg-stone-50 border-stone-200 text-stone-500 hover:text-stone-800'
+                                                        ? 'bg-[#151E32] border-[#334155] text-slate-400 hover:text-slate-200'
+                                                        : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
                                             }`}
                                         >
                                             {rotuloCurto}

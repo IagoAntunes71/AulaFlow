@@ -1,9 +1,9 @@
 .dialogo {
     --painel: #fff;
-    --fundo: #f4f8f9;
-    --linha: #dce7ea;
-    --texto: #17313b;
-    --mudo: #536d78;
+    --fundo: #f8fafc;
+    --linha: #cbd5e1;
+    --texto: #0f172a;
+    --mudo: #475569;
     --teal: #08737c;
     --azul: #3168a8;
     --violeta: #7552a9;
@@ -24,11 +24,11 @@
 }
 .dialogo[data-tema='escuro'] {
     color-scheme: dark;
-    --painel: #112931;
-    --fundo: #17343d;
-    --linha: #2c464f;
-    --texto: #e4f1f2;
-    --mudo: #afc3ca;
+    --painel: #151e32;
+    --fundo: #1e293b;
+    --linha: #334155;
+    --texto: #f1f5f9;
+    --mudo: #94a3b8;
     --teal: #85d7d2;
     --azul: #a3c9f8;
     --violeta: #c6b1f4;
@@ -116,23 +116,6 @@
 .erro, .aviso { padding: 8px 10px; border-radius: 8px; background: var(--fundo); }
 .erro { color: var(--coral); }
 
-.dialogo {
-    --painel: #fffdf9;
-    --fundo: #f9eee7;
-    --linha: #ecd9d0;
-    --texto: #352522;
-    --mudo: #69504b;
-    --coral: #aa392a;
-}
-.dialogo[data-tema='escuro'] {
-    --painel: #302321;
-    --fundo: #422d28;
-    --linha: #60423a;
-    --texto: #f8ebe5;
-    --mudo: #d9c1b7;
-    --coral: #ffac97;
-}
-
 .dialogo, .dialogo[data-tema='escuro'] {
     --painel: var(--r4-painel);
     --fundo: color-mix(in srgb, var(--r4-base) 70%, var(--painel));
@@ -141,8 +124,9 @@
     --mudo: var(--texto);
     --teal: var(--r4-principal);
     --verde: var(--r4-confirmado);
-    --coral: var(--r4-destaque);
+    --coral: #be123c;
 }
+.dialogo[data-tema='escuro'] { --coral: #fda4af; }
 .primario { background: var(--r4-botao); color: var(--r4-botao-texto); }
 .status[data-status='cancelado'] { color: var(--r4-cancelado); }
 

@@ -1,10 +1,10 @@
 .mapa {
     --surface: #fff;
-    --raised: #f5f9fa;
-    --line: #dbe7e9;
-    --fine: #edf3f4;
-    --ink: #163039;
-    --muted: #506973;
+    --raised: #f8fafc;
+    --line: #cbd5e1;
+    --fine: #e2e8f0;
+    --ink: #0f172a;
+    --muted: #475569;
     --accent: #096d75;
     --wash: #e0f3f2;
     --shadow: #153b4810;
@@ -13,20 +13,20 @@
     --done: #89601b;
     --charged: #925325;
     --cancelled: #596e83;
-    --blocked: #8f4f40;
-    --block-bg: #f9eeea;
+    --blocked: #475569;
+    --block-bg: #f1f5f9;
     color: var(--ink);
     display: grid;
     gap: 14px;
 }
 .mapa[data-tema='escuro'] {
     color-scheme: dark;
-    --surface: #10272f;
-    --raised: #142f38;
-    --line: #29434a;
-    --fine: #1e3940;
-    --ink: #e1eef0;
-    --muted: #abc0c7;
+    --surface: #151e32;
+    --raised: #0f172a;
+    --line: #334155;
+    --fine: #1e293b;
+    --ink: #f1f5f9;
+    --muted: #cbd5e1;
     --accent: #86d4ce;
     --wash: #1c4449;
     --shadow: #040e1540;
@@ -35,8 +35,8 @@
     --done: #e0c181;
     --charged: #e1a275;
     --cancelled: #acb8cb;
-    --blocked: #dfaa9c;
-    --block-bg: #322d31;
+    --blocked: #cbd5e1;
+    --block-bg: #1e293b;
 }
 .painel, .agenda {
     background: var(--surface);
@@ -227,26 +227,6 @@
     .barraGrade .resumo { order: 3; width: 100%; }
 }
 
-.mapa {
-    --surface: #fffdfa;
-    --raised: #f8eee8;
-    --line: #e8d8d0;
-    --fine: #f0e6e0;
-    --ink: #352522;
-    --muted: #69504b;
-    --wash: #dcefee;
-    --block-bg: #f8e3da;
-}
-.mapa[data-tema='escuro'] {
-    --surface: #302321;
-    --raised: #392a26;
-    --line: #533c36;
-    --fine: #42312e;
-    --ink: #f8e9e3;
-    --muted: #d5bcb3;
-    --wash: #244344;
-    --block-bg: #432b27;
-}
 .unidadeProfessor {
     color: var(--accent) !important;
     font-weight: 700;

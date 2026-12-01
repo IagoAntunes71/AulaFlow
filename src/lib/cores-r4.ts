@@ -8,7 +8,7 @@ export type CoresR4 = Record<keyof typeof CAMPOS_CORES, string>;
 export type TemaR4 = 'claro' | 'escuro';
 export type PaletaR4 = Record<TemaR4, CoresR4>;
 
-export const PALETA_R4: PaletaR4 = {
+const PALETA_LEGADA_R4: PaletaR4 = {
     claro: {
         principal: '#087983', botao: '#096d75', fundo: '#faf2ec', painel: '#fffdfa',
         texto: '#352522', destaque: '#bc3829', confirmado: '#287b65', cancelado: '#596e83', bloqueio: '#8f4f40',
@@ -18,6 +18,29 @@ export const PALETA_R4: PaletaR4 = {
         texto: '#f8e9e3', destaque: '#ef8c76', confirmado: '#8fd1b7', cancelado: '#acb8cb', bloqueio: '#dfaa9c',
     },
 };
+
+export const PALETA_R4: PaletaR4 = {
+    claro: {
+        principal: '#0369a1', botao: '#0369a1', fundo: '#f8fafc', painel: '#ffffff',
+        texto: '#0f172a', destaque: '#0369a1', confirmado: '#047857', cancelado: '#475569', bloqueio: '#1d4ed8',
+    },
+    escuro: {
+        principal: '#38bdf8', botao: '#38bdf8', fundo: '#0b0f19', painel: '#151e32',
+        texto: '#f1f5f9', destaque: '#38bdf8', confirmado: '#6ee7b7', cancelado: '#cbd5e1', bloqueio: '#93c5fd',
+    },
+};
+
+export function atualizarPaletaLegada(paleta: PaletaR4): PaletaR4 {
+    const atualizada = { claro: { ...paleta.claro }, escuro: { ...paleta.escuro } };
+    for (const tema of ['claro', 'escuro'] as const) {
+        for (const campo of Object.keys(CAMPOS_CORES) as (keyof CoresR4)[]) {
+            if (paleta[tema][campo] === PALETA_LEGADA_R4[tema][campo]) {
+                atualizada[tema][campo] = PALETA_R4[tema][campo];
+            }
+        }
+    }
+    return atualizada;
+}
 
 export function validarPaleta(valor: unknown): PaletaR4 | null {
     if (!valor || typeof valor !== 'object') return null;

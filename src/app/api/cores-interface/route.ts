@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
-import { PALETA_R4, problemasContraste, validarPaleta } from '@/lib/cores-r4';
+import { PALETA_R4, atualizarPaletaLegada, problemasContraste, validarPaleta } from '@/lib/cores-r4';
 import { sql } from '@/lib/db';
 
 const CHAVE = 'r4_paleta_v1';
@@ -17,7 +17,7 @@ export async function GET() {
         await preparar();
         const [registro] = await sql`SELECT valor FROM configuracoes_sistema WHERE chave = ${CHAVE}`;
         const paleta = registro ? validarPaleta(JSON.parse(registro.valor)) : null;
-        return NextResponse.json({ paleta: paleta || PALETA_R4 }, { headers: { 'Cache-Control': 'no-store' } });
+        return NextResponse.json({ paleta: paleta ? atualizarPaletaLegada(paleta) : PALETA_R4 }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (erro) {
         console.error('Leitura das cores do R4:', erro);
         return NextResponse.json({ error: 'Não foi possível carregar a paleta.' }, { status: 500 });
@@ -28,8 +28,9 @@ export async function PUT(req: Request) {
     const sessao = await lerSessaoAdmin();
     if (sessao?.role !== 'admin') return NextResponse.json({ error: 'Acesso exclusivo do administrador.' }, { status: sessao ? 403 : 401 });
     try {
-        const paleta = validarPaleta((await req.json()).paleta);
-        if (!paleta) return NextResponse.json({ error: 'Paleta inválida.' }, { status: 400 });
+        const entrada = validarPaleta((await req.json()).paleta);
+        if (!entrada) return NextResponse.json({ error: 'Paleta inválida.' }, { status: 400 });
+        const paleta = atualizarPaletaLegada(entrada);
         if (problemasContraste(paleta.claro).length || problemasContraste(paleta.escuro).length) {
             return NextResponse.json({ error: 'Ajuste as cores com contraste insuficiente.' }, { status: 400 });
         }

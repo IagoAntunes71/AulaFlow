@@ -1168,15 +1168,15 @@ export default function PaginaAgendamentoReforco() {
   const escuro = tema === 'escuro';
 
   const clsBg = escuro
-      ? 'bg-[#0f172a] text-stone-100'
-      : 'bg-[#f8fafc] text-stone-900';
+      ? 'bg-[#0B0F19] text-slate-100'
+      : 'bg-[#f8fafc] text-slate-900';
   const clsCard = 'r4-painel shadow-xs';
   const clsSubCard = escuro
       ? 'bg-[#1e293b] border-[#334155]'
-      : 'bg-stone-50 border-stone-200/80';
+      : 'bg-slate-50 border-slate-200/80';
   const clsInput = escuro
       ? 'bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-400 focus:border-[#0284c7]'
-      : 'bg-white border-stone-300 text-stone-900 placeholder:text-stone-400 focus:border-[#0284c7]';
+      : 'bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-[#0284c7]';
   const clsTitulo = 'r4-texto';
   const clsSubtexto = escuro ? 'text-slate-300' : 'text-slate-600';
 
@@ -1925,8 +1925,8 @@ export default function PaginaAgendamentoReforco() {
         <div
             className={`border-b backdrop-blur-md sticky top-0 z-30 ${
                 escuro
-                    ? 'bg-[#0f172a]/90 border-[#334155]'
-                    : 'bg-white/90 border-stone-200'
+                    ? 'bg-[#151E32]/95 border-[#334155]'
+                    : 'bg-white/90 border-slate-200'
             }`}
         >
           <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
@@ -1945,8 +1945,8 @@ export default function PaginaAgendamentoReforco() {
                   onClick={alternarTema}
                   className={`px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
                       escuro
-                          ? 'bg-slate-800 border-slate-700 text-slate-100 hover:border-stone-600'
-                          : 'bg-[#0f172a] border-[#0f172a] text-white hover:bg-stone-800'
+                          ? 'bg-slate-800 border-slate-700 text-slate-100 hover:border-slate-600'
+                          : 'bg-[#0f172a] border-[#0f172a] text-white hover:bg-slate-800'
                   }`}
               >
                 {escuro ? (
@@ -2046,7 +2046,7 @@ export default function PaginaAgendamentoReforco() {
                 <section className={`border rounded-2xl p-5 space-y-4 ${clsCard}`}>
                   <div
                       className={`flex flex-wrap items-center justify-between gap-3 pb-3 border-b ${
-                          escuro ? 'border-[#334155]' : 'border-stone-200'
+                          escuro ? 'border-[#334155]' : 'border-slate-200'
                       }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -2104,7 +2104,7 @@ export default function PaginaAgendamentoReforco() {
                                         ativo
                                             ? escuro
                                                 ? 'bg-[#0284c7]/20 border-[#0284c7] text-white'
-                                                : 'bg-[#0284c7]/10 border-[#0284c7] text-stone-900'
+                                                : 'bg-[#0284c7]/10 border-[#0284c7] text-slate-900'
                                             : `${clsSubCard} hover:border-[#0284c7]/50`
                                     }`}
                                 >
@@ -2132,7 +2132,7 @@ export default function PaginaAgendamentoReforco() {
                                       className={`text-[11px] font-semibold px-2 py-1 rounded-lg border cursor-pointer shrink-0 ${
                                           escuro
                                               ? 'bg-slate-800 border-slate-700 text-slate-100 hover:border-[#0284c7]'
-                                              : 'bg-white border-stone-200 text-stone-600 hover:border-[#0284c7]'
+                                              : 'bg-white border-slate-200 text-slate-600 hover:border-[#0284c7]'
                                       }`}
                                   >{textoR4("Editar")}</button>
                                 </div>
@@ -2220,7 +2220,7 @@ export default function PaginaAgendamentoReforco() {
 
                         {colegioOpcao === 'outros' && (
                             <div>
-                              <label className="block text-xs font-medium text-[#D96B43] mb-1">{textoR4("Nome do Colégio *")}</label>
+                              <label className="block text-xs font-medium text-[#0284c7] mb-1">{textoR4("Nome do Colégio *")}</label>
                               <input
                                   type="text"
                                   required
@@ -2312,8 +2312,8 @@ export default function PaginaAgendamentoReforco() {
                                     <span
                                         className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${
                                             escuro
-                                                ? 'bg-[#1e293b] text-stone-300 border border-[#334155]'
-                                                : 'bg-white text-stone-700 border border-stone-200'
+                                                ? 'bg-[#1e293b] text-slate-300 border border-[#334155]'
+                                                : 'bg-white text-slate-700 border border-slate-200'
                                         }`}
                                     >
                               {aula.unidade_nome}
@@ -2336,7 +2336,7 @@ export default function PaginaAgendamentoReforco() {
 
                                 <div
                                     className={`pt-2.5 border-t ${
-                                        escuro ? 'border-[#334155]' : 'border-stone-200'
+                                        escuro ? 'border-[#334155]' : 'border-slate-200'
                                     }`}
                                 >
                                   {aula.pode_cancelar && sistemaAberto && alunos.some((aluno) => aluno.id === aula.aluno_id) &&

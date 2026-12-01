@@ -270,7 +270,7 @@ export default function MatrizProfessoresUnidades({
                                                 {prof.unidades_ids.length}{' ' + textoR4("unidades")}</span>
                                         )}
                                         {!prof.ativo && (
-                                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-stone-500/20 text-stone-400">{textoR4("Inativo")}</span>
+                                            <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-500/20 text-slate-400">{textoR4("Inativo")}</span>
                                         )}
                                     </div>
                                     <p className={`text-xs truncate mt-0.5 ${clsSubtexto}`}>

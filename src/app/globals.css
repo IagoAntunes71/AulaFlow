@@ -25,53 +25,28 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
-.r4-admin {
-  --r4-teal: #087983;
-  --r4-coral: #bc3829;
-  --r4-cafe: #291d1a;
-  --r4-texto: #301f1e;
-  --r4-fundo: #faf2ec;
-  --r4-topo: #fffaf5;
-  --r4-borda: #e6c9be;
-  color: var(--r4-texto);
-  background: linear-gradient(125deg, #fbefe5, transparent 45%), var(--r4-fundo);
-}
-.r4-admin[data-tema='escuro'] {
-  --r4-texto: #f7e8e2;
-  --r4-fundo: #221918;
-  --r4-topo: #2e201e;
-  --r4-borda: #563a33;
-  background: linear-gradient(125deg, #3a211c, transparent 45%), var(--r4-fundo);
-}
-.r4-admin-topo {
-  color: var(--r4-texto);
-  background: var(--r4-topo);
-  border-color: var(--r4-borda);
-  box-shadow: inset 0 3px 0 var(--r4-coral), 0 2px 6px #3617090e;
-}
-.r4-admin-sidebar {
-  background: var(--r4-topo);
-  border-color: var(--r4-borda);
-}
-
 .r4-admin, .r4-portal {
-  color: var(--r4-leitura, #352522);
-  background: var(--r4-base, #faf2ec);
+  --r4-borda: #cbd5e1;
+  --r4-controle: #f8fafc;
+  --r4-placeholder: #64748b;
+  color: var(--r4-leitura, #0f172a);
+  background: var(--r4-base, #f8fafc);
 }
-.r4-admin {
-  --r4-texto: var(--r4-leitura);
-  --r4-topo: var(--r4-painel);
-  --r4-coral: var(--r4-destaque);
-  --r4-borda: color-mix(in srgb, var(--r4-leitura) 20%, var(--r4-painel));
+.r4-admin[data-tema='escuro'], .r4-portal[data-tema='escuro'] {
+  color-scheme: dark;
+  --r4-borda: #334155;
+  --r4-controle: #1e293b;
+  --r4-placeholder: #94a3b8;
+  color: var(--r4-leitura, #f1f5f9);
+  background: var(--r4-base, #0b0f19);
 }
-.r4-admin[data-tema='escuro'] {
-  --r4-texto: var(--r4-leitura);
-  --r4-topo: var(--r4-painel);
-  --r4-borda: color-mix(in srgb, var(--r4-leitura) 22%, var(--r4-painel));
-  background: var(--r4-base);
+.r4-admin-topo, .r4-admin-sidebar {
+  background: var(--r4-painel);
+  border-color: var(--r4-borda);
 }
-.r4-acao { background: var(--r4-botao, #096d75); color: var(--r4-botao-texto, white); }
-.r4-acao:hover:not(:disabled) { filter: brightness(.92); }
+.r4-admin-topo { color: var(--r4-leitura); }
+.r4-acao { background: var(--r4-botao, #0369a1); color: var(--r4-botao-texto, white); }
+.r4-acao:hover:not(:disabled) { filter: brightness(1.1); }
 .r4-painel {
   color: var(--r4-leitura);
   background: var(--r4-painel);
@@ -95,14 +70,14 @@ body {
 }
 .r4-admin-topo { box-shadow: none; }
 
-.r4-admin[data-visao-geral][data-tema='claro'] { background: #f4f6f9; }
+.r4-admin[data-visao-geral][data-tema='claro'] { background: #f8fafc; }
 .r4-admin[data-visao-geral][data-tema='claro'] .r4-admin-topo { background: #fff; border-color: #e0e6ef; }
 .r4-admin[data-visao-geral] .r4-admin-sidebar {
   --r4-leitura: #e7edf7;
   --r4-painel: #182c49;
   --r4-base: #0b1e3b;
   --r4-borda: #2c4160;
-  --r4-principal: #51e0d5;
+  --r4-principal: #38bdf8;
   color: #e7edf7;
   background: #0b1e3b;
   border-color: #203653;
@@ -116,7 +91,7 @@ body {
   color: #d1ddef; border: 1px solid transparent; transition: background .16s ease,border-color .16s ease,color .16s ease;
 }
 .r4-sidebar-item[data-recolhido='true'] { width: 39px; justify-content: center; padding: 5px; margin-inline: auto; }
-.r4-sidebar-item:hover,.r4-sidebar-item[aria-current='page'] { color: #fff; background: #51e0d519; border-color: #51e0d544; }
+.r4-sidebar-item:hover,.r4-sidebar-item[aria-current='page'] { color: #fff; background: #38bdf819; border-color: #51e0d544; }
 .r4-sidebar-icone { display: grid; place-items: center; width: 23px; flex: none; color: #a1b3ce; }
 .r4-sidebar-item:hover .r4-sidebar-icone,.r4-sidebar-item[aria-current='page'] .r4-sidebar-icone { color: #51e0d5; }
 .r4-sidebar-rotulo { display: grid; gap: 1px; flex: 1; min-width: 0; }
@@ -125,7 +100,7 @@ body {
 .r4-sidebar-rotulo small { font-size: 10px; color: #aabbd3; }
 .r4-sidebar-contagem { color: #c2e7e7; padding: 1px 5px; border-radius: 5px; background: #ffffff12; font-size: 10px; }
 .r4-admin[data-visao-geral] .r4-admin-sidebar :is(a[title]:not(.r4-sidebar-item),button[title]) { color: #d8e5f5; }
-.r4-admin[data-visao-geral] .r4-admin-sidebar :is(a[title]:not(.r4-sidebar-item),button[title]):hover { background-color: #51e0d519; }
+.r4-admin[data-visao-geral] .r4-admin-sidebar :is(a[title]:not(.r4-sidebar-item),button[title]):hover { background-color: #38bdf819; }
 
 /* Controles de reserva do portal e do fluxo compacto. */
 .r4-portal, .r4-fluxo {
@@ -141,17 +116,9 @@ body {
   --portal-texto: #f1f5f9;
   --portal-acento: #38bdf8;
 }
-.r4-portal[data-tema='escuro'] {
-  --r4-base: #0f172a !important;
-  --r4-painel: #172235 !important;
-  --r4-borda: #334155;
-  --r4-leitura: #f1f5f9 !important;
-  --r4-botao: #0284c7 !important;
-  --r4-botao-texto: #082031 !important;
-}
 .r4-portal[data-tema='escuro'] :is(input:not([type='checkbox'], [type='radio']), select, textarea),
 .r4-fluxo[data-tema='escuro'] :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
-  background-color: var(--portal-controle);
+  background-color: var(--r4-controle, var(--portal-controle));
   border-color: var(--portal-borda);
   color: var(--portal-texto);
 }
