@@ -1,4 +1,6 @@
 'use client';
+import Image from 'next/image';
+import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
 import FinanceiroR4 from '@/components/FinanceiroR4';
 import InstalacaoPwaR4 from '@/components/pwa/InstalacaoPwaR4';
 import AvatarProfessor from '@/components/agendamento/AvatarProfessor';
@@ -20,6 +22,7 @@ import {
   MessageCircle,
   Moon,
   Plus,
+  Phone,
   Search,
   ShieldCheck,
   Sun,
@@ -132,6 +135,7 @@ export default function PaginaAgendamentoReforco() {
   const [motivoFechado, setMotivoFechado] = useState<string | null>(null);
 
   const [etapaLogin, setEtapaLogin] = useState<EtapaLoginCliente>('telefone');
+  const [iniciandoCadastro, setIniciandoCadastro] = useState(false);
   const [telefonePendente, setTelefonePendente] = useState<string>('');
   const [pinInput, setPinInput] = useState<string>('');
   const [confirmarPinInput, setConfirmarPinInput] = useState<string>('');
@@ -1210,6 +1214,711 @@ export default function PaginaAgendamentoReforco() {
             </div>
   );
 
+  if (!telefoneConfirmado) {
+    const destaqueAcesso = escuro ? 'text-[#38BDF8]' : 'text-sky-800';
+    const bordaAcesso = escuro ? 'border-slate-700' : 'border-slate-200';
+    const superficieAcesso = escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-[#F8FAFC]';
+    const campoAcesso = `min-h-11 transition-all duration-150 ease-out focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30 ${
+        escuro ? 'border-slate-600 bg-[#151E32] text-slate-100 placeholder:text-slate-400 [color-scheme:dark]' : 'border-slate-300 bg-[#F8FAFC] text-slate-900 placeholder:text-slate-500'
+    }`;
+    const interacaoAcesso = 'enabled:cursor-pointer transition-all duration-150 ease-out motion-safe:enabled:active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 disabled:opacity-50';
+    const acaoAcesso = `min-h-11 px-3 text-sm font-semibold enabled:hover:brightness-110 enabled:hover:shadow-md ${interacaoAcesso} ${
+        escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white'
+    }`;
+    const erroAcesso = `rounded-xl border px-3.5 py-2.5 text-sm ${escuro ? 'border-red-400/30 bg-red-400/10 text-red-300' : 'border-red-200 bg-red-50 text-red-800'}`;
+    const avisoAcesso = `rounded-xl border px-3.5 py-2.5 text-sm ${escuro ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`;
+    const rotuloTema = escuro ? 'Ativar tema claro' : 'Ativar tema escuro';
+
+    return (
+        <main data-tema={tema} style={variaveisCoresR4(paleta[tema])}
+            className={`relative isolate grid min-h-[100dvh] place-items-center px-4 pb-10 pt-20 transition-colors duration-200 ease-in-out sm:px-6 ${escuro ? 'bg-[#0B0F19] text-slate-100' : 'bg-white text-[#10233B]'}`}>
+          <InstalacaoPwaR4 app="portal" />
+          <div aria-hidden="true"
+               className={`pointer-events-none absolute inset-0 -z-10 bg-repeat transition-opacity duration-200 ${escuro ? 'opacity-[0.05]' : 'opacity-[0.06]'}`}
+               style={{ backgroundImage: padraoEscolarR4[tema] }} />
+          <button type="button" onClick={alternarTema} aria-label={rotuloTema} title={rotuloTema}
+              className={`absolute right-4 top-[max(1rem,env(safe-area-inset-top))] grid size-11 place-items-center rounded-xl sm:right-6 ${interacaoAcesso} ${destaqueAcesso} ${escuro ? 'hover:bg-[#151E32]' : 'hover:bg-sky-50'}`}>
+            {escuro ? <Sun aria-hidden="true" className="size-5" /> : <Moon aria-hidden="true" className="size-5" />}
+          </button>
+
+          <div className="w-full max-w-md">
+            <header className="mb-7 flex flex-col items-center gap-3 text-center">
+              <Image src="/logo-r4.png" alt="R4" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
+              <h1 className="font-serif text-4xl font-semibold tracking-tight">Portal do Aluno</h1>
+            </header>
+            <section aria-label="Acesso ao Portal do Aluno" className={`space-y-4 rounded-2xl border p-5 shadow-xl transition-colors duration-200 sm:p-6 ${bordaAcesso} ${escuro ? 'bg-[#151E32] shadow-black/20' : 'bg-white shadow-slate-900/5'}`}>
+                {etapaLogin === 'telefone' && (
+                    <>
+                      <div className="space-y-1">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${destaqueAcesso}`}>
+                    <Lock className="w-3.5 h-3.5" />{' ' + textoR4("Acesso Exclusivo R4 Ensina")}</span>
+                        <h2 className="text-xl font-bold">{iniciandoCadastro ? 'Criar conta' : textoR4("Informe seu WhatsApp")}</h2>
+                        <p className={`text-sm ${clsSubtexto}`}>{textoR4("Digite o número cadastrado com DDD. Sua sessão ficará lembrada neste dispositivo por 30 dias.")}</p>
+                      </div>
+
+                      <form onSubmit={handleVerificarTelefone} className="space-y-4">
+                        <div>
+                          <label htmlFor="portal-telefone"
+                              className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
+                          >{textoR4("Número do WhatsApp com DDD *")}</label>
+                          <div className="relative">
+                            <Phone aria-hidden="true" className={`pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 ${destaqueAcesso}`} />
+                          <input
+                              id="portal-telefone"
+                              type="tel"
+                              autoComplete="tel-national"
+                              required
+                              value={telefoneInput}
+                              onChange={(e) =>
+                                  setTelefoneInput(formatarTelefone(e.target.value))
+                              }
+                              placeholder="(71) 99999-9999"
+                              className={`w-full rounded-xl border pl-11 pr-4 py-3 text-base focus:outline-none ${campoAcesso}`}
+                          />
+                          </div>
+                        </div>
+
+                        {erroCliente && (
+                            <div role="alert" className={erroAcesso}>
+                              {erroCliente}
+                            </div>
+                        )}
+
+                        <button
+                            type="submit"
+                            disabled={buscandoCliente}
+                            className={`w-full py-3 rounded-xl ${acaoAcesso}`}
+                        >
+                          {buscandoCliente ? textoR4("Verificando...") : iniciandoCadastro ? 'Continuar cadastro' : textoR4("Continuar")}
+                        </button>
+                      </form>
+                      <div className={`border-t pt-4 text-center text-sm ${bordaAcesso}`}>
+                        <button
+                            type="button"
+                            disabled={buscandoCliente}
+                            onClick={() => {
+                              setIniciandoCadastro((atual) => !atual);
+                              setErroCliente(null);
+                            }}
+                            className={`min-h-11 rounded-lg px-3 font-semibold hover:underline ${destaqueAcesso} ${interacaoAcesso}`}
+                        >
+                          {iniciandoCadastro ? 'Já tenho conta' : 'Ainda não tem acesso? Cadastre-se'}
+                        </button>
+                      </div>
+                    </>
+                )}
+
+                {etapaLogin === 'exige_pin' && (
+                    <>
+                      <div className="space-y-1">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${destaqueAcesso}`}>
+                    <KeyRound className="w-3.5 h-3.5" />{' ' + textoR4("Verificação de Segurança")}</span>
+                        <h2 className="text-xl font-bold">{textoR4("Digite seu PIN de 4 dígitos")}</h2>
+                        <p className={`text-sm ${clsSubtexto}`}>{textoR4("Número:")}{' '}
+                          <strong className={clsTitulo}>
+                            {formatarTelefone(telefonePendente)}
+                          </strong>
+                        </p>
+                      </div>
+
+                      <form onSubmit={handleEntrarComPin} className="space-y-4">
+                        <div>
+                          <label htmlFor="portal-acesso-1"
+                              className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
+                          >{textoR4("PIN de Acesso (4 números) *")}</label>
+                          <input id="portal-acesso-1"
+                              type="password"
+                              inputMode="numeric"
+                              pattern="\d{4}"
+                              maxLength={4}
+                              required
+                              autoFocus
+                              value={pinInput}
+                              onChange={(e) =>
+                                  setPinInput(
+                                      e.target.value.replace(/\D/g, '').slice(0, 4)
+                                  )
+                              }
+                              placeholder="••••"
+                              className={`w-full rounded-xl border px-4 py-3.5 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none ${campoAcesso}`}
+                          />
+                        </div>
+
+                        {erroCliente && (
+                            <div role="alert" className={erroAcesso}>
+                              {erroCliente}
+                            </div>
+                        )}
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                              type="button"
+                              onClick={() => {
+                                setIniciandoCadastro(false);
+                                setEtapaLogin('telefone');
+                                setErroCliente(null);
+                                setPinInput('');
+                              }}
+                              className={`px-4 py-3 rounded-xl border text-sm font-semibold ${interacaoAcesso} ${superficieAcesso} ${clsSubtexto}`}
+                          >{textoR4("Voltar")}</button>
+                          <button
+                              type="submit"
+                              disabled={buscandoCliente || pinInput.length < 4}
+                              className={`flex-1 py-3 rounded-xl ${acaoAcesso}`}
+                          >
+                            {buscandoCliente ? textoR4("Validando...") : textoR4("Entrar na Agenda")}
+                          </button>
+                        </div>
+
+                        <div className="pt-1 text-center">
+                          <button
+                              type="button"
+                              disabled={enviandoCodigoOtp || buscandoCliente}
+                              onClick={() => void handleSolicitarRecuperacaoPin()}
+                              className={`text-xs font-semibold ${destaqueAcesso} hover:underline ${interacaoAcesso}`}
+                          >
+                            {enviandoCodigoOtp
+                                ? textoR4("Enviando código no WhatsApp...")
+                                : textoR4("Esqueci meu PIN (enviar código no WhatsApp)")}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                )}
+
+                {etapaLogin === 'recuperar_pin' && (
+                    <>
+                      <div className="space-y-1">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${destaqueAcesso}`}>
+                    <KeyRound className="w-3.5 h-3.5" />{' ' + textoR4("Recuperação via WhatsApp")}</span>
+                        <h2 className="text-xl font-bold">{textoR4("Redefinir seu PIN")}</h2>
+                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("WhatsApp:")}{' '}
+                          <strong className={clsTitulo}>
+                            {formatarTelefone(telefonePendente)}
+                          </strong>
+                        </p>
+                      </div>
+
+                      {avisoOtp && (
+                          <div role="status" className={avisoAcesso}>
+                            {avisoOtp}
+                          </div>
+                      )}
+
+                      <form
+                          onSubmit={handleConfirmarRecuperacaoPin}
+                          className="space-y-4"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label
+                                className={`text-xs font-medium ${clsSubtexto}`}
+                            >{textoR4("Código de 4 dígitos (WhatsApp) *")}</label>
+                            <button
+                                type="button"
+                                disabled={
+                                    enviandoCodigoOtp || cooldownOtpSegundos > 0
+                                }
+                                onClick={() => void handleSolicitarRecuperacaoPin()}
+                                className={`text-[11px] font-semibold ${destaqueAcesso} hover:underline ${interacaoAcesso}`}
+                            >
+                              {enviandoCodigoOtp
+                                  ? textoR4("Reenviando...")
+                                  : cooldownOtpSegundos > 0
+                                      ? `Reenviar em ${cooldownOtpSegundos}s`
+                                      : textoR4("Reenviar código")}
+                            </button>
+                          </div>
+                          <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="\d{4}"
+                              maxLength={4}
+                              required
+                              autoFocus
+                              value={codigoOtpInput}
+                              onChange={(e) =>
+                                  setCodigoOtpInput(
+                                      e.target.value.replace(/\D/g, '').slice(0, 4)
+                                  )
+                              }
+                              placeholder="0000"
+                              className={`w-full rounded-xl border px-4 py-3 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none ${campoAcesso}`}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label
+                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
+                            >{textoR4("Novo PIN (4 dígitos) *")}</label>
+                            <input
+                                type="password"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
+                                required
+                                value={pinInput}
+                                onChange={(e) =>
+                                    setPinInput(
+                                        e.target.value.replace(/\D/g, '').slice(0, 4)
+                                    )
+                                }
+                                placeholder="••••"
+                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${campoAcesso}`}
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="portal-acesso-2"
+                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
+                            >{textoR4("Confirmar PIN *")}</label>
+                            <input id="portal-acesso-2"
+                                type="password"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
+                                required
+                                value={confirmarPinInput}
+                                onChange={(e) =>
+                                    setConfirmarPinInput(
+                                        e.target.value.replace(/\D/g, '').slice(0, 4)
+                                    )
+                                }
+                                placeholder="••••"
+                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${campoAcesso}`}
+                            />
+                          </div>
+                        </div>
+
+                        {erroCliente && (
+                            <div role="alert" className={erroAcesso}>
+                              {erroCliente}
+                            </div>
+                        )}
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                              type="button"
+                              onClick={() => {
+                                setEtapaLogin('exige_pin');
+                                setErroCliente(null);
+                                setAvisoOtp(null);
+                                setPinInput('');
+                                setConfirmarPinInput('');
+                                setCodigoOtpInput('');
+                              }}
+                              className={`px-4 py-3 rounded-xl border text-sm font-semibold ${interacaoAcesso} ${superficieAcesso} ${clsSubtexto}`}
+                          >{textoR4("Voltar")}</button>
+                          <button
+                              type="submit"
+                              disabled={
+                                  buscandoCliente ||
+                                  codigoOtpInput.length < 4 ||
+                                  pinInput.length < 4
+                              }
+                              className={`flex-1 py-3 rounded-xl ${acaoAcesso}`}
+                          >
+                            {buscandoCliente
+                                ? textoR4("Salvando...")
+                                : textoR4("Redefinir PIN e Entrar")}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                )}
+
+                {etapaLogin === 'criar_pin' && (
+                    <>
+                      <div className="space-y-1">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${destaqueAcesso}`}>
+                    <ShieldCheck className="w-3.5 h-3.5" />{' ' + textoR4("Primeiro Acesso Protegido")}</span>
+                        <h2 className="text-xl font-bold">{textoR4("Crie seu PIN de 4 dígitos")}</h2>
+                        <p className={`text-sm ${clsSubtexto}`}>{textoR4("Para proteger os agendamentos de")}{' '}
+                          <strong className={clsTitulo}>
+                            {formatarTelefone(telefonePendente)}
+                          </strong>{textoR4(", escolha uma senha numérica de 4 dígitos que você lembre facilmente.")}</p>
+                      </div>
+
+                      <form
+                          onSubmit={handleCriarPinPrimeiroAcesso}
+                          className="space-y-4"
+                      >
+                        <div className="grid gap-2">
+                          <label className="grid gap-1 text-sm">Seu nome como responsável
+                            <input required minLength={2} maxLength={120} autoComplete="name"
+                              value={responsavelInput} onChange={(e) => setResponsavelInput(e.target.value)}
+                              className={`rounded-lg border px-3 py-2 ${campoAcesso}`} />
+                          </label>
+                          <p className="text-sm">Confirme seu WhatsApp para acessar os alunos cadastrados no R4.</p>
+                          <button type="button" className={`rounded-xl px-3 py-2 ${acaoAcesso}`}
+                            disabled={enviandoCodigoOtp || cooldownOtpSegundos > 0}
+                            onClick={() => void enviarCodigoPrimeiroAcesso()}>
+                            {enviandoCodigoOtp ? 'Enviando…' : cooldownOtpSegundos > 0
+                              ? `Reenviar em ${cooldownOtpSegundos}s` : 'Enviar código pelo WhatsApp'}
+                          </button>
+                          {avisoOtp && <p role="status" className="text-sm">{avisoOtp}</p>}
+                          <label className="grid gap-1 text-sm">Código recebido
+                            <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{4}"
+                              maxLength={4} value={codigoOtpInput}
+                              onChange={(e) => setCodigoOtpInput(e.target.value.replace(/[^0-9]/g, ''))}
+                              className={`rounded-lg border px-3 py-2 ${campoAcesso}`} />
+                          </label>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label
+                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
+                            >{textoR4("Criar PIN (4 dígitos) *")}</label>
+                            <input
+                                type="password"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
+                                required
+                                autoFocus
+                                value={pinInput}
+                                onChange={(e) =>
+                                    setPinInput(
+                                        e.target.value.replace(/\D/g, '').slice(0, 4)
+                                    )
+                                }
+                                placeholder="••••"
+                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${campoAcesso}`}
+                            />
+                          </div>
+
+                          <div>
+                            <label htmlFor="portal-acesso-3"
+                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
+                            >{textoR4("Confirmar PIN *")}</label>
+                            <input id="portal-acesso-3"
+                                type="password"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
+                                required
+                                value={confirmarPinInput}
+                                onChange={(e) =>
+                                    setConfirmarPinInput(
+                                        e.target.value.replace(/\D/g, '').slice(0, 4)
+                                    )
+                                }
+                                placeholder="••••"
+                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${campoAcesso}`}
+                            />
+                          </div>
+                        </div>
+
+                        {erroCliente && (
+                            <div role="alert" className={erroAcesso}>
+                              {erroCliente}
+                            </div>
+                        )}
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                              type="button"
+                              onClick={() => {
+                                setEtapaLogin('telefone');
+                                setErroCliente(null);
+                              }}
+                              className={`px-4 py-3 rounded-xl border text-sm font-semibold ${interacaoAcesso} ${superficieAcesso} ${clsSubtexto}`}
+                          >{textoR4("Voltar")}</button>
+                          <button
+                              type="submit"
+                              disabled={buscandoCliente}
+                              className={`flex-1 py-3 rounded-xl ${acaoAcesso}`}
+                          >
+                            {buscandoCliente ? textoR4("Salvando...") : textoR4("Salvar PIN e Entrar")}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                )}
+
+                {etapaLogin === 'novo_cadastro' && (
+                    <>
+                      <div className="space-y-1">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${destaqueAcesso}`}>
+                    <UserCheck className="w-3.5 h-3.5" />{' ' + textoR4("Primeiro Cadastro R4")}</span>
+                        <h2 className="text-xl font-bold">{textoR4("Complete seus dados e crie seu PIN")}</h2>
+                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("WhatsApp:")}{' '}
+                          <strong className={clsTitulo}>
+                            {formatarTelefone(telefonePendente)}
+                          </strong>
+                        </p>
+                      </div>
+
+                      <form
+                          onSubmit={handleFinalizarNovoCadastro}
+                          className="space-y-3.5"
+                      >
+                        <div>
+                          <label htmlFor="portal-acesso-4"
+                              className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
+                          >{textoR4("Nome Completo do Responsável *")}</label>
+                          <input id="portal-acesso-4"
+                              type="text"
+                              required
+                              value={responsavelInput}
+                              onChange={(e) => setResponsavelInput(e.target.value)}
+                              placeholder={textoR4("Ex: Maria Silva")}
+                              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${campoAcesso}`}
+                          />
+                        </div>
+
+                        <div>
+                          <label htmlFor="portal-acesso-5"
+                              className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
+                          >{textoR4("Nome Completo do Aluno(a) *")}</label>
+                          <input id="portal-acesso-5"
+                              type="text"
+                              required
+                              value={novoAlunoNome}
+                              onChange={(e) => setNovoAlunoNome(e.target.value)}
+                              placeholder={textoR4("Ex: Lucas Andrade")}
+                              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${campoAcesso}`}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label htmlFor="portal-acesso-6"
+                                className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
+                            >{textoR4("Colégio *")}</label>
+                            <select id="portal-acesso-6"
+                                required
+                                value={colegioOpcao}
+                                onChange={(e) => setColegioOpcao(e.target.value)}
+                                className={`w-full rounded-xl border px-3 py-2.5 text-sm focus:outline-none ${campoAcesso}`}
+                            >
+                              {colegiosOficiais.map((col) => (
+                                  <option key={col.id} value={String(col.id)}>
+                                    {col.nome}
+                                  </option>
+                              ))}
+                              <option value="outros">{textoR4("Outros (digitar)")}</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label htmlFor="portal-acesso-7"
+                                className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
+                            >{textoR4("Série / Ano *")}</label>
+                            <select id="portal-acesso-7"
+                                required
+                                value={serieAluno}
+                                onChange={(e) => setSerieAluno(e.target.value)}
+                                className={`w-full rounded-xl border px-3 py-2.5 text-sm focus:outline-none ${campoAcesso}`}
+                            >
+                              {SERIES_ESCOLARES.map((s) => (
+                                  <option key={s} value={s}>
+                                    {s}
+                                  </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {colegioOpcao === 'outros' && (
+                            <div>
+                              <label htmlFor="portal-acesso-8" className="block text-xs font-medium text-inherit mb-1">{textoR4("Nome do Colégio *")}</label>
+                              <input id="portal-acesso-8"
+                                  type="text"
+                                  required
+                                  value={colegioOutroNome}
+                                  onChange={(e) => setColegioOutroNome(e.target.value)}
+                                  placeholder={textoR4("Ex: Colégio Antônio Vieira")}
+                                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${campoAcesso}`}
+                              />
+                            </div>
+                        )}
+
+                        <div
+                            className={`border rounded-xl p-3.5 space-y-2.5 ${superficieAcesso}`}
+                        >
+                          <p className={`text-xs font-semibold ${destaqueAcesso}`}>{textoR4("Crie um PIN de 4 números para proteger seus próximos acessos:")}</p>
+                          <div className="grid grid-cols-2 gap-3">
+                            <input
+                                type="password"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
+                                required
+                                value={pinInput}
+                                onChange={(e) =>
+                                    setPinInput(
+                                        e.target.value.replace(/\D/g, '').slice(0, 4)
+                                    )
+                                }
+                                placeholder={textoR4("PIN (4 dígitos)")}
+                                className={`w-full rounded-xl border px-3 py-2.5 text-center text-base font-bold tracking-widest focus:outline-none ${campoAcesso}`}
+                            />
+                            <input
+                                type="password"
+                                inputMode="numeric"
+                                pattern="\d{4}"
+                                maxLength={4}
+                                required
+                                value={confirmarPinInput}
+                                onChange={(e) =>
+                                    setConfirmarPinInput(
+                                        e.target.value.replace(/\D/g, '').slice(0, 4)
+                                    )
+                                }
+                                placeholder={textoR4("Confirmar PIN")}
+                                className={`w-full rounded-xl border px-3 py-2.5 text-center text-base font-bold tracking-widest focus:outline-none ${campoAcesso}`}
+                            />
+                          </div>
+                        </div>
+
+                        {erroCliente && (
+                            <div role="alert" className={erroAcesso}>
+                              {erroCliente}
+                            </div>
+                        )}
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                              type="button"
+                              onClick={() => {
+                                setEtapaLogin('telefone');
+                                setErroCliente(null);
+                              }}
+                              className={`px-4 py-3 rounded-xl border text-sm font-semibold ${interacaoAcesso} ${superficieAcesso} ${clsSubtexto}`}
+                          >{textoR4("Voltar")}</button>
+                          <button
+                              type="submit"
+                              disabled={buscandoCliente || enviandoCodigoOtp}
+                              className={`flex-1 py-3 rounded-xl ${acaoAcesso}`}
+                          >
+                            {enviandoCodigoOtp
+                                ? textoR4("Enviando código...")
+                                : buscandoCliente
+                                    ? textoR4("Finalizando...")
+                                    : exigeVerificacaoCadastro
+                                        ? textoR4("Confirmar WhatsApp com Código")
+                                        : textoR4("Concluir Cadastro e Acessar")}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                )}
+
+                {etapaLogin === 'confirmar_codigo_cadastro' && (
+                    <>
+                      <div className="space-y-1">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider ${destaqueAcesso}`}>
+                    <ShieldCheck className="w-3.5 h-3.5" />{' ' + textoR4("Confirmação de WhatsApp")}</span>
+                        <h2 className="text-xl font-bold">{textoR4("Digite o código de 4 dígitos")}</h2>
+                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("Enviamos um código para")}{' '}
+                          <strong className={clsTitulo}>
+                            {formatarTelefone(telefonePendente)}
+                          </strong>{' '}{textoR4("para confirmar que este WhatsApp pertence a você.")}</p>
+                      </div>
+
+                      {avisoOtp && (
+                          <div role="status" className={avisoAcesso}>
+                            {avisoOtp}
+                          </div>
+                      )}
+
+                      <form
+                          onSubmit={handleConfirmarCodigoCadastro}
+                          className="space-y-4"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <label
+                                className={`text-xs font-medium ${clsSubtexto}`}
+                            >{textoR4("Código de Verificação *")}</label>
+                            <button
+                                type="button"
+                                disabled={
+                                    enviandoCodigoOtp || cooldownOtpSegundos > 0
+                                }
+                                onClick={() =>
+                                    void solicitarCodigoParaCadastro(false)
+                                }
+                                className={`text-[11px] font-semibold ${destaqueAcesso} hover:underline ${interacaoAcesso}`}
+                            >
+                              {enviandoCodigoOtp
+                                  ? textoR4("Reenviando...")
+                                  : cooldownOtpSegundos > 0
+                                      ? `Reenviar em ${cooldownOtpSegundos}s`
+                                      : textoR4("Reenviar código")}
+                            </button>
+                          </div>
+                          <input
+                              type="text"
+                              inputMode="numeric"
+                              pattern="\d{4}"
+                              maxLength={4}
+                              required
+                              autoFocus
+                              value={codigoOtpInput}
+                              onChange={(e) =>
+                                  setCodigoOtpInput(
+                                      e.target.value.replace(/\D/g, '').slice(0, 4)
+                                  )
+                              }
+                              placeholder="0000"
+                              className={`w-full rounded-xl border px-4 py-3.5 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none ${campoAcesso}`}
+                          />
+                        </div>
+
+                        {erroCliente && (
+                            <div role="alert" className={erroAcesso}>
+                              {erroCliente}
+                            </div>
+                        )}
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                              type="button"
+                              onClick={() => {
+                                setEtapaLogin('novo_cadastro');
+                                setErroCliente(null);
+                                setAvisoOtp(null);
+                                setCodigoOtpInput('');
+                              }}
+                              className={`px-4 py-3 rounded-xl border text-sm font-semibold ${interacaoAcesso} ${superficieAcesso} ${clsSubtexto}`}
+                          >{textoR4("Voltar")}</button>
+                          <button
+                              type="submit"
+                              disabled={
+                                  buscandoCliente || codigoOtpInput.length < 4
+                              }
+                              className={`flex-1 py-3 rounded-xl ${acaoAcesso}`}
+                          >
+                            {buscandoCliente
+                                ? textoR4("Concluindo...")
+                                : textoR4("Validar Código e Entrar")}
+                          </button>
+                        </div>
+                      </form>
+                    </>
+                )}
+            </section>
+
+            <details className={`group mt-4 rounded-xl border px-4 py-2 transition-colors duration-200 ${superficieAcesso}`}>
+              <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
+                {textoR4("Ver regras de horário e cancelamento")}
+                <span aria-hidden="true" className="text-lg motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-45">+</span>
+              </summary>
+              <div className="space-y-2 pb-2">
+                <p className="text-sm font-semibold">{textos.titulo_principal}</p>
+                <p className={`text-xs ${clsSubtexto}`}>{textos.subtitulo_principal}</p>
+                <p className={`text-xs ${clsSubtexto}`}>{textos.horario_secretaria}</p>
+                {regrasPortal}
+              </div>
+            </details>
+          </div>
+        </main>
+    );
+  }
+
   return (
       <main data-tema={tema} className={`r4-portal min-h-screen transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
         <InstalacaoPwaR4 app="portal" />
@@ -1258,7 +1967,6 @@ export default function PaginaAgendamentoReforco() {
 
         <div className="max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-4 sm:space-y-5">
           {/* BANNER INSTITUCIONAL COM TEXTOS EDITÁVEIS PELO PAINEL ADMIN */}
-          {telefoneConfirmado ? (
               <details className={`group rounded-xl border px-4 py-2 ${clsCard}`}>
                 <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
                   {textoR4("Ver regras de horário e cancelamento")}
@@ -1266,25 +1974,7 @@ export default function PaginaAgendamentoReforco() {
                 </summary>
                 <div className="pb-2">{regrasPortal}</div>
               </details>
-          ) : (
-          <header className={`border rounded-2xl p-6 space-y-3.5 max-w-lg mx-auto ${clsCard}`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0284c7] bg-[#0284c7]/15 border border-[#0284c7]/35 px-3 py-1 rounded-full">
-              {textos.badge_topo}
-            </span>
-              <span className="inline-flex items-center gap-1.5 text-xs text-emerald-500 font-semibold">
-              <ShieldCheck className="w-4 h-4" />{' ' + textoR4("Acesso protegido por PIN")}</span>
-            </div>
 
-            <h1 className={`text-xl sm:text-2xl font-bold ${clsTitulo}`}>
-              {textos.titulo_principal}
-            </h1>
-            <p className={`text-sm ${clsSubtexto}`}>
-              {textos.subtitulo_principal}
-            </p>
-
-            {regrasPortal}
-          </header>)}
 
           {comprovante && (
               <section className="bg-emerald-500/10 border border-emerald-500/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
@@ -1327,646 +2017,6 @@ export default function PaginaAgendamentoReforco() {
           )}
 
           {telefoneConfirmado && avisoVinculo && <p role="status" className={`rounded-xl border p-3 text-sm ${clsCard}`}>{avisoVinculo}</p>}
-          {!telefoneConfirmado ? (
-              <section
-                  className={`border rounded-2xl p-6 sm:p-8 max-w-lg mx-auto space-y-5 ${clsCard}`}
-              >
-                {etapaLogin === 'telefone' && (
-                    <>
-                      <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0284c7]">
-                    <Lock className="w-3.5 h-3.5" />{' ' + textoR4("Acesso Exclusivo R4 Ensina")}</span>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Informe seu WhatsApp")}</h2>
-                        <p className={`text-sm ${clsSubtexto}`}>{textoR4("Digite o número cadastrado com DDD. Sua sessão ficará lembrada neste dispositivo por 30 dias.")}</p>
-                      </div>
-
-                      <form onSubmit={handleVerificarTelefone} className="space-y-4">
-                        <div>
-                          <label
-                              className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
-                          >{textoR4("Número do WhatsApp com DDD *")}</label>
-                          <input
-                              type="tel"
-                              required
-                              value={telefoneInput}
-                              onChange={(e) =>
-                                  setTelefoneInput(formatarTelefone(e.target.value))
-                              }
-                              placeholder="(71) 99999-9999"
-                              className={`w-full rounded-xl border px-4 py-3 text-base focus:outline-none ${clsInput}`}
-                          />
-                        </div>
-
-                        {erroCliente && (
-                            <div className="rounded-xl border border-[#BE1E23]/40 bg-[#BE1E23]/15 px-3.5 py-2.5 text-xs text-rose-400">
-                              {erroCliente}
-                            </div>
-                        )}
-
-                        <button
-                            type="submit"
-                            disabled={buscandoCliente}
-                            className="w-full py-3 rounded-xl r4-acao disabled:opacity-50 text-sm font-semibold  transition cursor-pointer"
-                        >
-                          {buscandoCliente ? textoR4("Verificando...") : textoR4("Continuar")}
-                        </button>
-                      </form>
-                    </>
-                )}
-
-                {etapaLogin === 'exige_pin' && (
-                    <>
-                      <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0284c7]">
-                    <KeyRound className="w-3.5 h-3.5" />{' ' + textoR4("Verificação de Segurança")}</span>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Digite seu PIN de 4 dígitos")}</h2>
-                        <p className={`text-sm ${clsSubtexto}`}>{textoR4("Número:")}{' '}
-                          <strong className={clsTitulo}>
-                            {formatarTelefone(telefonePendente)}
-                          </strong>
-                        </p>
-                      </div>
-
-                      <form onSubmit={handleEntrarComPin} className="space-y-4">
-                        <div>
-                          <label
-                              className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
-                          >{textoR4("PIN de Acesso (4 números) *")}</label>
-                          <input
-                              type="password"
-                              inputMode="numeric"
-                              pattern="\d{4}"
-                              maxLength={4}
-                              required
-                              autoFocus
-                              value={pinInput}
-                              onChange={(e) =>
-                                  setPinInput(
-                                      e.target.value.replace(/\D/g, '').slice(0, 4)
-                                  )
-                              }
-                              placeholder="••••"
-                              className={`w-full rounded-xl border px-4 py-3.5 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none ${clsInput}`}
-                          />
-                        </div>
-
-                        {erroCliente && (
-                            <div className="rounded-xl border border-[#BE1E23]/40 bg-[#BE1E23]/15 px-3.5 py-2.5 text-xs text-rose-400">
-                              {erroCliente}
-                            </div>
-                        )}
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                              type="button"
-                              onClick={() => {
-                                setEtapaLogin('telefone');
-                                setErroCliente(null);
-                                setPinInput('');
-                              }}
-                              className={`px-4 py-3 rounded-xl border text-xs font-semibold cursor-pointer ${clsSubCard} ${clsSubtexto}`}
-                          >{textoR4("Voltar")}</button>
-                          <button
-                              type="submit"
-                              disabled={buscandoCliente || pinInput.length < 4}
-                              className="flex-1 py-3 rounded-xl r4-acao disabled:opacity-50 text-sm font-semibold  transition cursor-pointer"
-                          >
-                            {buscandoCliente ? textoR4("Validando...") : textoR4("Entrar na Agenda")}
-                          </button>
-                        </div>
-
-                        <div className="pt-1 text-center">
-                          <button
-                              type="button"
-                              disabled={enviandoCodigoOtp || buscandoCliente}
-                              onClick={() => void handleSolicitarRecuperacaoPin()}
-                              className="text-xs font-semibold text-[#0284c7] hover:underline disabled:opacity-50 cursor-pointer"
-                          >
-                            {enviandoCodigoOtp
-                                ? textoR4("Enviando código no WhatsApp...")
-                                : textoR4("Esqueci meu PIN (enviar código no WhatsApp)")}
-                          </button>
-                        </div>
-                      </form>
-                    </>
-                )}
-
-                {etapaLogin === 'recuperar_pin' && (
-                    <>
-                      <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0284c7]">
-                    <KeyRound className="w-3.5 h-3.5" />{' ' + textoR4("Recuperação via WhatsApp")}</span>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Redefinir seu PIN")}</h2>
-                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("WhatsApp:")}{' '}
-                          <strong className={clsTitulo}>
-                            {formatarTelefone(telefonePendente)}
-                          </strong>
-                        </p>
-                      </div>
-
-                      {avisoOtp && (
-                          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
-                            {avisoOtp}
-                          </div>
-                      )}
-
-                      <form
-                          onSubmit={handleConfirmarRecuperacaoPin}
-                          className="space-y-4"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-1.5">
-                            <label
-                                className={`text-xs font-medium ${clsSubtexto}`}
-                            >{textoR4("Código de 4 dígitos (WhatsApp) *")}</label>
-                            <button
-                                type="button"
-                                disabled={
-                                    enviandoCodigoOtp || cooldownOtpSegundos > 0
-                                }
-                                onClick={() => void handleSolicitarRecuperacaoPin()}
-                                className="text-[11px] font-semibold text-[#0284c7] hover:underline disabled:opacity-50 cursor-pointer"
-                            >
-                              {enviandoCodigoOtp
-                                  ? textoR4("Reenviando...")
-                                  : cooldownOtpSegundos > 0
-                                      ? `Reenviar em ${cooldownOtpSegundos}s`
-                                      : textoR4("Reenviar código")}
-                            </button>
-                          </div>
-                          <input
-                              type="text"
-                              inputMode="numeric"
-                              pattern="\d{4}"
-                              maxLength={4}
-                              required
-                              autoFocus
-                              value={codigoOtpInput}
-                              onChange={(e) =>
-                                  setCodigoOtpInput(
-                                      e.target.value.replace(/\D/g, '').slice(0, 4)
-                                  )
-                              }
-                              placeholder="0000"
-                              className={`w-full rounded-xl border px-4 py-3 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none ${clsInput}`}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label
-                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
-                            >{textoR4("Novo PIN (4 dígitos) *")}</label>
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                pattern="\d{4}"
-                                maxLength={4}
-                                required
-                                value={pinInput}
-                                onChange={(e) =>
-                                    setPinInput(
-                                        e.target.value.replace(/\D/g, '').slice(0, 4)
-                                    )
-                                }
-                                placeholder="••••"
-                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${clsInput}`}
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
-                            >{textoR4("Confirmar PIN *")}</label>
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                pattern="\d{4}"
-                                maxLength={4}
-                                required
-                                value={confirmarPinInput}
-                                onChange={(e) =>
-                                    setConfirmarPinInput(
-                                        e.target.value.replace(/\D/g, '').slice(0, 4)
-                                    )
-                                }
-                                placeholder="••••"
-                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${clsInput}`}
-                            />
-                          </div>
-                        </div>
-
-                        {erroCliente && (
-                            <div className="rounded-xl border border-[#BE1E23]/40 bg-[#BE1E23]/15 px-3.5 py-2.5 text-xs text-rose-400">
-                              {erroCliente}
-                            </div>
-                        )}
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                              type="button"
-                              onClick={() => {
-                                setEtapaLogin('exige_pin');
-                                setErroCliente(null);
-                                setAvisoOtp(null);
-                                setPinInput('');
-                                setConfirmarPinInput('');
-                                setCodigoOtpInput('');
-                              }}
-                              className={`px-4 py-3 rounded-xl border text-xs font-semibold cursor-pointer ${clsSubCard} ${clsSubtexto}`}
-                          >{textoR4("Voltar")}</button>
-                          <button
-                              type="submit"
-                              disabled={
-                                  buscandoCliente ||
-                                  codigoOtpInput.length < 4 ||
-                                  pinInput.length < 4
-                              }
-                              className="flex-1 py-3 rounded-xl r4-acao disabled:opacity-50 text-sm font-semibold  transition cursor-pointer"
-                          >
-                            {buscandoCliente
-                                ? textoR4("Salvando...")
-                                : textoR4("Redefinir PIN e Entrar")}
-                          </button>
-                        </div>
-                      </form>
-                    </>
-                )}
-
-                {etapaLogin === 'criar_pin' && (
-                    <>
-                      <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-500">
-                    <ShieldCheck className="w-3.5 h-3.5" />{' ' + textoR4("Primeiro Acesso Protegido")}</span>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Crie seu PIN de 4 dígitos")}</h2>
-                        <p className={`text-sm ${clsSubtexto}`}>{textoR4("Para proteger os agendamentos de")}{' '}
-                          <strong className={clsTitulo}>
-                            {formatarTelefone(telefonePendente)}
-                          </strong>{textoR4(", escolha uma senha numérica de 4 dígitos que você lembre facilmente.")}</p>
-                      </div>
-
-                      <form
-                          onSubmit={handleCriarPinPrimeiroAcesso}
-                          className="space-y-4"
-                      >
-                        <div className="grid gap-2">
-                          <label className="grid gap-1 text-sm">Seu nome como responsável
-                            <input required minLength={2} maxLength={120} autoComplete="name"
-                              value={responsavelInput} onChange={(e) => setResponsavelInput(e.target.value)}
-                              className={`rounded-lg border px-3 py-2 ${clsInput}`} />
-                          </label>
-                          <p className="text-sm">Confirme seu WhatsApp para acessar os alunos cadastrados no R4.</p>
-                          <button type="button" className="r4-acao rounded-lg px-3 py-2 text-sm"
-                            disabled={enviandoCodigoOtp || cooldownOtpSegundos > 0}
-                            onClick={() => void enviarCodigoPrimeiroAcesso()}>
-                            {enviandoCodigoOtp ? 'Enviando…' : cooldownOtpSegundos > 0
-                              ? `Reenviar em ${cooldownOtpSegundos}s` : 'Enviar código pelo WhatsApp'}
-                          </button>
-                          {avisoOtp && <p role="status" className="text-sm">{avisoOtp}</p>}
-                          <label className="grid gap-1 text-sm">Código recebido
-                            <input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{4}"
-                              maxLength={4} value={codigoOtpInput}
-                              onChange={(e) => setCodigoOtpInput(e.target.value.replace(/[^0-9]/g, ''))}
-                              className={`rounded-lg border px-3 py-2 ${clsInput}`} />
-                          </label>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label
-                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
-                            >{textoR4("Criar PIN (4 dígitos) *")}</label>
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                pattern="\d{4}"
-                                maxLength={4}
-                                required
-                                autoFocus
-                                value={pinInput}
-                                onChange={(e) =>
-                                    setPinInput(
-                                        e.target.value.replace(/\D/g, '').slice(0, 4)
-                                    )
-                                }
-                                placeholder="••••"
-                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${clsInput}`}
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                                className={`block text-xs font-medium mb-1.5 ${clsSubtexto}`}
-                            >{textoR4("Confirmar PIN *")}</label>
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                pattern="\d{4}"
-                                maxLength={4}
-                                required
-                                value={confirmarPinInput}
-                                onChange={(e) =>
-                                    setConfirmarPinInput(
-                                        e.target.value.replace(/\D/g, '').slice(0, 4)
-                                    )
-                                }
-                                placeholder="••••"
-                                className={`w-full rounded-xl border px-3 py-3 text-center text-xl font-bold tracking-[0.5em] focus:outline-none ${clsInput}`}
-                            />
-                          </div>
-                        </div>
-
-                        {erroCliente && (
-                            <div className="rounded-xl border border-[#BE1E23]/40 bg-[#BE1E23]/15 px-3.5 py-2.5 text-xs text-rose-400">
-                              {erroCliente}
-                            </div>
-                        )}
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                              type="button"
-                              onClick={() => {
-                                setEtapaLogin('telefone');
-                                setErroCliente(null);
-                              }}
-                              className={`px-4 py-3 rounded-xl border text-xs font-semibold cursor-pointer ${clsSubCard} ${clsSubtexto}`}
-                          >{textoR4("Voltar")}</button>
-                          <button
-                              type="submit"
-                              disabled={buscandoCliente}
-                              className="flex-1 py-3 rounded-xl r4-acao disabled:opacity-50 text-sm font-semibold  transition cursor-pointer"
-                          >
-                            {buscandoCliente ? textoR4("Salvando...") : textoR4("Salvar PIN e Entrar")}
-                          </button>
-                        </div>
-                      </form>
-                    </>
-                )}
-
-                {etapaLogin === 'novo_cadastro' && (
-                    <>
-                      <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0284c7]">
-                    <UserCheck className="w-3.5 h-3.5" />{' ' + textoR4("Primeiro Cadastro R4")}</span>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Complete seus dados e crie seu PIN")}</h2>
-                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("WhatsApp:")}{' '}
-                          <strong className={clsTitulo}>
-                            {formatarTelefone(telefonePendente)}
-                          </strong>
-                        </p>
-                      </div>
-
-                      <form
-                          onSubmit={handleFinalizarNovoCadastro}
-                          className="space-y-3.5"
-                      >
-                        <div>
-                          <label
-                              className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
-                          >{textoR4("Nome Completo do Responsável *")}</label>
-                          <input
-                              type="text"
-                              required
-                              value={responsavelInput}
-                              onChange={(e) => setResponsavelInput(e.target.value)}
-                              placeholder={textoR4("Ex: Maria Silva")}
-                              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${clsInput}`}
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                              className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
-                          >{textoR4("Nome Completo do Aluno(a) *")}</label>
-                          <input
-                              type="text"
-                              required
-                              value={novoAlunoNome}
-                              onChange={(e) => setNovoAlunoNome(e.target.value)}
-                              placeholder={textoR4("Ex: Lucas Andrade")}
-                              className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${clsInput}`}
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <label
-                                className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
-                            >{textoR4("Colégio *")}</label>
-                            <select
-                                required
-                                value={colegioOpcao}
-                                onChange={(e) => setColegioOpcao(e.target.value)}
-                                className={`w-full rounded-xl border px-3 py-2.5 text-sm focus:outline-none ${clsInput}`}
-                            >
-                              {colegiosOficiais.map((col) => (
-                                  <option key={col.id} value={String(col.id)}>
-                                    {col.nome}
-                                  </option>
-                              ))}
-                              <option value="outros">{textoR4("Outros (digitar)")}</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label
-                                className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
-                            >{textoR4("Série / Ano *")}</label>
-                            <select
-                                required
-                                value={serieAluno}
-                                onChange={(e) => setSerieAluno(e.target.value)}
-                                className={`w-full rounded-xl border px-3 py-2.5 text-sm focus:outline-none ${clsInput}`}
-                            >
-                              {SERIES_ESCOLARES.map((s) => (
-                                  <option key={s} value={s}>
-                                    {s}
-                                  </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-
-                        {colegioOpcao === 'outros' && (
-                            <div>
-                              <label className="block text-xs font-medium text-[#D96B43] mb-1">{textoR4("Nome do Colégio *")}</label>
-                              <input
-                                  type="text"
-                                  required
-                                  value={colegioOutroNome}
-                                  onChange={(e) => setColegioOutroNome(e.target.value)}
-                                  placeholder={textoR4("Ex: Colégio Antônio Vieira")}
-                                  className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${clsInput}`}
-                              />
-                            </div>
-                        )}
-
-                        <div
-                            className={`border rounded-xl p-3.5 space-y-2.5 ${clsSubCard}`}
-                        >
-                          <p className="text-xs font-semibold text-[#0284c7]">{textoR4("Crie um PIN de 4 números para proteger seus próximos acessos:")}</p>
-                          <div className="grid grid-cols-2 gap-3">
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                pattern="\d{4}"
-                                maxLength={4}
-                                required
-                                value={pinInput}
-                                onChange={(e) =>
-                                    setPinInput(
-                                        e.target.value.replace(/\D/g, '').slice(0, 4)
-                                    )
-                                }
-                                placeholder={textoR4("PIN (4 dígitos)")}
-                                className={`w-full rounded-xl border px-3 py-2.5 text-center text-base font-bold tracking-widest focus:outline-none ${clsInput}`}
-                            />
-                            <input
-                                type="password"
-                                inputMode="numeric"
-                                pattern="\d{4}"
-                                maxLength={4}
-                                required
-                                value={confirmarPinInput}
-                                onChange={(e) =>
-                                    setConfirmarPinInput(
-                                        e.target.value.replace(/\D/g, '').slice(0, 4)
-                                    )
-                                }
-                                placeholder={textoR4("Confirmar PIN")}
-                                className={`w-full rounded-xl border px-3 py-2.5 text-center text-base font-bold tracking-widest focus:outline-none ${clsInput}`}
-                            />
-                          </div>
-                        </div>
-
-                        {erroCliente && (
-                            <div className="rounded-xl border border-[#BE1E23]/40 bg-[#BE1E23]/15 px-3.5 py-2.5 text-xs text-rose-400">
-                              {erroCliente}
-                            </div>
-                        )}
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                              type="button"
-                              onClick={() => {
-                                setEtapaLogin('telefone');
-                                setErroCliente(null);
-                              }}
-                              className={`px-4 py-3 rounded-xl border text-xs font-semibold cursor-pointer ${clsSubCard} ${clsSubtexto}`}
-                          >{textoR4("Voltar")}</button>
-                          <button
-                              type="submit"
-                              disabled={buscandoCliente || enviandoCodigoOtp}
-                              className="flex-1 py-3 rounded-xl r4-acao disabled:opacity-50 text-sm font-semibold  transition cursor-pointer"
-                          >
-                            {enviandoCodigoOtp
-                                ? textoR4("Enviando código...")
-                                : buscandoCliente
-                                    ? textoR4("Finalizando...")
-                                    : exigeVerificacaoCadastro
-                                        ? textoR4("Confirmar WhatsApp com Código")
-                                        : textoR4("Concluir Cadastro e Acessar")}
-                          </button>
-                        </div>
-                      </form>
-                    </>
-                )}
-
-                {etapaLogin === 'confirmar_codigo_cadastro' && (
-                    <>
-                      <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-500">
-                    <ShieldCheck className="w-3.5 h-3.5" />{' ' + textoR4("Confirmação de WhatsApp")}</span>
-                        <h2 className={`text-xl font-bold ${clsTitulo}`}>{textoR4("Digite o código de 4 dígitos")}</h2>
-                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("Enviamos um código para")}{' '}
-                          <strong className={clsTitulo}>
-                            {formatarTelefone(telefonePendente)}
-                          </strong>{' '}{textoR4("para confirmar que este WhatsApp pertence a você.")}</p>
-                      </div>
-
-                      {avisoOtp && (
-                          <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
-                            {avisoOtp}
-                          </div>
-                      )}
-
-                      <form
-                          onSubmit={handleConfirmarCodigoCadastro}
-                          className="space-y-4"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between mb-1.5">
-                            <label
-                                className={`text-xs font-medium ${clsSubtexto}`}
-                            >{textoR4("Código de Verificação *")}</label>
-                            <button
-                                type="button"
-                                disabled={
-                                    enviandoCodigoOtp || cooldownOtpSegundos > 0
-                                }
-                                onClick={() =>
-                                    void solicitarCodigoParaCadastro(false)
-                                }
-                                className="text-[11px] font-semibold text-[#0284c7] hover:underline disabled:opacity-50 cursor-pointer"
-                            >
-                              {enviandoCodigoOtp
-                                  ? textoR4("Reenviando...")
-                                  : cooldownOtpSegundos > 0
-                                      ? `Reenviar em ${cooldownOtpSegundos}s`
-                                      : textoR4("Reenviar código")}
-                            </button>
-                          </div>
-                          <input
-                              type="text"
-                              inputMode="numeric"
-                              pattern="\d{4}"
-                              maxLength={4}
-                              required
-                              autoFocus
-                              value={codigoOtpInput}
-                              onChange={(e) =>
-                                  setCodigoOtpInput(
-                                      e.target.value.replace(/\D/g, '').slice(0, 4)
-                                  )
-                              }
-                              placeholder="0000"
-                              className={`w-full rounded-xl border px-4 py-3.5 text-center text-2xl font-bold tracking-[0.6em] focus:outline-none ${clsInput}`}
-                          />
-                        </div>
-
-                        {erroCliente && (
-                            <div className="rounded-xl border border-[#BE1E23]/40 bg-[#BE1E23]/15 px-3.5 py-2.5 text-xs text-rose-400">
-                              {erroCliente}
-                            </div>
-                        )}
-
-                        <div className="flex items-center gap-2.5">
-                          <button
-                              type="button"
-                              onClick={() => {
-                                setEtapaLogin('novo_cadastro');
-                                setErroCliente(null);
-                                setAvisoOtp(null);
-                                setCodigoOtpInput('');
-                              }}
-                              className={`px-4 py-3 rounded-xl border text-xs font-semibold cursor-pointer ${clsSubCard} ${clsSubtexto}`}
-                          >{textoR4("Voltar")}</button>
-                          <button
-                              type="submit"
-                              disabled={
-                                  buscandoCliente || codigoOtpInput.length < 4
-                              }
-                              className="flex-1 py-3 rounded-xl r4-acao disabled:opacity-50 text-sm font-semibold  transition cursor-pointer"
-                          >
-                            {buscandoCliente
-                                ? textoR4("Concluindo...")
-                                : textoR4("Validar Código e Entrar")}
-                          </button>
-                        </div>
-                      </form>
-                    </>
-                )}
-              </section>
-          ) : (
               <>
                 {fichasPendentes.length > 0 && (
                   <section className={`rounded-2xl border p-5 space-y-3 ${clsCard}`}>
@@ -2576,7 +2626,6 @@ export default function PaginaAgendamentoReforco() {
                     </>
                 )}
               </>
-          )}
         </div>
 
         {/* MODAL DE CONFIRMAÇÃO DE AGENDAMENTO */}
