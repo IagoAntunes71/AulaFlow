@@ -245,7 +245,14 @@ export async function GET(req: NextRequest) {
                     CASE WHEN to_jsonb(b)->>'origem' = 'manual' THEN b.descricao END AS descricao
                 FROM r4_bloqueios_agenda b
                     LEFT JOIN professores p ON p.id = b.professor_id
-                WHERE b.data >= CURRENT_DATE - INTERVAL '15 days'
+                WHERE (
+                    (${inicioMes}::date IS NULL AND b.data >= CURRENT_DATE - INTERVAL '15 days')
+                    OR (b.data >= ${inicioMes}::date AND b.data < ${inicioMes}::date + interval '1 month')
+                )
+                  AND (${outrasAgendas && (!mesProfessor || datasMapa.length > 0)} OR b.professor_id IS NULL OR EXISTS (
+                    SELECT 1 FROM professores vinculado WHERE vinculado.id = ${sessao.professor_id}
+                      AND (vinculado.id = p.id OR nullif(vinculado.grupo_professor, '') = nullif(p.grupo_professor, ''))
+                  ))
                 ORDER BY b.data ASC, b.hora_inicio ASC
       `,
             sql`

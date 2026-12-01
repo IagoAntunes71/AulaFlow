@@ -1,14 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, Camera, ChevronLeft, ChevronRight, CircleDollarSign, Home, LogOut, MessageSquareText, Moon, Sun, UserRound } from 'lucide-react';
+import { Ban, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleDollarSign, Home, LogOut, MessageSquareText, Moon, Sun, UserRound } from 'lucide-react';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
 import MetaFeedbackR4 from './MetaFeedbackR4';
 import PerfilProfessorR4, { ConfirmarSaidaProfessorR4 } from './PerfilProfessorR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
-import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, type PerfilAdmin, type ProfessorAdmin, type UnidadeAdmin } from './types';
+import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
+import ExcecoesBloqueioR4 from './ExcecoesBloqueioR4';
+import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, type BloqueioAdmin, type PerfilAdmin, type ProfessorAdmin, type UnidadeAdmin } from './types';
 import css from './PainelProfessorR4.module.css';
 
 const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -57,9 +59,9 @@ function useRelatorio<T>(painel: string, mes: string, revisao: number, offset = 
     return habilitado && resultado?.chave === chave ? resultado : null;
 }
 
-export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregando, erro, atualizar, sair,
+export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios, carregando, erro, atualizar, sair,
     alternarTema, escuro, trocarFoto, abrirPush, onPerfilAtualizado, unidades, professores, alunos, operacao, notificacoes }: {
-    perfil: PerfilAdmin; mes: string; onMes: (mes: string) => void; aulas: AgendamentoAdmin[];
+    perfil: PerfilAdmin; mes: string; onMes: (mes: string) => void; aulas: AgendamentoAdmin[]; bloqueios: BloqueioAdmin[];
     carregando: boolean; erro?: string; atualizar: () => Promise<void>; sair: () => Promise<void>;
     alternarTema: () => void; escuro: boolean; trocarFoto: () => void; abrirPush: () => void;
     onPerfilAtualizado: (perfil: PerfilAdmin) => void; unidades: UnidadeAdmin[];
@@ -73,6 +75,9 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
     const pedirSaida = () => dialogoSaida.current?.showModal();
     const tituloFeedbacks = useRef<HTMLHeadingElement>(null);
     const [dia, setDia] = useState(hoje);
+    const [diaBloqueio, setDiaBloqueio] = useState<string | null>(null);
+    const [pedidosAbertos, setPedidosAbertos] = useState(false);
+    const [revisaoPedidos, setRevisaoPedidos] = useState(0);
     const [selecionada, setSelecionada] = useState<AgendamentoAdmin | null>(null);
     const [revisao, setRevisao] = useState(0);
     const [offset, setOffset] = useState(0);
@@ -89,6 +94,12 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
     }
     const dataAtiva = dia.startsWith(mes) ? dia : inicioMes;
     const aulasDoDia = aulasPorDia.get(dataAtiva) ?? [];
+    const vinculo = professores.find((professor) => professor.id === perfil.professor_id);
+    const diasBloqueados = new Set(bloqueios.map(({ data }) => data));
+    const bloqueiosDoDia = [...new Map(bloqueios.filter(({ data }) => data === dataAtiva).map((bloqueio) => [
+        JSON.stringify([bloqueio.hora_inicio, bloqueio.hora_fim, bloqueio.motivo, bloqueio.descricao, bloqueio.origem]),
+        bloqueio,
+    ])).values()];
     const aulasDeFeedback = aba === 'feedbacks' ? aulas.filter((aula) =>
         aula.data <= hoje && obterMetaStatusR4(aula.status).valor === 'realizado'
         && (aula.feedback_feito === true) === (filtroFeedback === 'feitos')) : [];
@@ -132,6 +143,21 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
         await atualizar();
     }
 
+    async function atualizarBloqueio(resultado?: { data: string; solicitado: boolean }) {
+        if (!resultado) return;
+        if (resultado.solicitado) {
+            setPedidosAbertos(true);
+            setRevisaoPedidos((valor) => valor + 1);
+            return;
+        }
+        if (resultado.data.startsWith(mes)) {
+            setDia(resultado.data);
+            await atualizar();
+        } else {
+            mudarMes(resultado.data.slice(0, 7), resultado.data);
+        }
+    }
+
     return <main ref={painel} className={css.painel} data-navegacao-professor data-aba-professor={aba}>
         <header className={css.topo} data-inativo={aba !== 'inicio'}>
             <div>
@@ -163,12 +189,20 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
             <section className={css.agenda} aria-labelledby="agenda-professor">
                 <div className={css.tituloAgenda}>
                     <h2 id="agenda-professor"><CalendarDays size={17} /> Minha agenda</h2>
-                    <button type="button" onClick={() => mudarMes(hoje.slice(0, 7), hoje)}>Hoje</button>
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button type="button" className={movimento} onClick={() => mudarMes(hoje.slice(0, 7), hoje)}>Hoje</button>
+                        {perfil.professor_id && <button type="button"
+                            className={'inline-flex items-center gap-1.5 hover:brightness-110 hover:shadow-md ' + movimento}
+                            onClick={() => setDiaBloqueio(dataAtiva < hoje ? hoje : dataAtiva)}>
+                            <Ban size={14} aria-hidden="true" /> Bloquear horário
+                        </button>}
+                    </div>
                 </div>
                 <div className={css.barra}>
                     {seletorMes}
-                    {estados.length > 0 && <ul className={css.legenda} aria-label="Status das aulas">
+                    {(estados.length > 0 || diasBloqueados.size > 0) && <ul className={css.legenda} aria-label="Legenda da agenda">
                         {estados.map((s) => <li key={s}><i style={{ backgroundColor: corStatus(s) }} />{obterMetaStatusR4(s).rotulo}</li>)}
+                        {diasBloqueados.size > 0 && <li><i className="bg-amber-500" /> Bloqueio</li>}
                     </ul>}
                 </div>
                 <div className={css.calendario} aria-label="Calendário mensal">
@@ -179,12 +213,13 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
                         const marcacoes = aulasPorDia.get(data) ?? [];
                         const cores = [...new Set(marcacoes.map((aula) => obterMetaStatusR4(aula.status).valor))];
                         return <button type="button" key={data} className={css.celula} data-fora={!dentro} aria-current={data === hoje ? 'date' : undefined}
-                            aria-pressed={data === dataAtiva} aria-label={`${formatarDataBR(data)}${dentro && !carregando && !erro ? ', ' + marcacoes.length + ' aulas' : ''}`}
+                            aria-pressed={data === dataAtiva} aria-label={`${formatarDataBR(data)}${dentro && !carregando && !erro ? ', ' + marcacoes.length + ' aulas' : ''}${diasBloqueados.has(data) ? ', com bloqueio' : ''}`}
                             onClick={() => dentro ? setDia(data) : mudarMes(data.slice(0, 7), data)}>
                             <span>{Number(data.slice(-2))}</span>
                             {marcacoes.length > 0 && <small aria-hidden="true">{marcacoes.length}</small>}
                             <span className={css.marcas} aria-hidden="true">
                                 {cores.map((estado) => <i key={estado} style={{ backgroundColor: corStatus(estado) }} />)}
+                                {diasBloqueados.has(data) && <i className="bg-amber-500" />}
                             </span>
                         </button>;
                     })}
@@ -222,8 +257,28 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
                                     })}</ul>
                                 </section>;
                             })}</>}
+                    {!carregando && !erro && bloqueiosDoDia.length > 0 && <section className="mt-4 border-t border-[var(--linha)] pt-3">
+                        <h4 className="mb-2 text-sm font-semibold">Bloqueios do dia</h4>
+                        <ul className="space-y-2">
+                            {bloqueiosDoDia.map((bloqueio) => <li key={bloqueio.id}
+                                className="flex items-start gap-2 rounded-lg border border-[var(--linha)] px-3 py-2 text-sm">
+                                <Ban size={15} className="mt-0.5 shrink-0 text-amber-600" aria-hidden="true" />
+                                <div>
+                                    <strong>{bloqueio.hora_inicio}–{bloqueio.hora_fim}</strong>
+                                    {' · '}{bloqueio.origem === 'manual' ? bloqueio.motivo || 'Bloqueio de agenda' : 'Bloqueio Clin Care'}
+                                    {bloqueio.origem === 'manual' && bloqueio.descricao && <small>{bloqueio.descricao}</small>}
+                                </div>
+                            </li>)}
+                        </ul>
+                    </section>}
                 </div>
             </section>
+
+            {perfil.professor_id && <details open={pedidosAbertos}
+                onToggle={(e) => setPedidosAbertos(e.currentTarget.open)} className={css.agenda}>
+                <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold transition-colors duration-200 ease-in-out hover:bg-[var(--suave)]">Pedidos de bloqueio</summary>
+                {pedidosAbertos && <ExcecoesBloqueioR4 key={revisaoPedidos} podeDecidir={false} onAtualizar={atualizar} />}
+            </details>}
 
             <div className={css.resumos}>
                 <section aria-labelledby="feedback-professor">
@@ -310,6 +365,19 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, carregand
                 </li>)}
             </ul>
         </nav>
+        {diaBloqueio && perfil.professor_id && <ModalNovoAgendamentoR4
+            aberto somenteBloqueio modoInicial="bloqueio" roleUsuario="professor"
+            professorTravadoId={perfil.professor_id} professorInicialId={perfil.professor_id}
+            unidadeInicialId={vinculo?.unidade_id ?? 0} dataInicial={diaBloqueio}
+            unidades={unidades} professores={professores} alunos={alunos}
+            onFecharAction={() => setDiaBloqueio(null)} onSucessoAction={atualizarBloqueio}
+            classes={{
+                clsCard: 'r4-painel',
+                clsSubCard: 'r4-painel-secundario',
+                clsInput: escuro ? 'border-slate-600 bg-[#151E32] text-slate-100 [color-scheme:dark]' : 'border-slate-300 bg-white text-slate-900',
+                clsTitulo: 'r4-texto',
+                clsSubtexto: 'r4-subtexto',
+            }} />}
         <ModalDetalhesAulaR4 aula={selecionada} roleUsuario="professor" unidades={unidades} professores={professores}
             alunos={alunos} escuro={escuro} onFecharAction={() => setSelecionada(null)} onAtualizadoAction={atualizarTudo} />
     </main>;

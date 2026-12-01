@@ -6,7 +6,7 @@ import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { adicionarDiasISO } from '@/lib/horarios-reforco';
+import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import type { RecorrenciaMapa, ConflitoMapa } from '@/lib/recorrencia-mapa';
 import { useEffect, useId, useState } from 'react';
 import { Ban, CalendarPlus, Check, Plus, Search, UserPlus, X } from 'lucide-react';
@@ -30,6 +30,7 @@ export default function ModalNovoAgendamentoR4({
                                                    aberto,
                                                    onFecharAction,
                                                    modoInicial = 'aula',
+                                                   somenteBloqueio = false,
                                                    roleUsuario,
                                                    professorTravadoId,
                                                    unidadeInicialId,
@@ -45,6 +46,7 @@ export default function ModalNovoAgendamentoR4({
     aberto: boolean;
     onFecharAction: () => void;
     modoInicial?: 'aula' | 'bloqueio';
+    somenteBloqueio?: boolean;
     roleUsuario: RoleSistema;
     professorTravadoId?: number | null;
     unidadeInicialId: number;
@@ -54,14 +56,15 @@ export default function ModalNovoAgendamentoR4({
     unidades: UnidadeAdmin[];
     professores: ProfessorAdmin[];
     alunos: AlunoAdmin[];
-    onSucessoAction: () => Promise<void>;
+    onSucessoAction: (resultado?: { data: string; solicitado: boolean }) => Promise<void>;
     classes: TemaClasses;
 }) {
     const textoR4 = useTextoR4();
-    const { clsCard, clsSubCard, clsInput, clsTitulo, clsSubtexto } = classes;
+    const { clsCard, clsSubCard, clsTitulo, clsSubtexto } = classes;
+    const clsInput = `${classes.clsInput} transition-all duration-150 focus:ring-2 focus:ring-sky-500/30`;
     const ehProfessor = roleUsuario === 'professor';
     const { cfg } = useOperacaoR4();
-    const podeAgendar = podeOperacao(cfg, roleUsuario, 'agenda');
+    const podeAgendar = !somenteBloqueio && podeOperacao(cfg, roleUsuario, 'agenda');
     const [acompanhamento, setAcompanhamento] = useState(false);
 
     const [modo, setModo] = useState<'aula' | 'bloqueio'>(
@@ -254,6 +257,7 @@ export default function ModalNovoAgendamentoR4({
 
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
+        if (salvando || solicitado) return;
         setErro(null);
 
         if (modo === 'aula' && (totalMinutos < 50 || totalMinutos > 300)) {
@@ -296,7 +300,7 @@ export default function ModalNovoAgendamentoR4({
                 }
                 if (json.solicitado) {
                     setSolicitado(true);
-                    await onSucessoAction();
+                    await onSucessoAction({ data, solicitado: true });
                     return;
                 }
             } else {
@@ -325,7 +329,7 @@ export default function ModalNovoAgendamentoR4({
                 }
             }
 
-            await onSucessoAction();
+            await onSucessoAction(modo === 'bloqueio' ? { data, solicitado: false } : undefined);
             onFecharAction();
         } catch {
             setErro('Não foi possível consultar ou salvar a agenda.');
@@ -337,7 +341,7 @@ export default function ModalNovoAgendamentoR4({
     return (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
             <div
-                className={`border rounded-2xl max-w-xl w-full p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto ${clsCard}`}
+                className={`border rounded-2xl max-w-xl w-full p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92dvh] overflow-y-auto motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${clsCard}`}
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -640,6 +644,7 @@ export default function ModalNovoAgendamentoR4({
                             <span className={`text-xs font-bold w-16 ${clsTitulo}`}>{textoR4("Início *")}</span>
                             <input
                                 type="date"
+                                min={somenteBloqueio ? obterAgoraBahia().dataISO : undefined}
                                 required
                                 value={data}
                                 onChange={(e) => setData(e.target.value)}
@@ -767,7 +772,7 @@ export default function ModalNovoAgendamentoR4({
                         <strong>Aulas afetadas</strong>
                         <AulasAfetadas aulas={excecaoAtual.aulas} />
                     </section>}
-                    {solicitado && <p role="status">Solicitação registrada. Acompanhe a decisão no Mapa do Dia.</p>}
+                    {solicitado && <p role="status">Solicitação registrada. {somenteBloqueio ? 'Acompanhe a decisão em Pedidos de bloqueio, na sua agenda.' : 'Acompanhe a decisão no Mapa do Dia.'}</p>}
                     {erro && (
                         <p className="text-xs text-rose-400 bg-[#BE1E23]/15 border border-[#BE1E23]/40 rounded-xl px-3.5 py-2.5">
                             {erro}

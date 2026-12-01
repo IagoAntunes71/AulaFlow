@@ -1016,7 +1016,8 @@ export default function PainelAdmin({
                 onChange={(e) => void handleTrocaFotoRapida(e)} />
             <PainelProfessorR4
                 notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} convidarNoLogin={convidarPush} refSino={sinoProfessor} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
-                aulas={consulta && !consulta.erro ? agendamentos : []} carregando={!consulta || carregandoDados}
+                aulas={consulta && !consulta.erro ? agendamentos : []}
+                bloqueios={consulta && !consulta.erro ? bloqueios : []} carregando={!consulta || carregandoDados}
                 erro={consulta?.erro} atualizar={carregarDados} sair={handleLogout} alternarTema={alternarTema}
                 escuro={escuro} trocarFoto={() => inputFotoRapidaRef.current?.click()}
                 abrirPush={() => sinoProfessor.current?.click()}
