@@ -7,7 +7,7 @@ import css from './EditorLayoutR4.module.css';
 
 type Editor = ReturnType<typeof useEditorLayoutR4>;
 export const nomesModulos = {
-    mapa: 'Mapa do Dia', 'solicitacoes-bloqueio': 'Solicitações de bloqueio', agendamentos: 'Agendamentos', alunos: 'Alunos', textos: 'Textos e cores do Admin',
+    mapa: 'Mapa do Dia', agendamentos: 'Agendamentos', alunos: 'Alunos', textos: 'Textos e cores do Admin',
     datas: 'Datas', professores: 'Professores', unidades: 'Unidades', whatsapp: 'WhatsApp',
     configuracoes: 'Configurações', 'controle-alunos': 'Controle dos Alunos', recepcao: 'Recepção', metas: 'Metas de feedback',
     portal: 'Portal do Aluno', 'portal-textos': 'Textos do Portal', 'portal-regras': 'Regras do Portal',

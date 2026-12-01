@@ -236,6 +236,8 @@ export async function GET(req: NextRequest) {
                 SELECT
                     b.id,
                     b.professor_id,
+                    to_jsonb(b)->>'ocorrencia_id' AS ocorrencia_id,
+                    (to_jsonb(b)->>'recorrencia_semanas')::int AS recorrencia_semanas,
                     p.grupo_professor AS professor_grupo_professor,
                     to_char(b.data, 'YYYY-MM-DD') AS data,
                     LEFT(b.hora_inicio::text, 5) AS hora_inicio,

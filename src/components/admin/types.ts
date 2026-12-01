@@ -97,6 +97,8 @@ export interface AgendamentoAdmin {
 }
 
 export interface BloqueioAdmin {
+    ocorrencia_id?: string | null;
+    recorrencia_semanas?: number | null;
     id: number;
     professor_id: number | null;
     unidade_id?: number | null;

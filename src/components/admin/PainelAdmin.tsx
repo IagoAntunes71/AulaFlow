@@ -60,7 +60,6 @@ import AbaAlunos from './AbaAlunos';
 import AdminColegios from '@/components/AdminColegios';
 import FichaAlunosR4 from './FichaAlunosR4';
 import AbaDatas from './AbaDatas';
-import ExcecoesBloqueioR4 from './ExcecoesBloqueioR4';
 import AbaMapaDia from './AbaMapaDia';
 import PainelProfessorR4 from './PainelProfessorR4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -460,7 +459,9 @@ export default function PainelAdmin({
     const clsCard = 'r4-painel shadow-xs';
     const clsSubCard = 'r4-painel-secundario';
     const escuro = tema === 'escuro';
-    const clsInput = 'bg-[var(--r4-controle)] border-[var(--r4-borda)] text-[var(--r4-leitura)] placeholder:text-[var(--r4-placeholder)] transition-all duration-150 ease-out focus:border-sky-500 focus:ring-2 focus:ring-sky-500/30';
+    const clsInput = escuro
+        ? 'bg-[#251b19] border-[#60443d] text-stone-100 placeholder:text-stone-500 focus:border-[#1496A1]'
+        : 'bg-white border-slate-400/80 text-slate-900 font-medium placeholder:text-slate-500 focus:border-[#0E7C86] focus:ring-2 focus:ring-[#0E7C86]/20';
     const clsTitulo = 'r4-texto';
     const clsSubtexto = 'r4-subtexto';
 
@@ -672,12 +673,6 @@ export default function PainelAdmin({
             icone: <FileText className="w-4 h-4" />,
         },
         {
-            id: 'solicitacoes-bloqueio',
-            rotulo: 'Solicitações de bloqueio',
-            subtitulo: 'Consultar pedidos e decisões',
-            icone: <CalendarPlus className="w-4 h-4" />,
-        },
-        {
             id: 'datas',
             rotulo: 'Bloquear / Liberar',
             subtitulo: 'Exceções de datas',
@@ -723,7 +718,6 @@ export default function PainelAdmin({
         metas: { titulo: 'Metas de feedback' },
         inicio: { titulo: 'Visão geral' },
         agendamentos: { titulo: 'Agendamentos & Operação' },
-        'solicitacoes-bloqueio': { titulo: 'Solicitações de bloqueio' },
         mapa: { titulo: 'Mapa do Dia' },
         alunos: { titulo: 'Alunos & Responsáveis' },
         textos: { titulo: 'Textos e cores do Admin' },
@@ -859,7 +853,7 @@ export default function PainelAdmin({
                         <button
                             type="button"
                             onClick={() => setMenuMobileAberto(false)}
-                            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white"
+                            className="lg:hidden p-1.5 rounded-lg text-stone-400 hover:text-white"
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -870,7 +864,7 @@ export default function PainelAdmin({
                             type="button"
                             onClick={() => inputFotoRapidaRef.current?.click()}
                             title={`${perfilAtual.nome} — clique para alterar foto`}
-                            className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-[#0369a1] cursor-pointer bg-[#0369a1]/20 flex items-center justify-center"
+                            className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-[#0E7C86] cursor-pointer bg-[#0E7C86]/20 flex items-center justify-center"
                         >
                             {perfilAtual.foto_url ? (
                                 // eslint-disable-next-line @next/next/no-img-element
@@ -880,7 +874,7 @@ export default function PainelAdmin({
                                     className="w-full h-full object-cover"
                                 />
                             ) : (
-                                <span className="text-[11px] font-bold text-[#0369a1] dark:text-[#38BDF8]">
+                                <span className="text-[11px] font-bold text-[#0E7C86] dark:text-[#1496A1]">
                                     {obterIniciais(perfilAtual.nome)}
                                 </span>
                             )}
@@ -892,7 +886,7 @@ export default function PainelAdmin({
                                     type="button"
                                     onClick={() => inputFotoRapidaRef.current?.click()}
                                     title={textoR4("Clique na foto para alterar seu avatar")}
-                                    className="relative w-11 h-11 rounded-full shrink-0 overflow-hidden border-2 border-[#0369a1] group cursor-pointer bg-[#0369a1]/20 flex items-center justify-center"
+                                    className="relative w-11 h-11 rounded-full shrink-0 overflow-hidden border-2 border-[#0E7C86] group cursor-pointer bg-[#0E7C86]/20 flex items-center justify-center"
                                 >
                                     {perfilAtual.foto_url ? (
                                         // eslint-disable-next-line @next/next/no-img-element
@@ -902,7 +896,7 @@ export default function PainelAdmin({
                                             className="w-full h-full object-cover"
                                         />
                                     ) : (
-                                        <span className="text-xs font-bold text-[#0369a1] dark:text-[#38BDF8]">
+                                        <span className="text-xs font-bold text-[#0E7C86] dark:text-[#1496A1]">
                                             {obterIniciais(perfilAtual.nome)}
                                         </span>
                                     )}
@@ -929,9 +923,9 @@ export default function PainelAdmin({
                                     setModalPerfilAberto(true);
                                     setMenuMobileAberto(false);
                                 }}
-                                className={`w-full py-1.5 px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${clsCard} ${clsSubtexto} hover:text-[#0369a1] hover:border-[#0369a1]`}
+                                className={`w-full py-1.5 px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${clsCard} ${clsSubtexto} hover:text-[#0E7C86] hover:border-[#0E7C86]`}
                             >
-                                <UserCog className="w-3.5 h-3.5 text-[#0369a1] dark:text-[#38BDF8]" />{textoR4("Editar Perfil / Equipe")}</button>
+                                <UserCog className="w-3.5 h-3.5 text-[#0E7C86] dark:text-[#1496A1]" />{textoR4("Editar Perfil / Equipe")}</button>
                         </div>
                     )}
 
@@ -963,15 +957,15 @@ export default function PainelAdmin({
                             recolhida ? 'justify-center p-2' : 'gap-3 px-3 py-2'
                         } rounded-xl text-xs font-semibold transition ${
                             escuro
-                                ? 'text-slate-300 hover:bg-[#1e293b]'
+                                ? 'text-stone-300 hover:bg-[#181E26]'
                                 : 'text-slate-800 hover:bg-slate-200/80'
                         }`}
                     >
                         <span
                             className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                                 escuro
-                                    ? 'bg-[#151E32] text-[#38BDF8] border border-[#334155]'
-                                    : 'bg-slate-200 text-[#0369a1] border border-slate-300'
+                                    ? 'bg-[#251b19] text-[#25A4AF] border border-[#513932]'
+                                    : 'bg-slate-200 text-[#0E7C86] border border-slate-300'
                             }`}
                         >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -994,7 +988,7 @@ export default function PainelAdmin({
                         <span
                             className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
                                 escuro
-                                    ? 'bg-[#151E32] text-[#F87171] border border-[#334155]'
+                                    ? 'bg-[#251b19] text-[#F87171] border border-[#513932]'
                                     : 'bg-rose-100 text-[#B91C1C] border border-rose-200'
                             }`}
                         >
@@ -1054,8 +1048,8 @@ export default function PainelAdmin({
                     title={sidebarRecolhida ? textoR4("Expandir barra lateral") : textoR4("Recolher barra lateral")}
                     className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-20 z-40 transition cursor-pointer ${
                         escuro
-                            ? 'bg-[#151E32] border-[#334155] text-slate-200 hover:bg-[#0369a1] hover:text-white hover:border-[#0369a1]'
-                            : 'bg-white border-slate-300 text-slate-700 hover:bg-[#0369a1] hover:text-white hover:border-[#0369a1]'
+                            ? 'bg-[#1A222C] border-[#2E3947] text-stone-200 hover:bg-[#0E7C86] hover:text-white hover:border-[#0E7C86]'
+                            : 'bg-white border-slate-300 text-slate-700 hover:bg-[#0E7C86] hover:text-white hover:border-[#0E7C86]'
                     }`}
                 >
                     {sidebarRecolhida ? (
@@ -1100,7 +1094,7 @@ export default function PainelAdmin({
                                 onClick={() => setMenuMobileAberto(true)}
                                 className={`lg:hidden p-2.5 rounded-xl border ${
                                     escuro
-                                        ? 'bg-[#151E32] border-[#334155] text-slate-200'
+                                        ? 'bg-[#312320] border-[#513932] text-stone-200'
                                         : 'bg-white border-slate-300 text-slate-800'
                                 }`}
                             >
@@ -1126,7 +1120,7 @@ export default function PainelAdmin({
                                 title={`Logado como ${perfilAtual.nome} — clique para trocar a foto`}
                                 className={`hidden sm:inline-flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border transition cursor-pointer ${clsCard}`}
                             >
-                                <span className="w-7 h-7 rounded-full overflow-hidden bg-[#0369a1]/20 border border-[#0369a1] flex items-center justify-center text-[10px] font-bold text-[#0369a1] dark:text-[#38BDF8]">
+                                <span className="w-7 h-7 rounded-full overflow-hidden bg-[#0E7C86]/20 border border-[#0E7C86] flex items-center justify-center text-[10px] font-bold text-[#0E7C86] dark:text-[#1496A1]">
                                     {perfilAtual.foto_url ? (
                                         // eslint-disable-next-line @next/next/no-img-element
                                         <img
@@ -1171,7 +1165,7 @@ export default function PainelAdmin({
                                 title={textoR4("Atualizar dados")}
                                 className={`p-2.5 rounded-xl border transition cursor-pointer ${
                                     escuro
-                                        ? 'bg-[#151E32] border-[#334155] text-slate-300 hover:text-white hover:border-slate-600'
+                                        ? 'bg-[#312320] border-[#513932] text-stone-300 hover:text-white hover:border-stone-600'
                                         : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-200'
                                 }`}
                             >
@@ -1187,7 +1181,7 @@ export default function PainelAdmin({
                                 onClick={alternarTema}
                                 className={`px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
                                     escuro
-                                        ? 'bg-[#151E32] border-[#334155] text-amber-300 hover:border-slate-600'
+                                        ? 'bg-[#312320] border-[#513932] text-amber-300 hover:border-stone-600'
                                         : 'bg-[#17232B] border-[#17232B] text-white hover:bg-slate-800 shadow-xs'
                                 }`}
                             >
@@ -1268,7 +1262,7 @@ export default function PainelAdmin({
                                             onClick={() => void alterarChaveMestra('auto')}
                                             className={`py-2 px-2 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                                                 modoChaveMestra === 'auto'
-                                                    ? 'bg-[#0369a1] border-[#38BDF8] text-white'
+                                                    ? 'bg-[#0E7C86] border-[#1496A1] text-white'
                                                     : `${clsSubCard} ${clsSubtexto}`
                                             }`}
                                         >{textoR4("Automático")}</button>
@@ -1308,8 +1302,6 @@ export default function PainelAdmin({
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RelatorioOperacaoR4 painel="alunos" perfil={perfilAtual.role} unidades={unidades} />}
-                    {aba === 'solicitacoes-bloqueio' && <ExcecoesBloqueioR4
-                        podeDecidir={perfilAtual.role !== 'professor'} onAtualizar={carregarDados} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
                     {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}
@@ -1417,7 +1409,7 @@ export default function PainelAdmin({
 
                                     <div
                                         className={`flex flex-wrap items-center justify-between gap-3 pt-3 border-t ${
-                                            escuro ? 'border-[#334155]' : 'border-slate-300'
+                                            escuro ? 'border-[#513932]' : 'border-slate-300'
                                         }`}
                                     >
                                         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1429,7 +1421,7 @@ export default function PainelAdmin({
                                                     className={`px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${clsSubCard}`}
                                                 >
                                                     {mat}:{' '}
-                                                    <strong className="text-[#0369a1] dark:text-[#38BDF8]">
+                                                    <strong className="text-[#0E7C86] dark:text-[#1496A1]">
                                                         {qtd}
                                                     </strong>
                                                 </span>
@@ -1446,7 +1438,7 @@ export default function PainelAdmin({
                                                         setFiltroProfessor('todos');
                                                         setFiltroColegio('todos');
                                                     }}
-                                                    className="text-xs font-bold text-[#0369a1] dark:text-[#38BDF8] hover:underline cursor-pointer"
+                                                    className="text-xs font-bold text-[#0E7C86] dark:text-[#1496A1] hover:underline cursor-pointer"
                                                 >{textoR4("Limpar filtros")}</button>
                                             )}
                                         </div>
@@ -1519,7 +1511,7 @@ export default function PainelAdmin({
                                                             <strong>{textoR4("Professor(a):")}</strong>{' '}
                                                             {ag.professor_nome}
                                                         </p>
-                                                        <p className="text-[#0369a1] dark:text-[#38BDF8] font-bold">{textoR4("Data:") + ' '}{formatarDataBR(ag.data)}
+                                                        <p className="text-[#0E7C86] dark:text-[#1496A1] font-bold">{textoR4("Data:") + ' '}{formatarDataBR(ag.data)}
                                                             {ag.horario
                                                                 ? ` às ${ag.horario}`
                                                                 : ''}
@@ -1568,7 +1560,7 @@ export default function PainelAdmin({
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className={`border rounded-xl p-3.5 ${clsSubCard}`}>
                                             <p className={`text-[11px] font-semibold ${clsSubtexto}`}>{textoR4("Confirmadas")}</p>
-                                            <p className="text-2xl font-extrabold text-[#0369a1] dark:text-[#38BDF8] mt-0.5">
+                                            <p className="text-2xl font-extrabold text-[#0E7C86] dark:text-[#1496A1] mt-0.5">
                                                 {confirmadosCount}
                                             </p>
                                         </div>

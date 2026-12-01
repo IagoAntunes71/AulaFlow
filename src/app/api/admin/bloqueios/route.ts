@@ -1,354 +1,143 @@
-/**
- * ARQUIVO: src/app/api/admin/bloqueios/route.ts
- * FUNÇÃO: Cria (POST) e exclui (DELETE) bloqueios de agenda na tabela `r4_bloqueios_agenda`
- * com origem = 'manual'. Permite que tanto Atendimento/Admin quanto o próprio Professor
- * bloqueiem horários na agenda (com início, duração e recorrência), refletindo também
- * no Portal do Aluno para impedir reservas nesses intervalos.
- */
-
 import { NextRequest, NextResponse } from 'next/server';
-import { sql } from '@/lib/db';
-import { lerSessaoAdmin } from '@/lib/admin-auth';
+import { lerSessaoAdmin, type SessaoAdmin } from '@/lib/admin-auth';
 import { calcularHoraFim } from '@/lib/agenda-status-r4';
-import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
-import { podeOperacao } from '@/lib/operacao-r4';
-import { adicionarDiasISO, horaParaMinutos } from '@/lib/horarios-reforco';
+import { sql } from '@/lib/db';
+import { adicionarDiasISO, horaParaMinutos, obterAgoraBahia } from '@/lib/horarios-reforco';
 
-async function garantirColunasBloqueios() {
-    await Promise.all([
-        sql`ALTER TABLE r4_bloqueios_agenda ADD COLUMN IF NOT EXISTS origem TEXT DEFAULT 'manual'`,
-        sql`ALTER TABLE r4_bloqueios_agenda ADD COLUMN IF NOT EXISTS descricao TEXT`,
-        sql`ALTER TABLE r4_bloqueios_agenda ADD COLUMN IF NOT EXISTS criado_por_nome TEXT`,
-    ]);
+let preparo: Promise<unknown> | undefined;
+function prepararBloqueios() {
+    preparo ??= sql`ALTER TABLE r4_bloqueios_agenda
+        ADD COLUMN IF NOT EXISTS origem TEXT DEFAULT 'manual',
+        ADD COLUMN IF NOT EXISTS descricao TEXT,
+        ADD COLUMN IF NOT EXISTS criado_por_nome TEXT,
+        ADD COLUMN IF NOT EXISTS ocorrencia_id UUID,
+        ADD COLUMN IF NOT EXISTS recorrencia_semanas SMALLINT`
+        .catch((erro) => { preparo = undefined; throw erro; });
+    return preparo;
 }
 
-const grupoProfessor = sql`(p.id = alvo.id OR nullif(p.grupo_professor,'') = nullif(alvo.grupo_professor,''))`;
-
-async function aulasAfetadas(professorId: number, datas: string[], inicio: string, fim: string) {
-    return sql`
-        SELECT a.id, coalesce(a.aluno_nome,a.nome_aluno) AS aluno, a.data::text,
-            to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS hora, a.materia
-        FROM agendamentos a JOIN professores p ON p.id = a.professor_id
-        JOIN professores alvo ON alvo.id = ${professorId} AND ${grupoProfessor}
-        WHERE a.data = ANY(${datas}::date[]) AND a.excluido_em IS NULL
-          AND coalesce(a.status,'confirmado') IN ('agendado','confirmado','reservado','pendente')
-          AND coalesce(a.hora_inicio,a.horario) < ${fim}::time
-          AND coalesce(a.hora_fim,coalesce(a.hora_inicio,a.horario) + make_interval(mins => coalesce(a.duracao_minutos,100))) > ${inicio}::time
-        ORDER BY a.data, coalesce(a.hora_inicio,a.horario), a.id`;
+function erro(error: string, status: number) {
+    return NextResponse.json({ error }, { status });
 }
 
-export async function GET() {
+function ator(sessao: SessaoAdmin) {
+    return sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
+}
+
+function podeGerenciar(sessao: SessaoAdmin) {
+    return sql`(${sessao.role !== 'professor'} OR EXISTS (
+        SELECT 1 FROM professores p JOIN professores vinculado ON vinculado.id = ${sessao.professor_id}
+        WHERE p.id = b.professor_id AND
+            (p.id = vinculado.id OR nullif(p.grupo_professor, '') = nullif(vinculado.grupo_professor, ''))
+    ))`;
+}
+
+function validarHorario(body: Record<string, unknown>) {
+    const data = String(body.data ?? '');
+    const inicio = String(body.hora_inicio ?? '');
+    const duracao = Number(body.duracao_minutos ?? 60);
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(data) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(inicio)
+        || !Number.isInteger(duracao) || duracao < 10 || duracao > 840) return null;
+    const dia = new Date(data + 'T12:00:00Z');
+    if (!Number.isFinite(dia.getTime()) || dia.toISOString().slice(0, 10) !== data
+        || horaParaMinutos(inicio) + duracao >= 1440) return null;
+    return { data, inicio, fim: calcularHoraFim(inicio, duracao) };
+}
+
+async function salvar(req: NextRequest, editar: boolean) {
     const sessao = await lerSessaoAdmin();
-    if (!sessao) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-    const cfg = await lerOperacaoR4();
-    if (sessao.role !== 'professor' && !podeOperacao(cfg, sessao.role, 'agenda')) {
-        return NextResponse.json({ error: 'Acesso restrito.' }, { status: 403 });
-    }
-    const pedidos = await sql`
-        SELECT e.id::text, e.professor_id, e.datas::text[], e.inicio::text, e.fim::text, e.motivo,
-            e.descricao, e.estado, e.decidido_nome, e.decidido_em, p.nome AS professor
-        FROM r4_excecoes_bloqueio e JOIN professores p ON p.id = e.professor_id
-        WHERE (${sessao.role !== 'professor'} OR solicitado_por = ${sessao.id})
-        ORDER BY (e.estado = 'pendente') DESC, e.id DESC LIMIT 30`;
-    const resultados = await Promise.all(pedidos.map(async (e) => ({
-        ...e, aulas: e.estado === 'pendente' ? await aulasAfetadas(e.professor_id, e.datas, e.inicio, e.fim) : [],
-    })));
-    return NextResponse.json({ pedidos: resultados }, { headers: { 'Cache-Control': 'private, no-store' } });
-}
-
-export async function POST(req: NextRequest) {
-    const sessao = await lerSessaoAdmin();
-    if (!sessao) {
-        return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-    }
+    if (!sessao) return erro('Não autorizado.', 401);
 
     try {
-        await garantirColunasBloqueios();
-
         const body = await req.json();
-        const professorIdInput =
-            sessao.role === 'professor'
-                ? Number(sessao.professor_id || 0)
-                : Number(body?.professor_id || 0);
-        const titulo = String(body?.motivo || '').trim() || 'Bloqueio de agenda';
-        const descricao = String(body?.descricao || '').trim();
-        const dataBase = String(body?.data || '').trim();
-        const horaInicio = String(body?.hora_inicio || '').trim();
-        const duracaoMinutos = Number(body?.duracao_minutos || 60);
-        const semanasRecorrencia = Math.min(
-            8,
-            Math.max(1, Math.floor(Number(body?.recorrencia_semanas) || 1))
-        );
+        if (!body || typeof body !== 'object' || body.acao || body.confirmado !== true) return erro('Abra o formulário atualizado de bloqueios e tente novamente.', 400);
+        const horario = validarHorario(body);
+        if (!horario) return erro('Informe uma data válida e duração de 10 minutos a 14 horas, com término no mesmo dia.', 400);
+        const { data, inicio, fim } = horario;
+        const motivo = String(body.motivo ?? '').trim() || 'Bloqueio de agenda';
+        const descricao = String(body.descricao ?? '').trim() || null;
+        const id = Number(editar ? body.id : sessao.role === 'professor' ? sessao.professor_id : body.professor_id);
+        const semanas = editar ? 1 : Number(body.recorrencia_semanas ?? 1);
+        if (!Number.isSafeInteger(id) || id < 1) return erro(editar ? 'Bloqueio inválido.' : 'Informe o professor do bloqueio.', 400);
+        if (!Number.isInteger(semanas) || semanas < 1 || semanas > 8) return erro('Recorrência inválida.', 400);
 
-        if (!professorIdInput || !dataBase || !horaInicio) {
-            return NextResponse.json(
-                { error: 'Informe professor, data e horário de início do bloqueio.' },
-                { status: 400 }
-            );
-        }
-
-        if (duracaoMinutos < 10 || duracaoMinutos > 840) {
-            return NextResponse.json(
-                { error: 'Duração do bloqueio inválida.' },
-                { status: 400 }
-            );
-        }
-
-        const horaFim = calcularHoraFim(horaInicio, duracaoMinutos);
-        const cfg = await lerOperacaoR4();
-        const prazo = cfg.prazoBloqueioProfessor;
-        const dias = Array.from({ length: semanasRecorrencia }, (_, i) => adicionarDiasISO(dataBase, i * 7));
-        if (sessao.role === 'professor' && prazo !== null) {
-            const [janela] = await sql`SELECT
-                ((${dataBase}::date + ${horaInicio}::time) AT TIME ZONE 'America/Bahia') <= now() AS passado,
-                ((${dataBase}::date + ${horaInicio}::time) AT TIME ZONE 'America/Bahia') < now() + make_interval(hours => ${prazo}) AS excecao`;
-            if (janela.passado || !Number.isInteger(duracaoMinutos) || horaParaMinutos(horaInicio) + duracaoMinutos >= 1440) {
-                return NextResponse.json({ error: 'Escolha um intervalo futuro que termine no mesmo dia.' }, { status: 400 });
-            }
-            if (janela.excecao) {
-                const aulas = await aulasAfetadas(professorIdInput, dias, horaInicio, horaFim);
-                if (body?.acao !== 'solicitarExcecao') return NextResponse.json({
-                    error: 'Este bloqueio precisa de autorização.', excecao: true, aulas,
-                }, { status: 409 });
-                await sql`INSERT INTO r4_excecoes_bloqueio (professor_id,solicitado_por,datas,inicio,fim,motivo,descricao)
-                    VALUES (${professorIdInput},${sessao.id},${dias}::date[],${horaInicio}::time,${horaFim}::time,${titulo},${descricao})
-                    ON CONFLICT (professor_id,datas,inicio,fim) WHERE estado = 'pendente' DO NOTHING`;
-                return NextResponse.json({ sucesso: true, solicitado: true, mensagem: 'Solicitação enviada para autorização.' }, { status: 201 });
-            }
-        }
-        if (body?.acao === 'solicitarExcecao') return NextResponse.json({
-            error: 'A janela mudou. Revise e envie o bloqueio novamente.',
-        }, { status: 409 });
-
-        // Localiza todos os registros do mesmo professor (caso atue em mais de uma unidade)
-        const profRows = (await sql`
-      SELECT id, nome, grupo_professor, unidade_id
-      FROM professores
-      WHERE id = ${professorIdInput}
-      LIMIT 1
-    `) as {
-            id: number;
-            nome: string;
-            grupo_professor: string | null;
-            unidade_id: number;
-        }[];
-
-        if (profRows.length === 0) {
-            return NextResponse.json({ error: 'Professor não encontrado.' }, { status: 404 });
-        }
-
-        const alvo = profRows[0];
-        const unidadesDoProf = (await sql`
-      SELECT id AS professor_id, unidade_id
-      FROM professores
-      WHERE id = ${alvo.id}
-         OR (${alvo.grupo_professor}::text IS NOT NULL AND grupo_professor = ${alvo.grupo_professor})
-         OR (${sessao.role !== 'professor'} AND lower(trim(nome)) = lower(trim(${alvo.nome})))
-    `) as { professor_id: number; unidade_id: number }[];
-
-        for (let i = 0; i < semanasRecorrencia; i++) {
-            const dataOcorrencia = i === 0 ? dataBase : adicionarDiasISO(dataBase, i * 7);
-
-            for (const reg of unidadesDoProf) {
-                await sql`
-          INSERT INTO r4_bloqueios_agenda (
-            professor_id,
-            unidade_id,
-            data,
-            hora_inicio,
-            hora_fim,
-            motivo,
-            descricao,
-            origem,
-            criado_por_nome,
-            atualizado_em
-          )
-          VALUES (
-            ${reg.professor_id},
-            ${reg.unidade_id},
-            ${dataOcorrencia}::date,
-            ${horaInicio}::time,
-            ${horaFim}::time,
-            ${titulo},
-            ${descricao || null},
-            'manual',
-            ${sessao.nome},
-            now()
-          )
-        `;
+        if (!editar && sessao.role === 'professor') {
+            const agora = obterAgoraBahia();
+            if (data < agora.dataISO || (data === agora.dataISO && horaParaMinutos(inicio) < agora.minutosDoDia)) {
+                return erro('Escolha um horário atual ou futuro.', 400);
             }
         }
 
-        return NextResponse.json(
-            {
-                sucesso: true,
-                mensagem:
-                    semanasRecorrencia > 1
-                        ? `Bloqueio registrado para ${semanasRecorrencia} semanas!`
-                        : 'Bloqueio registrado na agenda!',
-            },
-            { status: 201 }
-        );
-    } catch (error) {
-        console.error('Erro ao criar bloqueio:', error);
-        return NextResponse.json(
-            { error: 'Não foi possível salvar o bloqueio.' },
-            { status: 500 }
-        );
+        await prepararBloqueios();
+        const [, , linhas] = await sql.transaction([
+            sql`LOCK TABLE r4_bloqueios_agenda IN SHARE ROW EXCLUSIVE MODE`,
+            ator(sessao),
+            editar ? sql`WITH alvo AS (
+                SELECT b.id, b.ocorrencia_id FROM r4_bloqueios_agenda b
+                WHERE b.id = ${id} AND coalesce(b.origem, 'manual') = 'manual' AND ${podeGerenciar(sessao)}
+            )
+            UPDATE r4_bloqueios_agenda b
+            SET motivo = ${motivo}, descricao = ${descricao}, data = ${data}::date,
+                hora_inicio = ${inicio}::time, hora_fim = ${fim}::time, atualizado_em = now()
+            FROM alvo
+            WHERE (b.id = alvo.id OR b.ocorrencia_id = alvo.ocorrencia_id)
+                AND coalesce(b.origem, 'manual') = 'manual' AND ${podeGerenciar(sessao)}
+            RETURNING b.id` : sql`WITH dias AS MATERIALIZED (
+                SELECT data, gen_random_uuid() AS ocorrencia_id
+                FROM unnest(${Array.from({ length: semanas }, (_, i) => adicionarDiasISO(data, i * 7))}::date[]) AS dias(data)
+            )
+            INSERT INTO r4_bloqueios_agenda (
+                professor_id, unidade_id, data, hora_inicio, hora_fim, motivo, descricao,
+                origem, criado_por_nome, ocorrencia_id, recorrencia_semanas
+            )
+            SELECT p.id, p.unidade_id, dias.data, ${inicio}::time, ${fim}::time, ${motivo}, ${descricao},
+                'manual', ${sessao.nome}, dias.ocorrencia_id, ${semanas}
+            FROM professores alvo JOIN professores p ON p.id = alvo.id
+                OR nullif(p.grupo_professor,'') = nullif(alvo.grupo_professor,'')
+                OR (${sessao.role !== 'professor'} AND lower(trim(p.nome)) = lower(trim(alvo.nome)))
+            CROSS JOIN dias
+            WHERE alvo.id = ${id}
+            RETURNING id`,
+        ]);
+        if (!linhas.length) return erro(editar ? 'Bloqueio indisponível para edição.' : 'Professor não encontrado.', 404);
+        return NextResponse.json({ sucesso: true }, { status: editar ? 200 : 201 });
+    } catch (falha) {
+        console.error('Erro ao salvar bloqueio:', falha);
+        return erro('Não foi possível salvar o bloqueio.', 500);
     }
 }
 
-export async function PATCH(req: NextRequest) {
-    const sessao = await lerSessaoAdmin();
-    if (!sessao) {
-        return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-    }
+export function POST(req: NextRequest) {
+    return salvar(req, false);
+}
 
-    try {
-        await garantirColunasBloqueios();
-
-        const body = await req.json();
-        const cfg = await lerOperacaoR4();
-        if (body?.acao === 'decidirExcecao') {
-            if (sessao.role === 'professor' || !podeOperacao(cfg,sessao.role,'agenda')) {
-                return NextResponse.json({ error: 'Seu perfil não pode decidir solicitações.' }, { status: 403 });
-            }
-            const id = String(body.id || '');
-            const decisao = body.decisao;
-            if (!/^\d{1,18}$/.test(id) || !['autorizado','recusado'].includes(decisao)) {
-                return NextResponse.json({ error: 'Informe a solicitação e a decisão.' }, { status: 400 });
-            }
-            const [, , linhas] = await sql.transaction([
-                sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
-                sql`LOCK TABLE r4_bloqueios_agenda IN SHARE ROW EXCLUSIVE MODE`,
-                sql`WITH pedido AS (
-                    UPDATE r4_excecoes_bloqueio SET estado = ${decisao}, decidido_por = ${sessao.id},
-                        decidido_nome = ${sessao.nome}, decidido_em = now()
-                    WHERE id = ${id}::bigint AND estado = 'pendente'
-                      AND (${decisao === 'recusado'} OR NOT EXISTS (
-                          SELECT 1 FROM unnest(datas) AS dias(data)
-                          WHERE ((dias.data + inicio) AT TIME ZONE 'America/Bahia') <= now()
-                      ))
-                    RETURNING *
-                ), bloqueios AS (
-                    INSERT INTO r4_bloqueios_agenda (professor_id,unidade_id,data,hora_inicio,hora_fim,motivo,descricao,origem,criado_por_nome)
-                    SELECT p.id,p.unidade_id,dias.data,pedido.inicio,pedido.fim,pedido.motivo,pedido.descricao,'manual',${sessao.nome}
-                    FROM pedido JOIN professores alvo ON alvo.id = pedido.professor_id
-                    JOIN professores p ON ${grupoProfessor}
-                    CROSS JOIN LATERAL unnest(pedido.datas) AS dias(data)
-                    WHERE pedido.estado = 'autorizado'
-                ) SELECT id FROM pedido`,
-            ]);
-            return linhas.length ? NextResponse.json({ sucesso: true }) :
-                NextResponse.json({ error: 'A solicitação já foi decidida ou inclui um horário que passou.' }, { status: 409 });
-        }
-
-        const id = Number(body?.id || 0);
-        const titulo = String(body?.motivo || '').trim() || 'Bloqueio de agenda';
-        const descricao = String(body?.descricao || '').trim();
-        const data = String(body?.data || '').trim();
-        const horaInicio = String(body?.hora_inicio || '').trim();
-        const duracaoMinutos = Number(body?.duracao_minutos || 60);
-
-        if (!id || !data || !horaInicio) {
-            return NextResponse.json(
-                { error: 'Informe ID, data e horário de início do bloqueio.' },
-                { status: 400 }
-            );
-        }
-
-        if (duracaoMinutos < 10 || duracaoMinutos > 840) {
-            return NextResponse.json(
-                { error: 'Duração do bloqueio inválida.' },
-                { status: 400 }
-            );
-        }
-
-        const horaFim = calcularHoraFim(horaInicio, duracaoMinutos);
-
-        if (sessao.role === 'professor' && cfg.prazoBloqueioProfessor !== null) {
-            const [janela] = await sql`SELECT ((${data}::date + ${horaInicio}::time) AT TIME ZONE 'America/Bahia')
-                < now() + make_interval(hours => ${cfg.prazoBloqueioProfessor}) AS excecao`;
-            if (janela.excecao) return NextResponse.json({
-                error: 'Para bloquear neste prazo, solicite uma exceção pelo formulário de novo bloqueio.',
-            }, { status: 409 });
-        }
-        const ator = sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
-        if (sessao.role === 'professor') {
-            await sql.transaction([ator, sql`
-                UPDATE r4_bloqueios_agenda
-                SET
-                    motivo = ${titulo},
-                    descricao = ${descricao || null},
-                    data = ${data}::date,
-                    hora_inicio = ${horaInicio}::time,
-                    hora_fim = ${horaFim}::time,
-                    atualizado_em = now()
-                WHERE id = ${id}
-                  AND professor_id IN (
-                      SELECT id FROM professores
-                      WHERE id = ${sessao.professor_id || 0}
-                         OR lower(trim(nome)) = lower(trim(${sessao.nome}))
-                  )
-            `]);
-        } else {
-            await sql.transaction([ator, sql`
-                UPDATE r4_bloqueios_agenda
-                SET
-                    motivo = ${titulo},
-                    descricao = ${descricao || null},
-                    data = ${data}::date,
-                    hora_inicio = ${horaInicio}::time,
-                    hora_fim = ${horaFim}::time,
-                    atualizado_em = now()
-                WHERE id = ${id}
-            `]);
-        }
-
-        return NextResponse.json({ sucesso: true });
-    } catch (error) {
-        console.error('Erro ao editar bloqueio:', error);
-        return NextResponse.json(
-            { error: 'Não foi possível atualizar o bloqueio.' },
-            { status: 500 }
-        );
-    }
+export function PATCH(req: NextRequest) {
+    return salvar(req, true);
 }
 
 export async function DELETE(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
-    if (!sessao) {
-        return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
-    }
+    if (!sessao) return erro('Não autorizado.', 401);
+    const id = Number(req.nextUrl.searchParams.get('id'));
+    if (!Number.isSafeInteger(id) || id < 1) return erro('Bloqueio inválido.', 400);
 
     try {
-        const { searchParams } = new URL(req.url);
-        const id = Number(searchParams.get('id') || 0);
-        if (!id) {
-            return NextResponse.json({ error: 'ID inválido.' }, { status: 400 });
-        }
-
-        const ator = sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
-        if (sessao.role === 'professor') {
-            await sql.transaction([ator, sql`
-        DELETE FROM r4_bloqueios_agenda
-        WHERE id = ${id}
-          AND professor_id IN (
-            SELECT id FROM professores
-            WHERE id = ${sessao.professor_id || 0}
-               OR lower(trim(nome)) = lower(trim(${sessao.nome}))
-          )
-      `]);
-        } else {
-            await sql.transaction([ator, sql`DELETE FROM r4_bloqueios_agenda WHERE id = ${id}`]);
-        }
-
-        return NextResponse.json({ sucesso: true });
-    } catch (error) {
-        console.error('Erro ao excluir bloqueio:', error);
-        return NextResponse.json(
-            { error: 'Não foi possível remover o bloqueio.' },
-            { status: 500 }
-        );
+        await prepararBloqueios();
+        const [, , linhas] = await sql.transaction([
+            sql`LOCK TABLE r4_bloqueios_agenda IN SHARE ROW EXCLUSIVE MODE`,
+            ator(sessao),
+            sql`WITH alvo AS (
+                SELECT b.id, b.ocorrencia_id FROM r4_bloqueios_agenda b
+                WHERE b.id = ${id} AND coalesce(b.origem, 'manual') = 'manual' AND ${podeGerenciar(sessao)}
+            )
+            DELETE FROM r4_bloqueios_agenda b USING alvo
+            WHERE (b.id = alvo.id OR b.ocorrencia_id = alvo.ocorrencia_id)
+                AND coalesce(b.origem, 'manual') = 'manual' AND ${podeGerenciar(sessao)}
+            RETURNING b.id`,
+        ]);
+        return linhas.length ? NextResponse.json({ sucesso: true }) : erro('Bloqueio indisponível para exclusão.', 404);
+    } catch (falha) {
+        console.error('Erro ao excluir bloqueio:', falha);
+        return erro('Não foi possível excluir o bloqueio.', 500);
     }
 }

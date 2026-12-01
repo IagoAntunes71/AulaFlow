@@ -1,15 +1,15 @@
 'use client';
-import { AulasAfetadas, type AulaAfetada } from './ExcecoesBloqueioR4';
+import ModalBloqueioR4 from './ModalBloqueioR4';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
+import { adicionarDiasISO } from '@/lib/horarios-reforco';
 import type { RecorrenciaMapa, ConflitoMapa } from '@/lib/recorrencia-mapa';
 import { useEffect, useId, useState } from 'react';
-import { Ban, CalendarPlus, Check, Plus, Search, UserPlus, X } from 'lucide-react';
+import { CalendarPlus, Check, Plus, Search, UserPlus, X } from 'lucide-react';
 import { RoleSistema } from '@/lib/admin-auth';
 import { materiasBase } from '@/lib/materia-aula';
 import { formatarDuracaoLabel } from '@/lib/agenda-status-r4';
@@ -30,7 +30,7 @@ export default function ModalNovoAgendamentoR4({
                                                    aberto,
                                                    onFecharAction,
                                                    modoInicial = 'aula',
-                                                   somenteBloqueio = false,
+                                                   escuro,
                                                    roleUsuario,
                                                    professorTravadoId,
                                                    unidadeInicialId,
@@ -46,7 +46,7 @@ export default function ModalNovoAgendamentoR4({
     aberto: boolean;
     onFecharAction: () => void;
     modoInicial?: 'aula' | 'bloqueio';
-    somenteBloqueio?: boolean;
+    escuro: boolean;
     roleUsuario: RoleSistema;
     professorTravadoId?: number | null;
     unidadeInicialId: number;
@@ -56,7 +56,7 @@ export default function ModalNovoAgendamentoR4({
     unidades: UnidadeAdmin[];
     professores: ProfessorAdmin[];
     alunos: AlunoAdmin[];
-    onSucessoAction: (resultado?: { data: string; solicitado: boolean }) => Promise<void>;
+    onSucessoAction: () => Promise<void>;
     classes: TemaClasses;
 }) {
     const textoR4 = useTextoR4();
@@ -64,7 +64,7 @@ export default function ModalNovoAgendamentoR4({
     const clsInput = `${classes.clsInput} transition-all duration-150 focus:ring-2 focus:ring-sky-500/30`;
     const ehProfessor = roleUsuario === 'professor';
     const { cfg } = useOperacaoR4();
-    const podeAgendar = !somenteBloqueio && podeOperacao(cfg, roleUsuario, 'agenda');
+    const podeAgendar = podeOperacao(cfg, roleUsuario, 'agenda');
     const [acompanhamento, setAcompanhamento] = useState(false);
 
     const [modo, setModo] = useState<'aula' | 'bloqueio'>(
@@ -82,7 +82,6 @@ export default function ModalNovoAgendamentoR4({
     const [duracaoHoras, setDuracaoHoras] = useState<number>(1);
     const [duracaoMinutos, setDuracaoMinutos] = useState<number>(40);
     const [reservaSemCobertura, setReservaSemCobertura] = useState(false);
-    const [recorrencia, setRecorrencia] = useState<number>(1);
     const [modoRecorrencia, setModoRecorrencia] = useState<RecorrenciaMapa['modo']>('unica');
     const [diasRecorrencia, setDiasRecorrencia] = useState<number[]>([]);
     const [ateRecorrencia, setAteRecorrencia] = useState('');
@@ -139,19 +138,13 @@ export default function ModalNovoAgendamentoR4({
     }, [aberto, cadastroRapido]);
 
 
-    const [tituloBloqueio, setTituloBloqueio] = useState<string>('Indisponível');
-    const [descricaoBloqueio, setDescricaoBloqueio] = useState<string>('');
 
     const [salvando, setSalvando] = useState<boolean>(false);
-    const [excecao, setExcecao] = useState<{ chave: string; aulas: AulaAfetada[] } | null>(null);
-    const [solicitado, setSolicitado] = useState(false);
     const [erro, setErro] = useState<string | null>(null);
 
     useEffect(() => {
         if (!aberto) return;
         setReservaSemCobertura(false);
-        setExcecao(null);
-        setSolicitado(false);
         const modoAlvo = podeAgendar ? modoInicial : 'bloqueio';
         setModo(modoAlvo);
         setUnidadeId(unidadeInicialId || unidades[0]?.id || 0);
@@ -169,14 +162,8 @@ export default function ModalNovoAgendamentoR4({
         setHora(HORAS_INICIO.includes(h) ? h : '08');
         setMinuto(MINUTOS_PASSO.includes(m) ? m : '00');
 
-        if (modoAlvo === 'bloqueio') {
-            setDuracaoHoras(1);
-            setDuracaoMinutos(0);
-        } else {
-            setDuracaoHoras(1);
-            setDuracaoMinutos(40);
-        }
-        setRecorrencia(1);
+        setDuracaoHoras(1);
+        setDuracaoMinutos(40);
         setListaAberta(false);
         setAcompanhamento(false);
         setErro(null);
@@ -195,6 +182,15 @@ export default function ModalNovoAgendamentoR4({
     ]);
 
     if (!aberto) return null;
+    if (modo === 'bloqueio' || !podeAgendar) {
+        const vinculado = professores.find((p) => p.id === (ehProfessor ? professorTravadoId : professorId));
+        return <ModalBloqueioR4 escuro={escuro} professorIdInicial={ehProfessor ? professorTravadoId ?? 0 : professorId}
+            professorNome={vinculado?.nome ?? 'Professor(a)'}
+            selecao={ehProfessor ? undefined : { unidades, professores, unidadeInicial: unidadeId }}
+            dataInicial={data || dataInicial} horaInicial={modoInicial === 'bloqueio' || !podeAgendar ? horaInicial : hora + ':' + minuto}
+            onAlternarParaAula={podeAgendar ? () => setModo('aula') : undefined}
+            onFechar={onFecharAction} onSalvo={onSucessoAction} />;
+    }
 
     const totalMinutos = duracaoHoras * 60 + duracaoMinutos;
     const profSelecionado = professores.find((p) => p.id === professorId);
@@ -223,9 +219,6 @@ export default function ModalNovoAgendamentoR4({
         setOpcaoAtiva(0);
         setListaAberta(!id);
     }
-
-    const chaveBloqueio = JSON.stringify([professorId, data, hora, minuto, totalMinutos, recorrencia, tituloBloqueio, descricaoBloqueio]);
-    const excecaoAtual = modo === 'bloqueio' && excecao?.chave === chaveBloqueio ? excecao : null;
 
     const parametrosAula = {
         unidade_id: unidadeId,
@@ -257,79 +250,45 @@ export default function ModalNovoAgendamentoR4({
 
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
-        if (salvando || solicitado) return;
+        if (salvando) return;
         setErro(null);
 
-        if (modo === 'aula' && (totalMinutos < 50 || totalMinutos > 300)) {
+        if (totalMinutos < 50 || totalMinutos > 300) {
             setErro('A duração da aula deve ficar entre 50 e 300 minutos.');
             return;
         }
-        if (modo === 'bloqueio' && totalMinutos < 10) {
-            setErro('Escolha uma duração válida para o bloqueio.');
-            return;
-        }
 
-        if (modo === 'aula' && !cadastroRapido && !alunoId) {
+        if (!cadastroRapido && !alunoId) {
             setErro('Selecione um aluno da lista.');
             return;
         }
         setSalvando(true);
         try {
-            const horaFormatada = `${hora}:${minuto}`;
-
-            if (modo === 'bloqueio') {
-                const res = await fetch('/api/admin/bloqueios', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        acao: excecaoAtual ? 'solicitarExcecao' : undefined,
-                        professor_id: professorId,
-                        motivo: tituloBloqueio,
-                        descricao: descricaoBloqueio,
-                        data,
-                        hora_inicio: horaFormatada,
-                        duracao_minutos: totalMinutos,
-                        recorrencia_semanas: recorrencia,
-                    }),
-                });
-                const json = await res.json();
-                if (!res.ok) {
-                    if (json.excecao) setExcecao({ chave: chaveBloqueio, aulas: json.aulas });
-                    setErro(json.error || 'Erro ao salvar bloqueio.');
-                    return;
-                }
-                if (json.solicitado) {
-                    setSolicitado(true);
-                    await onSucessoAction({ data, solicitado: true });
-                    return;
-                }
-            } else {
-                const dados = parametrosAula;
-                const verificar = modoRecorrencia !== 'unica' && !revisaoAtual;
-                const res = await fetch('/api/admin/agendamentos', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...dados, acao: verificar ? 'preverRecorrencia' : undefined,
-                        datas_confirmadas: revisaoAtual?.livres }),
-                });
-                const json = await res.json();
-                if (modoRecorrencia !== 'unica' && (verificar && res.ok || Array.isArray(json.conflitos))) {
-                    const conflitos: ConflitoMapa[] = [
-                        ...(revisaoAtual?.conflitos ?? []).filter((anterior) => !json.conflitos.some((item: ConflitoMapa) => item.data === anterior.data)),
-                        ...json.conflitos,
-                    ];
-                    setRevisaoDatas({ chave: chaveAula, conflitos, livres: (json.livres ?? revisaoAtual?.livres ?? [])
-                        .filter((dia: string) => !conflitos.some((item) => item.data === dia)) });
-                    if (json.error) setErro(json.error);
-                    return;
-                }
-                if (!res.ok) {
-                    setErro(json.error || 'Erro ao agendar aula.');
-                    return;
-                }
+            const dados = parametrosAula;
+            const verificar = modoRecorrencia !== 'unica' && !revisaoAtual;
+            const res = await fetch('/api/admin/agendamentos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...dados, acao: verificar ? 'preverRecorrencia' : undefined,
+                    datas_confirmadas: revisaoAtual?.livres }),
+            });
+            const json = await res.json();
+            if (modoRecorrencia !== 'unica' && (verificar && res.ok || Array.isArray(json.conflitos))) {
+                const conflitos: ConflitoMapa[] = [
+                    ...(revisaoAtual?.conflitos ?? []).filter((anterior) => !json.conflitos.some((item: ConflitoMapa) => item.data === anterior.data)),
+                    ...json.conflitos,
+                ];
+                setRevisaoDatas({ chave: chaveAula, conflitos, livres: (json.livres ?? revisaoAtual?.livres ?? [])
+                    .filter((dia: string) => !conflitos.some((item) => item.data === dia)) });
+                if (json.error) setErro(json.error);
+                return;
+            }
+            if (!res.ok) {
+                setErro(json.error || 'Erro ao agendar aula.');
+                return;
             }
 
-            await onSucessoAction(modo === 'bloqueio' ? { data, solicitado: false } : undefined);
+            await onSucessoAction();
             onFecharAction();
         } catch {
             setErro('Não foi possível consultar ou salvar a agenda.');
@@ -345,20 +304,12 @@ export default function ModalNovoAgendamentoR4({
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                        <span
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center text-white ${
-                                modo === 'bloqueio' ? 'bg-[#C24124]' : 'bg-[#0E7C86]'
-                            }`}
-                        >
-                            {modo === 'bloqueio' ? (
-                                <Ban className="w-4 h-4" />
-                            ) : (
-                                <CalendarPlus className="w-4 h-4" />
-                            )}
+                        <span className="flex size-9 items-center justify-center rounded-xl bg-sky-700 text-white">
+                            <CalendarPlus className="size-4" />
                         </span>
                         <div>
                             <h2 className={`text-base font-bold ${clsTitulo}`}>
-                                {modo === 'bloqueio' ? textoR4("Bloqueio de Agenda") : textoR4("Nova Marcação R4")}
+                                {textoR4("Nova Marcação R4")}
                             </h2>
 
                         </div>
@@ -372,38 +323,10 @@ export default function ModalNovoAgendamentoR4({
                     </button>
                 </div>
 
-                {podeAgendar && (
-                    <div className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl border ${clsSubCard}`}>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setModo('aula');
-                                setDuracaoHoras(1);
-                                setDuracaoMinutos(40);
-                                setErro(null);
-                            }}
-                            className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                modo === 'aula'
-                                    ? 'r4-acao'
-                                    : `${clsSubtexto} hover:text-[#1496A1]`
-                            }`}
-                        >{textoR4("Agendar Aula")}</button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setModo('bloqueio');
-                                setDuracaoHoras(1);
-                                setDuracaoMinutos(0);
-                                setErro(null);
-                            }}
-                            className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                                modo === 'bloqueio'
-                                    ? 'bg-[#C24124] text-white'
-                                    : `${clsSubtexto} hover:text-[#E07A5F]`
-                            }`}
-                        >{textoR4("Bloqueio de Agenda")}</button>
-                    </div>
-                )}
+                <button type="button" onClick={() => setModo('bloqueio')}
+                    className="w-full cursor-pointer rounded-xl border border-sky-500/35 px-3 py-2 text-xs font-semibold transition-colors duration-200 ease-in-out hover:bg-sky-500/10 active:scale-[0.98]">
+                    Bloqueio de Agenda
+                </button>
 
                 <form onSubmit={(e) => void handleSalvar(e)} className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -456,8 +379,6 @@ export default function ModalNovoAgendamentoR4({
                         </div>
                     </div>
 
-                    {modo === 'aula' ? (
-                        <>
                             <div className={`border rounded-xl p-3 space-y-2.5 ${clsSubCard}`}>
                                 <div className="flex items-center justify-between">
                                     <span className={`text-xs font-bold ${clsTitulo}`}>{textoR4("Aluno(a) *")}</span>
@@ -612,39 +533,11 @@ export default function ModalNovoAgendamentoR4({
                                     <input type="checkbox" checked={acompanhamento} onChange={(e) => setAcompanhamento(e.target.checked)} /> Acompanhamento sem cobrança
                                 </label>}
                             </div>
-                        </>
-                    ) : (
-                        <>
-                            <div>
-                                <label className={`block text-[11px] mb-1 ${clsSubtexto}`}>{textoR4("Título do Bloqueio *")}</label>
-                                <input
-                                    type="text"
-                                    required
-                                    value={tituloBloqueio}
-                                    onChange={(e) => setTituloBloqueio(e.target.value)}
-                                    placeholder={textoR4("Ex: Indisponível, Reunião pedagógica, Almoço...")}
-                                    className={`w-full border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                />
-                            </div>
-                            <div>
-                                <label className={`block text-[11px] mb-1 ${clsSubtexto}`}>{textoR4("Descrição do Bloqueio (opcional)")}</label>
-                                <textarea
-                                    rows={2}
-                                    value={descricaoBloqueio}
-                                    onChange={(e) => setDescricaoBloqueio(e.target.value)}
-                                    placeholder={textoR4("Detalhes adicionais sobre o bloqueio...")}
-                                    className={`w-full border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                />
-                            </div>
-                        </>
-                    )}
-
                     <div className={`border rounded-xl p-3.5 space-y-3 ${clsSubCard}`}>
                         <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold w-16 ${clsTitulo}`}>{textoR4("Início *")}</span>
                             <input
                                 type="date"
-                                min={somenteBloqueio ? obterAgoraBahia().dataISO : undefined}
                                 required
                                 value={data}
                                 onChange={(e) => setData(e.target.value)}
@@ -682,10 +575,7 @@ export default function ModalNovoAgendamentoR4({
                                 onChange={(e) => setDuracaoHoras(Number(e.target.value))}
                                 className={`border rounded-xl px-2.5 py-2 text-xs font-semibold ${clsInput}`}
                             >
-                                {(modo === 'bloqueio'
-                                        ? [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 14]
-                                        : [0, 1, 2, 3, 4, 5]
-                                ).map((hr) => (
+                                {[0, 1, 2, 3, 4, 5].map((hr) => (
                                     <option key={hr} value={hr}>
                                         {hr}
                                     </option>
@@ -712,13 +602,7 @@ export default function ModalNovoAgendamentoR4({
                         </div>
                     </div>
 
-                    {modo === 'bloqueio' ? <label className="flex items-center justify-between gap-3 text-xs">
-                        Recorrência
-                        <select value={recorrencia} onChange={(e) => setRecorrencia(Number(e.target.value))}
-                            className={`border rounded-xl p-2 ${clsInput}`}>
-                            {[1, 2, 4, 8].map((n) => <option key={n} value={n}>{n === 1 ? 'Não se repete' : `Semanalmente por ${n} semanas`}</option>)}
-                        </select>
-                    </label> : <section className={`space-y-3 rounded-xl border p-3 ${clsSubCard}`}>
+                    <section className={`space-y-3 rounded-xl border p-3 ${clsSubCard}`}>
                         <label className="flex items-center justify-between gap-3 text-sm">Recorrência
                             <select aria-label="Recorrência" value={modoRecorrencia} onChange={(e) => {
                                 setModoRecorrencia(e.target.value as RecorrenciaMapa['modo']);
@@ -747,15 +631,15 @@ export default function ModalNovoAgendamentoR4({
                                     onChange={(e) => setAteRecorrencia(e.target.value)} className={`rounded-lg border p-2 ${clsInput}`} />
                             </label>}
                         </>}
-                    </section>}
-                    {modo === 'aula' && !ehProfessor && modoRecorrencia === 'unica' && (
+                    </section>
+                    {!ehProfessor && modoRecorrencia === 'unica' && (
                         <label className="flex items-center gap-2 text-sm">
                             <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)}
                                 className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" />
                             Autorizar reserva sem cobertura se a aula for pré-paga
                         </label>
                     )}
-                    {modo === 'aula' && revisaoAtual && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`} aria-label="Revisão da recorrência">
+                    {revisaoAtual && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`} aria-label="Revisão da recorrência">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <strong>{revisaoAtual.livres.length} {revisaoAtual.livres.length === 1 ? 'data disponível' : 'datas disponíveis'}</strong>
                             <button type="button" disabled={salvando} className="text-xs underline transition-all duration-150 active:scale-[0.98]"
@@ -768,11 +652,6 @@ export default function ModalNovoAgendamentoR4({
                                 <li key={data + motivo}>{formatarDataBR(data)} · {motivo}</li>)}</ul>
                         </div>}
                     </section>}
-                    {excecaoAtual && !solicitado && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`}>
-                        <strong>Aulas afetadas</strong>
-                        <AulasAfetadas aulas={excecaoAtual.aulas} />
-                    </section>}
-                    {solicitado && <p role="status">Solicitação registrada. {somenteBloqueio ? 'Acompanhe a decisão em Pedidos de bloqueio, na sua agenda.' : 'Acompanhe a decisão no Mapa do Dia.'}</p>}
                     {erro && (
                         <p className="text-xs text-rose-400 bg-[#BE1E23]/15 border border-[#BE1E23]/40 rounded-xl px-3.5 py-2.5">
                             {erro}
@@ -787,24 +666,12 @@ export default function ModalNovoAgendamentoR4({
                         >{textoR4("Cancelar")}</button>
                         <button
                             type="submit"
-                            disabled={salvando || (modo === 'aula' && revisaoAtual?.livres.length === 0) || solicitado}
-                            className={`active:scale-[0.98] transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md px-5 py-2.5 rounded-xl text-xs font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-md ${
-                                modo === 'bloqueio'
-                                    ? 'bg-[#C24124] hover:bg-[#D14D30]'
-                                    : 'bg-[#0E7C86] hover:bg-[#118E99]'
-                            }`}
+                            disabled={salvando || revisaoAtual?.livres.length === 0}
+                            className="r4-acao inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold shadow-md transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]"
                         >
-                            {modo === 'bloqueio' ? (
-                                <Plus className="w-4 h-4" />
-                            ) : (
-                                <Check className="w-4 h-4" />
-                            )}
-                            {salvando
-                                ? textoR4("Salvando...")
-                                : modo === 'bloqueio'
-                                    ? excecaoAtual ? "Solicitar exceção" : textoR4("Salvar Bloqueio")
-                                    : modoRecorrencia === 'unica' ? textoR4("Criar Atendimento")
-                                        : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
+                            <Check className="size-4" />
+                            {salvando ? textoR4("Salvando...") : modoRecorrencia === 'unica' ? textoR4("Criar Atendimento")
+                                : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
                         </button>
                     </div>
                 </form>

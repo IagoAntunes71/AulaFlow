@@ -56,6 +56,7 @@ import {
 import styles from './MapaDia.module.css';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
+import ModalBloqueioR4 from './ModalBloqueioR4';
 import {
     AgendamentoAdmin,
     AlunoAdmin,
@@ -67,8 +68,6 @@ import {
     obterIniciais,
 } from './types';
 
-const HORAS_BLOQUEIO = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTOS_INICIO = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 function obterHojeISO() {
     return relogioBahia().data;
 }
@@ -278,17 +277,7 @@ export default function AbaMapaDia({
         bloqueio: BloqueioAdmin;
         professorNome: string;
     } | null>(null);
-    const [bloqueioEditando, setBloqueioEditando] = useState<{
-        id: number;
-        professorNome: string;
-        motivo: string;
-        descricao: string;
-        data: string;
-        hora: string;
-        minuto: string;
-        duracaoHoras: number;
-        duracaoMinutos: number;
-    } | null>(null);
+    const [bloqueioEditando, setBloqueioEditando] = useState<{ bloqueio: BloqueioAdmin; professorNome: string } | null>(null);
     const [salvandoBloqueio, setSalvandoBloqueio] = useState<boolean>(false);
 
     // Hover Card flutuante
@@ -576,26 +565,8 @@ export default function AbaMapaDia({
 
     function iniciarEdicaoBloqueio() {
         if (!bloqueioSelecionado) return;
-        const { bloqueio, professorNome } = bloqueioSelecionado;
-        const [hIni, mIni] = (bloqueio.hora_inicio || '08:00').split(':');
-        const inicio = horaParaMinutos(bloqueio.hora_inicio);
-        const fim = horaParaMinutos(bloqueio.hora_fim);
-        const duracaoTotal = Math.max(10, fim - inicio + (fim < inicio ? 1440 : 0));
-        const dHoras = Math.floor(duracaoTotal / 60);
-        const dMinutos = duracaoTotal % 60;
-
+        setBloqueioEditando(bloqueioSelecionado);
         setBloqueioSelecionado(null);
-        setBloqueioEditando({
-            id: bloqueio.id,
-            professorNome,
-            motivo: bloqueio.motivo || '',
-            descricao: bloqueio.descricao || '',
-            data: bloqueio.data,
-            hora: HORAS_BLOQUEIO.includes(hIni) ? hIni : '08',
-            minuto: MINUTOS_INICIO.includes(mIni) ? mIni : '00',
-            duracaoHoras: dHoras,
-            duracaoMinutos: dMinutos,
-        });
     }
 
     async function excluirBloqueioSelecionado() {
@@ -613,50 +584,6 @@ export default function AbaMapaDia({
             } else {
                 const resposta = await res.json().catch(() => null);
                 setErroBloqueio(resposta?.error || 'Não foi possível excluir o bloqueio.');
-            }
-        } catch {
-            setErroBloqueio('Falha na conexão. Tente novamente.');
-        } finally {
-            setSalvandoBloqueio(false);
-        }
-    }
-
-    async function salvarEdicaoBloqueio(e: React.FormEvent) {
-        e.preventDefault();
-        if (!bloqueioEditando) return;
-        const totalMinutos =
-            bloqueioEditando.duracaoHoras * 60 + bloqueioEditando.duracaoMinutos;
-        if (totalMinutos < 10 || totalMinutos > 840) {
-            setErroBloqueio('Escolha uma duração entre 10 minutos e 14 horas.');
-            return;
-        }
-        const inicio = horaParaMinutos(`${bloqueioEditando.hora}:${bloqueioEditando.minuto}`);
-        if (inicio + totalMinutos > 23 * 60 + 50) {
-            setErroBloqueio('O bloqueio editado precisa terminar até 23:50. Para cobrir o dia seguinte, crie outro bloqueio.');
-            return;
-        }
-
-        setErroBloqueio('');
-        setSalvandoBloqueio(true);
-        try {
-            const res = await fetch('/api/admin/bloqueios', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    id: bloqueioEditando.id,
-                    motivo: bloqueioEditando.motivo,
-                    descricao: bloqueioEditando.descricao,
-                    data: bloqueioEditando.data,
-                    hora_inicio: `${bloqueioEditando.hora}:${bloqueioEditando.minuto}`,
-                    duracao_minutos: totalMinutos,
-                }),
-            });
-            if (res.ok) {
-                setBloqueioEditando(null);
-                await onRecarregarDadosAction();
-            } else {
-                const resposta = await res.json().catch(() => null);
-                setErroBloqueio(resposta?.error || 'Não foi possível atualizar o bloqueio.');
             }
         } catch {
             setErroBloqueio('Falha na conexão. Tente novamente.');
@@ -814,10 +741,6 @@ export default function AbaMapaDia({
 
         setHoverCard({ aula, x, y });
     }
-
-    const duracaoTotalEdicaoBloqueio = bloqueioEditando
-        ? bloqueioEditando.duracaoHoras * 60 + bloqueioEditando.duracaoMinutos
-        : 0;
 
     function moverGrade(direcao: number) {
         const grade = scrollGradeRef.current;
@@ -1186,7 +1109,7 @@ export default function AbaMapaDia({
                     style={{ left: `${hoverCard.x}px`, top: `${hoverCard.y}px` }}
                     className={`fixed z-50 w-[300px] pointer-events-none border rounded-2xl p-4 shadow-2xl space-y-2.5 transition-opacity ${
                         escuro
-                            ? 'bg-[#151E32] border-[#334155] text-slate-100'
+                            ? 'bg-[#151B23] border-[#2D3846] text-stone-100'
                             : 'bg-white border-slate-200 text-slate-900'
                     }`}
                 >
@@ -1229,7 +1152,7 @@ export default function AbaMapaDia({
                         <p
                             className={`text-[11px] line-clamp-2 rounded-lg px-2.5 py-1.5 ${
                                 escuro
-                                    ? 'bg-[#0B0F19] text-slate-300'
+                                    ? 'bg-[#0E1319] text-stone-300'
                                     : 'bg-slate-100 text-slate-700'
                             }`}
                         >
@@ -1290,7 +1213,7 @@ export default function AbaMapaDia({
                                                     selecionada
                                                         ? 'border-[#0E7C86] bg-[#0E7C86]/10 text-[#0E7C86] dark:text-[#5EEAD4] font-bold ring-1 ring-[#0E7C86]'
                                                         : escuro
-                                                            ? 'border-[#334155] bg-[#0F172A] text-slate-200 hover:border-[#0E7C86]/60'
+                                                            ? 'border-[#26303D] bg-[#11161D] text-stone-200 hover:border-[#0E7C86]/60'
                                                             : 'border-slate-200 bg-white text-slate-800 hover:border-[#0E7C86]/60'
                                                 }`}
                                             >
@@ -1383,7 +1306,7 @@ export default function AbaMapaDia({
                                 <div
                                     className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
                                         escuro
-                                            ? 'bg-[#1e293b] text-slate-300'
+                                            ? 'bg-[#1D2530] text-stone-300'
                                             : 'bg-slate-100 text-slate-600'
                                     }`}
                                 >
@@ -1416,7 +1339,7 @@ export default function AbaMapaDia({
                             <p
                                 className={`text-xs rounded-xl px-3 py-2 border ${
                                     escuro
-                                        ? 'bg-[#0F172A] border-[#334155] text-slate-300'
+                                        ? 'bg-[#11161D] border-[#26303D] text-stone-300'
                                         : 'bg-slate-50 border-slate-200 text-slate-600'
                                 }`}
                             >
@@ -1435,7 +1358,7 @@ export default function AbaMapaDia({
                                 onClick={() => void excluirBloqueioSelecionado()}
                                 className={`py-2.5 px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer ${
                                     escuro
-                                        ? 'border-[#334155] bg-[#0F172A] text-rose-400 hover:bg-rose-500/15'
+                                        ? 'border-[#26303D] bg-[#11161D] text-rose-400 hover:bg-rose-500/15'
                                         : 'border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-300'
                                 }`}
                             >
@@ -1449,7 +1372,7 @@ export default function AbaMapaDia({
                                 onClick={iniciarEdicaoBloqueio}
                                 className={`py-2.5 px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer ${
                                     escuro
-                                        ? 'border-[#334155] bg-[#0F172A] text-slate-100 hover:border-[#0E7C86]'
+                                        ? 'border-[#26303D] bg-[#11161D] text-stone-100 hover:border-[#0E7C86]'
                                         : 'border-slate-200 bg-white text-slate-800 hover:border-[#0E7C86] hover:text-[#0E7C86]'
                                 }`}
                             >
@@ -1460,232 +1383,17 @@ export default function AbaMapaDia({
             )}
 
             {/* Modal de Edição de Bloqueio (Print 4: SALVAR BLOQUEIO) */}
-            {bloqueioEditando && (
-                <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-                    <form
-                        onSubmit={(e) => void salvarEdicaoBloqueio(e)}
-                        className={`border rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl ${clsCard}`}
-                    >
-                        {erroBloqueio && <p role="alert" className={styles.erro}>{erroBloqueio}</p>}
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <CalendarX className="w-5 h-5 text-[#0E7C86]" />
-                                <h3 className={`text-base font-extrabold ${clsTitulo}`}>{textoR4("Editar bloqueio")}</h3>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setBloqueioEditando(null)}
-                                className={`p-1 rounded-lg cursor-pointer ${clsSubtexto}`}
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
+            {bloqueioEditando && <ModalBloqueioR4 escuro={escuro}
+                bloqueio={bloqueioEditando.bloqueio} professorNome={bloqueioEditando.professorNome}
+                professorIdInicial={bloqueioEditando.bloqueio.professor_id ?? 0}
+                dataInicial={bloqueioEditando.bloqueio.data}
+                onFechar={() => setBloqueioEditando(null)} onSalvo={onRecarregarDadosAction} />}
 
-                        {/* Professor */}
-                        <div
-                            className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-xs font-bold ${
-                                escuro
-                                    ? 'bg-[#0F172A] border-[#334155] text-slate-200'
-                                    : 'bg-slate-50 border-slate-200 text-slate-800'
-                            }`}
-                        >
-                            <User className="w-4 h-4 text-[#0E7C86] shrink-0" />
-                            <span>{bloqueioEditando.professorNome}</span>
-                        </div>
-
-                        {/* Título do bloqueio */}
-                        <div
-                            className={`flex items-stretch rounded-xl border overflow-hidden ${
-                                escuro
-                                    ? 'bg-[#0F172A] border-[#334155]'
-                                    : 'bg-white border-slate-200'
-                            }`}
-                        >
-                            <span
-                                className={`px-3 flex items-center justify-center border-r ${
-                                    escuro
-                                        ? 'bg-amber-500/15 border-[#334155] text-amber-400'
-                                        : 'bg-orange-50 border-slate-200 text-orange-500'
-                                }`}
-                            >
-                                <Ban className="w-4 h-4" />
-                            </span>
-                            <input
-                                type="text"
-                                required
-                                value={bloqueioEditando.motivo}
-                                onChange={(e) =>
-                                    setBloqueioEditando({
-                                        ...bloqueioEditando,
-                                        motivo: e.target.value,
-                                    })
-                                }
-                                placeholder={textoR4("Título do bloqueio")}
-                                className={`w-full px-3 py-2.5 text-xs font-semibold focus:outline-none ${
-                                    escuro
-                                        ? 'bg-transparent text-slate-100'
-                                        : 'bg-transparent text-slate-900'
-                                }`}
-                            />
-                        </div>
-
-                        {/* Descrição do bloqueio */}
-                        <div
-                            className={`flex items-stretch rounded-xl border overflow-hidden ${
-                                escuro
-                                    ? 'bg-[#0F172A] border-[#334155]'
-                                    : 'bg-white border-slate-200'
-                            }`}
-                        >
-                            <span
-                                className={`px-3 pt-2.5 flex items-start justify-center border-r ${
-                                    escuro
-                                        ? 'bg-[#151E32] border-[#334155] text-slate-400'
-                                        : 'bg-slate-50 border-slate-200 text-slate-400'
-                                }`}
-                            >
-                                <AlignLeft className="w-4 h-4" />
-                            </span>
-                            <textarea
-                                rows={3}
-                                value={bloqueioEditando.descricao}
-                                onChange={(e) =>
-                                    setBloqueioEditando({
-                                        ...bloqueioEditando,
-                                        descricao: e.target.value,
-                                    })
-                                }
-                                placeholder={textoR4("Descrição do bloqueio")}
-                                className={`w-full px-3 py-2.5 text-xs focus:outline-none resize-none ${
-                                    escuro
-                                        ? 'bg-transparent text-slate-100'
-                                        : 'bg-transparent text-slate-900'
-                                }`}
-                            />
-                        </div>
-
-                        {/* Bloco Início e Duração */}
-                        <div
-                            className={`rounded-xl border p-3.5 space-y-3 ${
-                                escuro
-                                    ? 'bg-[#0F172A] border-[#334155]'
-                                    : 'bg-slate-50/80 border-slate-200'
-                            }`}
-                        >
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className={`text-xs font-bold w-16 ${clsSubtexto}`}>{textoR4("Início *")}</span>
-                                <input
-                                    type="date"
-                                    required
-                                    value={bloqueioEditando.data}
-                                    onChange={(e) =>
-                                        setBloqueioEditando({
-                                            ...bloqueioEditando,
-                                            data: e.target.value,
-                                        })
-                                    }
-                                    className={`border rounded-xl px-2.5 py-1.5 text-xs font-semibold ${clsInput}`}
-                                />
-                                <select
-                                    value={bloqueioEditando.hora}
-                                    onChange={(e) =>
-                                        setBloqueioEditando({
-                                            ...bloqueioEditando,
-                                            hora: e.target.value,
-                                        })
-                                    }
-                                    className={`border rounded-xl px-2 py-1.5 text-xs font-bold ${clsInput}`}
-                                >
-                                    {HORAS_BLOQUEIO.map((h) => (
-                                        <option key={h} value={h}>
-                                            {h}
-                                        </option>
-                                    ))}
-                                </select>
-                                <span className="font-bold">:</span>
-                                <select
-                                    value={bloqueioEditando.minuto}
-                                    onChange={(e) =>
-                                        setBloqueioEditando({
-                                            ...bloqueioEditando,
-                                            minuto: e.target.value,
-                                        })
-                                    }
-                                    className={`border rounded-xl px-2 py-1.5 text-xs font-bold ${clsInput}`}
-                                >
-                                    {MINUTOS_INICIO.map((m) => (
-                                        <option key={m} value={m}>
-                                            {m}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className={`text-xs font-bold w-16 ${clsSubtexto}`}>{textoR4("Duração *")}</span>
-                                <select
-                                    value={bloqueioEditando.duracaoHoras}
-                                    onChange={(e) =>
-                                        setBloqueioEditando({
-                                            ...bloqueioEditando,
-                                            duracaoHoras: Number(e.target.value),
-                                        })
-                                    }
-                                    className={`border rounded-xl px-2.5 py-1.5 text-xs font-bold ${clsInput}`}
-                                >
-                                    {Array.from({ length: Math.max(14, bloqueioEditando.duracaoHoras) + 1 }, (_, hr) => hr).map((hr) => (
-                                        <option key={hr} value={hr}>
-                                            {hr}
-                                        </option>
-                                    ))}
-                                </select>
-                                <span className={`text-xs ${clsSubtexto}`}>{textoR4("hr")}</span>
-
-                                <select
-                                    value={bloqueioEditando.duracaoMinutos}
-                                    onChange={(e) =>
-                                        setBloqueioEditando({
-                                            ...bloqueioEditando,
-                                            duracaoMinutos: Number(e.target.value),
-                                        })
-                                    }
-                                    className={`border rounded-xl px-2.5 py-1.5 text-xs font-bold ${clsInput}`}
-                                >
-                                    {MINUTOS_INICIO.map((m) => (
-                                        <option key={m} value={Number(m)}>
-                                            {Number(m)}
-                                        </option>
-                                    ))}
-                                </select>
-                                <span className={`text-xs ${clsSubtexto}`}>{textoR4("min")}</span>
-
-                                <span
-                                    className={`ml-auto px-3 py-1.5 rounded-lg text-xs font-extrabold ${
-                                        escuro
-                                            ? 'bg-[#1e293b] text-slate-200'
-                                            : 'bg-slate-200/80 text-slate-700'
-                                    }`}
-                                >
-                                    {duracaoTotalEdicaoBloqueio}
-                                </span>
-                            </div>
-                        </div>
-
-                        <button
-                            type="submit"
-                            disabled={salvandoBloqueio || duracaoTotalEdicaoBloqueio < 10}
-                            className="w-full py-3 rounded-xl bg-[#00A8B5] hover:bg-[#00929E] text-white text-xs font-extrabold uppercase tracking-wider shadow-sm transition cursor-pointer"
-                        >
-                            {salvandoBloqueio ? textoR4("Salvando...") : textoR4("SALVAR BLOQUEIO")}
-                        </button>
-                    </form>
-                </div>
-            )}
-
-            <ModalNovoAgendamentoR4
-                aberto={modalNovoAberto}
+            {modalNovoAberto && <ModalNovoAgendamentoR4
+                aberto
                 onFecharAction={() => setModalNovoAberto(false)}
                 modoInicial={modalNovoModo}
+                escuro={escuro}
                 roleUsuario={roleUsuario}
                 professorTravadoId={professorTravadoId}
                 unidadeInicialId={unidadeIdAtiva || professores.find((prof) => prof.id === modalProfInicial)?.unidade_id || 0}
@@ -1697,7 +1405,7 @@ export default function AbaMapaDia({
                 alunos={alunos}
                 onSucessoAction={onRecarregarDadosAction}
                 classes={classes}
-            />
+            />}
 
             <ModalDetalhesAulaR4
                 aula={aulaSelecionada}

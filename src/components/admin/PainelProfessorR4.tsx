@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Ban, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Clock3, Eye, EyeOff, Home, LogOut, MessageSquareText, Moon, Sun, UserRound } from 'lucide-react';
+import { Ban, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Clock3, Eye, EyeOff, Home, LogOut, MessageSquareText, Moon, Plus, Sun, UserRound } from 'lucide-react';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
@@ -9,8 +9,8 @@ import MetaFeedbackR4 from './MetaFeedbackR4';
 import CardFeedbackProfessorR4 from './CardFeedbackProfessorR4';
 import PerfilProfessorR4, { ConfirmarSaidaProfessorR4 } from './PerfilProfessorR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
-import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
-import ExcecoesBloqueioR4 from './ExcecoesBloqueioR4';
+import ModalBloqueioR4 from './ModalBloqueioR4';
+import BloqueiosProfessorR4 from './BloqueiosProfessorR4';
 import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, type BloqueioAdmin, type PerfilAdmin, type ProfessorAdmin, type UnidadeAdmin } from './types';
 import css from './PainelProfessorR4.module.css';
 
@@ -20,6 +20,7 @@ const real = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL'
 
 const abas = [
     { id: 'inicio', rotulo: 'Início', Icone: Home },
+    { id: 'bloqueios', rotulo: 'Bloqueios', Icone: Ban },
     { id: 'valores', rotulo: 'Valores', Icone: CircleDollarSign },
     { id: 'feedbacks', rotulo: 'Feedbacks', Icone: MessageSquareText },
     { id: 'perfil', rotulo: 'Perfil', Icone: UserRound },
@@ -79,8 +80,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const tituloFeedbacks = useRef<HTMLHeadingElement>(null);
     const [dia, setDia] = useState(hoje);
     const [diaBloqueio, setDiaBloqueio] = useState<string | null>(null);
-    const [pedidosAbertos, setPedidosAbertos] = useState(false);
-    const [revisaoPedidos, setRevisaoPedidos] = useState(0);
+    const [bloqueioEditando, setBloqueioEditando] = useState<BloqueioAdmin | null>(null);
     const [selecionada, setSelecionada] = useState<{ aula: AgendamentoAdmin; iniciarNoFeedback?: boolean } | null>(null);
     const [revisao, setRevisao] = useState(0);
     const [offset, setOffset] = useState(0);
@@ -99,7 +99,6 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     }
     const dataAtiva = dia.startsWith(mes) ? dia : inicioMes;
     const aulasDoDia = aulasPorDia.get(dataAtiva) ?? [];
-    const vinculo = professores.find((professor) => professor.id === perfil.professor_id);
     const diasBloqueados = new Set(bloqueios.map(({ data }) => data));
     const bloqueiosDoDia = [...new Map(bloqueios.filter(({ data }) => data === dataAtiva).map((bloqueio) => [
         JSON.stringify([bloqueio.hora_inicio, bloqueio.hora_fim, bloqueio.motivo, bloqueio.descricao, bloqueio.origem]),
@@ -165,18 +164,12 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
         await atualizar();
     }
 
-    async function atualizarBloqueio(resultado?: { data: string; solicitado: boolean }) {
-        if (!resultado) return;
-        if (resultado.solicitado) {
-            setPedidosAbertos(true);
-            setRevisaoPedidos((valor) => valor + 1);
-            return;
-        }
-        if (resultado.data.startsWith(mes)) {
-            setDia(resultado.data);
+    async function atualizarBloqueio(data: string) {
+        if (data.startsWith(mes)) {
+            setDia(data);
             await atualizar();
         } else {
-            mudarMes(resultado.data.slice(0, 7), resultado.data);
+            mudarMes(data.slice(0, 7), data);
         }
     }
 
@@ -216,7 +209,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                         {perfil.professor_id && <button type="button"
                             className={'inline-flex items-center gap-1.5 hover:brightness-110 hover:shadow-md ' + movimento}
                             onClick={() => setDiaBloqueio(dataAtiva < hoje ? hoje : dataAtiva)}>
-                            <Ban size={14} aria-hidden="true" /> Bloquear horário
+                            <Plus size={14} aria-hidden="true" /> Bloquear horário
                         </button>}
                     </div>
                 </div>
@@ -296,12 +289,6 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                 </div>
             </section>
 
-            {perfil.professor_id && <details open={pedidosAbertos}
-                onToggle={(e) => setPedidosAbertos(e.currentTarget.open)} className={css.agenda}>
-                <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold transition-colors duration-200 ease-in-out hover:bg-[var(--suave)]">Pedidos de bloqueio</summary>
-                {pedidosAbertos && <ExcecoesBloqueioR4 key={revisaoPedidos} podeDecidir={false} onAtualizar={atualizar} />}
-            </details>}
-
             <div className={css.resumos}>
                 <section aria-labelledby="feedback-professor">
                     <h2 id="feedback-professor">Meta de feedbacks</h2>
@@ -311,6 +298,11 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                 </section>
             </div>
         </div>}
+
+        {aba === 'bloqueios' && <BloqueiosProfessorR4 key={mes} mes={mes} bloqueios={bloqueios} escuro={escuro}
+            carregando={carregando} erro={erro} seletorMes={seletorMes}
+            onNovo={perfil.professor_id ? () => setDiaBloqueio(dataAtiva < hoje ? hoje : dataAtiva) : undefined}
+            onEditar={setBloqueioEditando} onAtualizar={atualizar} />}
 
         {aba === 'valores' && <section aria-labelledby="repasse-professor"
             className={`grid gap-5 ${entradaSecao} ${escuro ? 'text-slate-100' : 'text-slate-900'}`}>
@@ -454,29 +446,20 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
 
         <ConfirmarSaidaProfessorR4 dialogo={dialogoSaida} sair={sair} />
         <nav aria-label="Navegação do professor" className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--linha)] bg-[var(--r4-painel)] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_22px_rgba(0,0,0,0.09)]">
-            <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1 px-[max(0.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] py-1.5">
+            <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-[max(0.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] py-1.5">
                 {abas.map(({ id, rotulo, Icone }) => <li key={id}>
                     <button type="button" onClick={() => abrirAba(id)} aria-current={aba === id ? 'page' : undefined}
-                        className={`mx-auto flex min-h-12 w-full max-w-24 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1.5 text-[11px] leading-tight font-semibold text-[var(--muted)] hover:bg-[var(--suave)] aria-[current=page]:bg-[var(--r4-botao)] aria-[current=page]:text-[var(--r4-botao-texto)] ${movimento}`}>
+                        className={`mx-auto flex min-h-12 w-full min-w-0 max-w-24 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[11px] leading-tight whitespace-nowrap font-semibold text-[var(--muted)] hover:bg-[var(--suave)] aria-[current=page]:bg-[var(--r4-botao)] aria-[current=page]:text-[var(--r4-botao-texto)] ${movimento}`}>
                         <Icone size={20} aria-hidden="true" />
                         {rotulo}
                     </button>
                 </li>)}
             </ul>
         </nav>
-        {diaBloqueio && perfil.professor_id && <ModalNovoAgendamentoR4
-            aberto somenteBloqueio modoInicial="bloqueio" roleUsuario="professor"
-            professorTravadoId={perfil.professor_id} professorInicialId={perfil.professor_id}
-            unidadeInicialId={vinculo?.unidade_id ?? 0} dataInicial={diaBloqueio}
-            unidades={unidades} professores={professores} alunos={alunos}
-            onFecharAction={() => setDiaBloqueio(null)} onSucessoAction={atualizarBloqueio}
-            classes={{
-                clsCard: 'r4-painel',
-                clsSubCard: 'r4-painel-secundario',
-                clsInput: escuro ? 'border-slate-600 bg-[#151E32] text-slate-100 [color-scheme:dark]' : 'border-slate-300 bg-white text-slate-900',
-                clsTitulo: 'r4-texto',
-                clsSubtexto: 'r4-subtexto',
-            }} />}
+        {(diaBloqueio || bloqueioEditando) && perfil.professor_id && <ModalBloqueioR4
+            escuro={escuro} professorIdInicial={perfil.professor_id} professorNome={perfil.nome}
+            dataInicial={diaBloqueio ?? bloqueioEditando?.data ?? hoje} bloqueio={bloqueioEditando ?? undefined}
+            onFechar={() => { setDiaBloqueio(null); setBloqueioEditando(null); }} onSalvo={atualizarBloqueio} />}
         <ModalDetalhesAulaR4 aula={selecionada?.aula ?? null} iniciarNoFeedback={selecionada?.iniciarNoFeedback} roleUsuario="professor" unidades={unidades} professores={professores}
             alunos={alunos} escuro={escuro} onFecharAction={() => setSelecionada(null)} onAtualizadoAction={atualizarTudo} />
     </main>;

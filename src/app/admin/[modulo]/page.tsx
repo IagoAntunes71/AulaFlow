@@ -7,6 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function PaginaModulo({ params }: { params: Promise<{ modulo: string }> }) {
     const { modulo } = await params;
+    if (modulo === 'solicitacoes-bloqueio') redirect('/admin/mapa');
     const pagina = MODULOS_ADMIN.find((item) => item === modulo);
     if (!pagina) notFound();
     const sessao = await lerSessaoAdmin();

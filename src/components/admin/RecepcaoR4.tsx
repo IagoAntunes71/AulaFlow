@@ -453,9 +453,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             onSelecionar={(aula) => { setArquivoAberto(false); setEditor(aula); }} />}
         <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
             escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />
-        <ModalNovoAgendamentoR4 aberto={novo} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}
+        {novo && <ModalNovoAgendamentoR4 aberto escuro={escuro} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}
             unidadeInicialId={Number(filtros.unidade) || unidades[0]?.id || 0} professorInicialId={0}
             dataInicial={filtros.de || obterAgoraBahia().dataISO} horaInicial="08:00" professores={professores} alunos={alunos}
-            unidades={unidades} classes={classes} onFecharAction={() => setNovo(false)} onSucessoAction={atualizar} />
+            unidades={unidades} classes={classes} onFecharAction={() => setNovo(false)} onSucessoAction={atualizar} />}
     </div>;
 }

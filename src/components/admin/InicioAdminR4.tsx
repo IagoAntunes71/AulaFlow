@@ -15,7 +15,7 @@ type QuantidadesSemana = { total: number; marcadas: number; realizadas: number; 
 export type ResumoSemana = QuantidadesSemana & { inicio: string; fim: string; dias?: (QuantidadesSemana & { data: string })[] };
 
 const perfis = { admin: 'Administrador', atendimento: 'Atendimento', professor: 'Professor' };
-const atalhosOperacao = ['recepcao', 'solicitacoes-bloqueio', 'agendamentos', 'alunos', 'controle-alunos'];
+const atalhosOperacao = ['recepcao', 'agendamentos', 'alunos', 'controle-alunos'];
 const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const segmentos = [
     { id: 'realizadas', label: 'Realizadas' }, { id: 'marcadas', label: 'Agendadas' },
