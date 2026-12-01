@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Bell } from 'lucide-react';
+import { Bell, X } from 'lucide-react';
 
 async function inscricaoEquipe() {
     if (!('serviceWorker' in navigator)) return null;
@@ -125,7 +125,12 @@ export default function NotificacoesEquipeR4({ convidarNoLogin }: { convidarNoLo
                 <span className="r4-painel-secundario grid size-10 shrink-0 place-items-center rounded-xl">
                     <Bell size={20} aria-hidden="true" />
                 </span>
-                <h2 id={titulo} className="text-lg font-bold">{ativo ? 'Notificações da agenda' : 'Ativar notificações da agenda?'}</h2>
+                <h2 id={titulo} className="min-w-0 flex-1 text-lg font-bold" tabIndex={-1} autoFocus>
+                    {ativo ? 'Notificações da agenda' : 'Ativar notificações da agenda?'}
+                </h2>
+                {ativo && <button type="button" aria-label="Fechar notificações" disabled={ocupado}
+                    className={botao + ' grid size-11 shrink-0 place-items-center hover:bg-[var(--r4-base)]'}
+                    onClick={() => dialogo.current?.close()}><X size={18} aria-hidden="true" /></button>}
             </div>
             <p id={descricao} className="mb-4 text-sm">
                 {ativo ? 'Os avisos da agenda estão ativados neste aparelho.' : 'Receba avisos da sua agenda neste aparelho, mesmo quando o R4 Equipe estiver fechado.'}
@@ -134,15 +139,16 @@ export default function NotificacoesEquipeR4({ convidarNoLogin }: { convidarNoLo
                 No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador com suporte a notificações.
             </p>}
             {mensagem && <p role="status" className="mb-4 text-sm">{mensagem}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-                <button type="button" className={botao + ' border border-[var(--r4-borda)] hover:bg-black/5'} disabled={ocupado}
-                    onClick={() => dialogo.current?.close()}>{ativo ? 'Fechar' : 'Agora não'}</button>
-                {ativo && <button type="button" className={botao + ' border border-[var(--r4-borda)]'} disabled={ocupado}
-                    onClick={() => void executar('desativar')}>Desativar neste aparelho</button>}
-                {disponivel && <button type="button" className={botao + ' r4-acao hover:brightness-110 hover:shadow-md'} disabled={ocupado}
-                    onClick={() => void executar(ativo ? 'teste' : 'ativar')}>
+            <div className="grid gap-2">
+                {disponivel && <button type="button" className={botao + ' r4-acao min-h-11 w-full hover:brightness-110 hover:shadow-md'}
+                    disabled={ocupado} onClick={() => void executar(ativo ? 'teste' : 'ativar')}>
                     {ocupado ? 'Aguarde…' : ativo ? 'Enviar teste' : 'Ativar notificações'}
                 </button>}
+                {ativo
+                    ? <button type="button" className={botao + ' min-h-11 w-full text-rose-700 hover:bg-rose-500/10 [[data-tema=escuro]_&]:text-rose-300'}
+                        disabled={ocupado} onClick={() => void executar('desativar')}>Desativar neste aparelho</button>
+                    : <button type="button" className={botao + ' min-h-11 w-full border border-[var(--r4-borda)] hover:bg-[var(--r4-base)]'}
+                        disabled={ocupado} onClick={() => dialogo.current?.close()}>Agora não</button>}
             </div>
         </dialog>
     </>;

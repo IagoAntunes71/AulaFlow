@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { LISTA_STATUS_AULA_R4 } from '@/lib/agenda-status-r4';
 import { CORES_STATUS_R4 } from '@/lib/operacao-r4';
@@ -18,10 +18,25 @@ export default function SeletorStatusAulaR4({ valor, opcoes, cores, disabled, ro
     rotulo: string;
     onChange: (valor: string) => void;
 }) {
+    const detalhes = useRef<HTMLDetailsElement>(null);
+
+    useEffect(() => {
+        function fecharAoTocarFora(evento: PointerEvent) {
+            const seletor = detalhes.current;
+            if (seletor?.open && evento.target instanceof Node && !seletor.contains(evento.target)) {
+                seletor.open = false;
+            }
+        }
+
+        document.addEventListener('pointerdown', fecharAoTocarFora);
+        return () => document.removeEventListener('pointerdown', fecharAoTocarFora);
+    }, []);
+
     const ponto = (status: string) => ({ '--ponto-status': cores[status]?.cor || CORES_MAPA_R4[status] ||
         CORES_STATUS_R4[status] || 'var(--mudo)' }) as CSSProperties;
-    return <details className={css.statusDetalhe} onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+    return <details ref={detalhes} className={css.statusDetalhe} onBlur={(e) => {
+        // No toque, o botão pode receber o clique sem receber foco.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
     }} onKeyDown={(e) => {
         if (e.key === 'Escape' && e.currentTarget.open) {
             e.preventDefault();
@@ -37,7 +52,7 @@ export default function SeletorStatusAulaR4({ valor, opcoes, cores, disabled, ro
         </summary>
         <ul className={css.opcoesStatus + ' transition-all duration-150 ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0'}>
             {opcoes.map((item) => <li key={item.valor}><button type="button" style={ponto(item.valor)}
-                className="transition-colors duration-200 ease-in-out active:scale-[0.98]" aria-current={item.valor === valor} disabled={disabled}
+                className="touch-manipulation max-sm:min-h-11 transition-colors duration-200 ease-in-out active:scale-[0.98]" aria-current={item.valor === valor} disabled={disabled}
                 onClick={(e) => {
                     const seletor = e.currentTarget.closest('details');
                     if (seletor) seletor.open = false;
