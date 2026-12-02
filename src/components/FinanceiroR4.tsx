@@ -144,7 +144,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             onClick={() => selecionarAluno(item.id)}>{item.nome_aluno}</button>
                     </li>)}</ul>
                 </>}
-                {aluno > 0 && <>
+                {(familia || aluno > 0) && <>
                     {embutido ? <>
                         {dados && <ResumoCarteira  saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
                                                    aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
