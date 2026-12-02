@@ -5,7 +5,6 @@ import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { despacharPushDeAgendamento } from '@/lib/push-fila';
 import {
-    LIMITE_AGENDAMENTOS_SIMULTANEOS,
     buscarFamiliaPorTelefone,
     lerSessaoCliente,
 } from '@/lib/cliente-auth';
@@ -243,17 +242,6 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Selecione uma matéria disponível para o professor e a série do aluno.' }, { status: 400 });
         }
 
-        if (
-            !remarcarId && alunoSelecionado.agendamentos_futuros >= LIMITE_AGENDAMENTOS_SIMULTANEOS
-        ) {
-            return NextResponse.json(
-                {
-                    error: `Este aluno já possui ${LIMITE_AGENDAMENTOS_SIMULTANEOS} aulas futuras agendadas. Conclua ou cancele uma aula antes de marcar outra.`,
-                },
-                { status: 409 }
-            );
-        }
-
         const choqueAluno = (await sql`
       SELECT
         a.id,
@@ -422,10 +410,6 @@ export async function POST(req: NextRequest) {
                 ${alunoSelecionado.colegio_nome || null}, ${alunoSelecionado.serie || null},
                 ${responsavelFinal || null}, ${observacoes || null}, 'agendado', false, ${telefoneLink}, ${tokenHash}
               WHERE EXISTS (${livre})
-                AND (SELECT count(*) FROM agendamentos WHERE aluno_id = ${alunoId}
-                  AND excluido_em IS NULL AND status IN ('agendado','confirmado')
-                  AND ((data + coalesce(hora_inicio, horario)) AT TIME ZONE 'America/Bahia') > now())
-                  < ${LIMITE_AGENDAMENTOS_SIMULTANEOS}
               RETURNING id`;
         const [, , , inserido] = await sql.transaction([
             sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
@@ -435,7 +419,7 @@ export async function POST(req: NextRequest) {
         ]);
         const agendamentoId = inserido[0]?.id;
         if (!agendamentoId) return NextResponse.json({
-            error: remarcarId ? 'Remarcação indisponível. Confira o prazo e escolha um horário livre.' : 'Horário ocupado ou limite de aulas atingido.',
+            error: remarcarId ? 'Remarcação indisponível. Confira o prazo e escolha um horário livre.' : 'Horário ocupado. Escolha um horário livre.',
         }, { status: 409 });
 
         after(() => despacharPushDeAgendamento(prof.id));

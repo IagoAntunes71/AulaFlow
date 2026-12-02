@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
+import DetalhesAulaPortal from '@/components/portal/DetalhesAulaPortal';
 import FinanceiroR4 from '@/components/FinanceiroR4';
 import InstalacaoPwaR4 from '@/components/pwa/InstalacaoPwaR4';
 import AvatarProfessor from '@/components/agendamento/AvatarProfessor';
@@ -155,7 +156,6 @@ export default function PaginaAgendamentoReforco() {
   const [avisoOtp, setAvisoOtp] = useState<string | null>(null);
   const [cooldownOtpSegundos, setCooldownOtpSegundos] = useState<number>(0);
   const [enviandoCodigoOtp, setEnviandoCodigoOtp] = useState<boolean>(false);
-  const [limiteSimultaneo, setLimiteSimultaneo] = useState<number>(2);
 
   const [responsavelInput, setResponsavelInput] = useState<string>('');
   const [responsavelConfirmado, setResponsavelConfirmado] = useState<string>('');
@@ -170,6 +170,7 @@ export default function PaginaAgendamentoReforco() {
   const [seletorFilhosAberto, setSeletorFilhosAberto] = useState(false);
   const [agendaAluno, setAgendaAluno] = useState(0);
   const [agendaDia, setAgendaDia] = useState(() => obterAgoraBahia().dataISO);
+  const [aulaDetalhes, setAulaDetalhes] = useState<ProximaAula | null>(null);
   const [agendaSoDia, setAgendaSoDia] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [nomePerfil, setNomePerfil] = useState('');
@@ -491,9 +492,6 @@ export default function PaginaAgendamentoReforco() {
         }
 
         if (resSessao.ok && jsonSessao.autenticado && jsonSessao.telefone) {
-          if (jsonSessao.limiteSimultaneo) {
-            setLimiteSimultaneo(Number(jsonSessao.limiteSimultaneo));
-          }
           await carregarDadosFamiliaAutenticada(
               jsonSessao.telefone,
               unIni,
@@ -665,9 +663,6 @@ export default function PaginaAgendamentoReforco() {
         return;
       }
 
-      if (json.limiteSimultaneo) {
-        setLimiteSimultaneo(Number(json.limiteSimultaneo));
-      }
 
       await carregarDadosFamiliaAutenticada(telefonePendente);
       setPinInput('');
@@ -709,9 +704,6 @@ export default function PaginaAgendamentoReforco() {
         return;
       }
 
-      if (json.limiteSimultaneo) {
-        setLimiteSimultaneo(Number(json.limiteSimultaneo));
-      }
 
       await carregarDadosFamiliaAutenticada(telefonePendente);
       setPinInput('');
@@ -781,9 +773,6 @@ export default function PaginaAgendamentoReforco() {
         return;
       }
 
-      if (json.limiteSimultaneo) {
-        setLimiteSimultaneo(Number(json.limiteSimultaneo));
-      }
 
       await carregarDadosFamiliaAutenticada(telefonePendente);
       setPinInput('');
@@ -834,9 +823,6 @@ export default function PaginaAgendamentoReforco() {
         return;
       }
 
-      if (jsonConta.limiteSimultaneo) {
-        setLimiteSimultaneo(Number(jsonConta.limiteSimultaneo));
-      }
 
       setNovoAlunoNome('');
       setColegioOutroNome('');
@@ -1261,14 +1247,6 @@ export default function PaginaAgendamentoReforco() {
           !buscaProfessor.trim() ||
           p.nome.toLowerCase().includes(buscaProfessor.trim().toLowerCase())
   );
-
-  const aulasAtivasAlunoSelecionado = alunoAtivo
-      ? proximasAulas.filter(
-          (a) =>
-              a.aluno_nome.trim().toLowerCase() ===
-              alunoAtivo.nome_aluno.trim().toLowerCase()
-      ).length
-      : 0;
 
   const aulaDoFiltro = (aula: ProximaAula) => {
     if (alunos.length <= 1 || !agendaAluno || !alunos.some((aluno) => aluno.id === agendaAluno)) return true;
@@ -2376,16 +2354,20 @@ export default function PaginaAgendamentoReforco() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {aulasAgenda.length === 0 && <p className="text-sm">Nenhuma aula neste filtro.</p>}
                         {aulasAgenda.map((aula) => {
+                          const horarios = aula.horario.match(/\d{2}:\d{2}/g);
+                          const inicio = aula.hora_inicio?.slice(0, 5) || horarios?.[0] || '—';
+                          const fim = aula.hora_fim?.slice(0, 5) || horarios?.[1] || '—';
                           const realizada = aula.status === "realizado" || aula.status === "concluido";
                           const pedindoConfirmacao =
                               confirmandoCancelamentoId === aula.id;
 
                           return (
-                              <article key={aula.id} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-2.5">
-                                <div className="border-r border-slate-500/20 pr-1 pt-3 text-xs tabular-nums">
-                                  <strong className="block text-sm">{aula.hora_inicio || aula.horario.match(/\d{2}:\d{2}/)?.[0] || '—'}</strong>
-                                  {(aula.hora_fim || aula.horario.match(/\d{2}:\d{2}/g)?.[1]) && <span className={clsSubtexto}>{aula.hora_fim || aula.horario.match(/\d{2}:\d{2}/g)?.[1]}</span>}
-                                  {!agendaSoDia && <span className="mt-2 block text-[10px] opacity-80">{aula.data_formatada.slice(0, 5)}</span>}
+                              <article key={aula.id} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2.5">
+                                <div className="flex flex-col items-center border-r border-slate-500/20 pt-3 text-center leading-tight tabular-nums">
+                                  <strong className="text-base font-bold">{inicio}</strong>
+                                  <span className={`text-[11px] ${clsSubtexto}`}>às</span>
+                                  <strong className="text-base font-bold">{fim}</strong>
+                                  <time dateTime={aula.data} className={`mt-2 text-xs font-medium ${clsSubtexto}`}>{aula.data.slice(8, 10)}/{aula.data.slice(5, 7)}</time>
                                 </div>
                                 <div className={`grid gap-2 rounded-2xl border p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${escuro ? 'bg-[#151E32]' : 'bg-white'} ${aula.id === proximaAulaId ? 'border-sky-500/75 ring-1 ring-sky-500/20' : 'border-slate-500/25'}`}>
                                   <div className="flex flex-wrap items-start justify-between gap-1.5">
@@ -2394,6 +2376,8 @@ export default function PaginaAgendamentoReforco() {
                                   </div>
                                   <p className={`flex items-center gap-1.5 text-xs ${clsSubtexto}`}><MapPin size={14} className="shrink-0 text-sky-500" />{aula.unidade_nome}</p>
                                   <div className="flex items-center gap-2 text-xs font-medium"><span className="shrink-0 [&>span]:size-6 [&>span]:text-[9px]"><AvatarProfessor nome={aula.professor_nome} /></span>{aula.professor_nome}</div>
+                                  <button type="button" aria-haspopup="dialog" className={acaoPortal + " min-h-8 justify-self-start bg-sky-500/10 px-2.5 py-1 text-xs"}
+                                      onClick={() => setAulaDetalhes(aula)}>Detalhes</button>
                                   {aula.modelo_cobranca === 'pre_pago' && <p className="text-xs">
                                     {aula.cobertura_financeira === 'reservado' ? 'Pagamento coberto' : aula.cobertura_financeira === 'revisao' ? 'Pagamento em revisão' : 'Reserva sem cobertura'}
                                   </p>}
@@ -2456,7 +2440,6 @@ export default function PaginaAgendamentoReforco() {
 
                 {abaPortal === 'inicio' && alunoAtivo && (
                     <>
-                      <p className="text-xs">{aulasAtivasAlunoSelecionado}/{limiteSimultaneo} aulas ativas para o aluno selecionado</p>
                       {!sistemaAberto && (
                           <section className="rounded-2xl border border-[#C24124]/45 bg-[#C24124]/15 p-5 flex items-start gap-3">
                             <AlertCircle className="w-5 h-5 text-[#E07A5F] shrink-0 mt-0.5" />
@@ -2688,6 +2671,8 @@ export default function PaginaAgendamentoReforco() {
                 )}
               </>
         </div>
+
+        {aulaDetalhes && <DetalhesAulaPortal aula={aulaDetalhes} escuro={escuro} fechar={() => setAulaDetalhes(null)} />}
 
         {seletorFilhosAberto && <FolhaPortal titulo="Escolher aluno" fechar={() => setSeletorFilhosAberto(false)}>
           <div className="grid gap-2">
