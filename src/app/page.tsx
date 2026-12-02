@@ -2466,7 +2466,7 @@ export default function PaginaAgendamentoReforco() {
                     </section>
                 )}
 
-                {abaPortal === 'carteira' && (alunoAtivo ? <FinanceiroR4 key={alunoAtivo.id} familia embutido alunoInicial={alunoAtivo.id} escuro={escuro} onFechar={() => navegarPortal('inicio')} />
+                {abaPortal === 'carteira' && (alunoAtivo ? <FinanceiroR4 key={alunoAtivo.id} familia embutido alunoInicial={alunoAtivo.id} destinoCarteira={[alunoAtivo.nome_aluno, alunoAtivo.serie].filter(Boolean).join(' • ')} escuro={escuro} onFechar={() => navegarPortal('inicio')} />
                   : <p>Selecione um aluno para consultar a carteira.</p>)}
 
                 {abaPortal === 'inicio' && alunoAtivo && (

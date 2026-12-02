@@ -1,0 +1,49 @@
+'use client';
+
+import { useId, useRef, useState } from 'react';
+import { Eye, EyeOff, Wallet, Clock3 } from 'lucide-react';
+import { acaoPortal } from './NavegacaoPortal';
+
+export default function ResumoCarteira({ saldo, comprometido, quantidade, aberto, formatar, oculto, alternar, escuro }: {
+    saldo: number; comprometido: number; quantidade: number; aberto: number;
+    formatar: (valor: number) => string; oculto: boolean; alternar: () => void; escuro: boolean;
+}) {
+    const ref = useRef<HTMLDivElement>(null);
+    const id = useId();
+    const [pagina, setPagina] = useState(0);
+    return <div className="grid min-w-0 gap-1">
+        <div id={id} ref={ref} aria-label="Resumo da carteira" tabIndex={0}
+            onScroll={(e) => {
+                const { scrollLeft, clientWidth } = e.currentTarget;
+                if (clientWidth) setPagina(Math.min(1, Math.round(scrollLeft / clientWidth)));
+            }}
+            className="flex snap-x snap-mandatory gap-3 overflow-x-auto [scrollbar-width:none]">
+            <section className="relative grid min-h-44 w-full shrink-0 snap-start content-between rounded-3xl bg-linear-to-br from-[#38BDF8] to-[#0284C7] p-5 text-[#0B0F19]">
+                <div className="flex items-start justify-between gap-2">
+                    <div>
+                        <h3 className="flex items-center gap-2 text-sm font-semibold"><Wallet size={17} /> Créditos Disponíveis</h3>
+                        <p className="mt-2 text-3xl font-black tracking-tight tabular-nums">{formatar(saldo)}</p>
+                    </div>
+                    <button type="button" aria-label={oculto ? 'Exibir valores' : 'Ocultar valores'} className={acaoPortal + ' shrink-0 bg-white/20'} onClick={alternar}>
+                        {oculto ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                </div>
+                <p className="mt-4 border-t border-slate-950/20 pt-3 text-sm font-semibold">Comprometido <strong className="ml-1">{formatar(comprometido)}</strong></p>
+            </section>
+            <section className={`grid min-h-44 w-full shrink-0 snap-start content-between rounded-3xl border border-amber-500/40 p-5 ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}>
+                <h3 className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} className={escuro ? 'text-amber-300' : 'text-amber-700'} /> Aulas Pendentes (Pós-pago)</h3>
+                <p className="mt-2 text-3xl font-black tracking-tight tabular-nums">{formatar(aberto)}</p>
+                <p className="mt-3 text-sm">{quantidade} {quantidade === 1 ? 'aula em cobrança' : 'aulas em cobrança'} no mês</p>
+            </section>
+        </div>
+        <div className="flex justify-center" aria-label="Cartão do resumo">
+            {['Créditos disponíveis', 'Aulas pendentes'].map((nome, index) => <button key={nome} type="button" aria-label={nome} aria-controls={id}
+                aria-pressed={pagina === index} onClick={() => {
+                    const faixa = ref.current;
+                    faixa?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+                }} className="grid min-h-8 min-w-9 cursor-pointer place-items-center rounded-full transition-all duration-150 active:scale-[0.98]">
+                <span className={`h-2 rounded-full transition-all duration-200 motion-reduce:transition-none ${pagina === index ? 'w-5 bg-sky-500' : 'w-2 bg-slate-400'}`} />
+            </button>)}
+        </div>
+    </div>;
+}

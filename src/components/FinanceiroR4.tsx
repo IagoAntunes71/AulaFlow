@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Wallet, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
+import ResumoCarteira from './portal/ResumoCarteira';
+import { FolhaPortal } from './portal/NavegacaoPortal';
 import PacotesPixPortal from './portal/PacotesPixPortal';
 
 type Aluno = { id: number; nome_aluno: string };
@@ -28,8 +30,8 @@ const rotulos: Record<string, string> = {
 const ativa = ['agendado', 'confirmado', 'reservado', 'pendente', 'realizado', 'concluido', 'desmarcado_com_cobranca'];
 type AcaoFinanceira = { acao: string; titulo: string; id?: string | number; modelo?: string; valor?: number; aulas?: number[] };
 
-export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, embutido = false, onFechar }: {
-    familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; onFechar: () => void;
+export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, embutido = false, destinoCarteira, onFechar }: {
+    familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; destinoCarteira?: string; onFechar: () => void;
 }) {
     const [aluno, setAluno] = useState(alunoInicial);
     const [mes, setMes] = useState(() => hoje().slice(0, 7));
@@ -108,6 +110,22 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const pedeValor = operacao && ['baixar', 'reembolso', 'correcao'].includes(operacao.acao);
     const pedeMotivo = operacao && ['estornar', 'reembolso', 'correcao'].includes(operacao.acao);
     const pedeVencimento = !familia && operacao && ['solicitarPix', 'fecharMes'].includes(operacao.acao);
+    const [oculto, setOculto] = useState(false);
+    const [modalCarteira, setModalCarteira] = useState<'pacotes' | 'pendencias' | null>(null);
+    const [creditosTeste, setCreditosTeste] = useState(0);
+    const valorVisivel = (valor: number) => oculto ? 'R$ •••••' : reais(valor);
+    const pendencias = dados?.cobrancas.filter((c) => c.modelo === 'pos_pago' && c.estado === 'pendente') ?? [];
+    const quantidadePendente = dados?.aulas.filter((a) => a.modelo_cobranca === 'pos_pago' && a.em_cobranca).length ?? 0;
+    function mudarCompetencia(valor: string) {
+        if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(valor) || valor === mes || salvando) return;
+        setMes(valor); setDados(null); setOperacao(null); setSelecao([]);
+    }
+    function avancarMes(delta: number) {
+        const data = new Date(mes + '-01T12:00:00Z');
+        data.setUTCMonth(data.getUTCMonth() + delta);
+        mudarCompetencia(data.toISOString().slice(0, 7));
+    }
+    const superficie = escuro ? 'bg-[#151E32]' : 'bg-white';
     const conteudo = (
             <div className="space-y-4 p-4">
                 {erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
@@ -127,20 +145,40 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     </li>)}</ul>
                 </>}
                 {aluno > 0 && <>
-                    <div className="flex flex-wrap items-end gap-2">
+                    {embutido ? <>
+                        {dados && <ResumoCarteira saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
+                            quantidade={quantidadePendente} aberto={pendencias.reduce((soma, c) => soma + Number(c.valor_atual), 0)}
+                            formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
+                        <div className={`grid grid-cols-2 gap-2 rounded-2xl border border-slate-500/25 p-2 sm:grid-cols-3 ${superficie}`}>
+                            <button type="button" className={acao + ' r4-acao flex items-center justify-center gap-1 hover:brightness-110'}
+                                onClick={() => setModalCarteira('pacotes')}><Plus size={15} />Comprar Pacote</button>
+                            <button type="button" className={acao} onClick={() => setModalCarteira('pendencias')}>Pagar Pendências</button>
+                            <div className="col-span-2 flex items-center justify-center gap-1 sm:col-span-1">
+                                <button type="button" aria-label="Competência anterior" className={acao} disabled={salvando} onClick={() => avancarMes(-1)}><ChevronLeft size={16} /></button>
+                                <label className="relative grid min-h-10 min-w-24 place-items-center text-sm font-semibold capitalize focus-within:ring-2 focus-within:ring-sky-500/30">
+                                    {new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+                                        .format(new Date(mes + '-01T12:00:00Z')).replace('. de ', '/').replace(' de ', '/')}
+                                    <input aria-label="Competência" type="month" value={mes} disabled={salvando}
+                                        onChange={(e) => mudarCompetencia(e.target.value)}
+                                        className="absolute inset-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full" />
+                                </label>
+                                <button type="button" aria-label="Próxima competência" className={acao} disabled={salvando} onClick={() => avancarMes(1)}><ChevronRight size={16} /></button>
+                            </div>
+                        </div>
+                        {process.env.NODE_ENV === 'development' && creditosTeste > 0 && <p role="status" className="text-sm">Créditos de teste: {creditosTeste}</p>}
+                    </> : <div className="flex flex-wrap items-end gap-2">
                         {!familia && <button type="button" className={acao} disabled={salvando} onClick={() => selecionarAluno(0)}>Trocar aluno</button>}
                         <label className="grid gap-1 text-sm">Competência
                             <input type="month" required className={campo} value={mes} disabled={salvando}
                                 onChange={(e) => { if (e.target.value) { setMes(e.target.value); setDados(null); setOperacao(null); setSelecao([]); } }} />
                         </label>
-                    </div>
+                    </div>}
                     {dados ? <>
-                        <section className="grid gap-2 rounded-xl bg-sky-500/10 p-3 text-sm sm:grid-cols-3" aria-label="Resumo de crédito">
-                            <p>{embutido ? "Créditos de aulas disponíveis" : "Disponível"} <strong className="block text-lg">{reais(dados.carteira.saldo)}</strong></p>
+                        {!embutido && <section className="grid gap-2 rounded-xl bg-sky-500/10 p-3 text-sm sm:grid-cols-3" aria-label="Resumo de crédito">
+                            <p>Disponível <strong className="block text-lg">{reais(dados.carteira.saldo)}</strong></p>
                             <p>Comprometido <strong className="block text-lg">{reais(dados.carteira.comprometido)}</strong></p>
-                            <p>{embutido ? "Aulas pendentes de pagamento" : "Consumido"} <strong className="block text-lg">{embutido ? dados.aulas.filter((aula) => aula.em_cobranca).length : reais(dados.carteira.consumido)}</strong></p>
-                        </section>
-                        {embutido && <PacotesPixPortal />}
+                            <p>Consumido <strong className="block text-lg">{reais(dados.carteira.consumido)}</strong></p>
+                        </section>}
                         {dados.carteira.modelo_cobranca === 'pre_pago' && Number(dados.carteira.saldo) < 10000 &&
                             <p className="text-sm">Saldo disponível abaixo de {reais(10000)}.</p>}
                         {!familia && <div className="flex flex-wrap gap-2">
@@ -162,9 +200,32 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                         </ul>}
                         <section className="space-y-2"><h3 className="font-semibold">{familia ? "Aulas e pendências de pagamento" : "Aulas do mês"}</h3>
                             {!dados.aulas.length && <p className="text-sm">Nenhuma aula nesta competência.</p>}
-                            <ul className="divide-y divide-slate-500/20">{dados.aulas.map((aula) => {
+                            <ul className={embutido ? "grid gap-2" : "divide-y divide-slate-500/20"}>{dados.aulas.map((aula) => {
                                 const pre = aula.modelo_cobranca === 'pre_pago';
                                 const elegivel = pre && !aula.cobertura && !aula.em_cobranca && ativa.includes(aula.status || 'confirmado');
+                                if (embutido) {
+                                    const status = aula.em_cobranca ? 'Pendente' : aula.cobertura === 'consumido' ? 'Pago'
+                                        : aula.cobertura ? rotulos[aula.cobertura] : elegivel ? 'Sem cobertura'
+                                        : rotulos[aula.status] || (ativa.includes(aula.status || 'confirmado') ? 'Agendada' : 'Sem cobrança confirmada');
+                                    return <li key={aula.id} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-slate-500/25 p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${superficie}`}>
+                                        <span className="grid size-9 place-items-center rounded-xl bg-sky-500/15 text-sky-500"><BookOpen size={17} aria-hidden="true" /></span>
+                                        <div className="min-w-0">
+                                            <p className="break-words text-sm font-bold">{aula.materia}</p>
+                                            <p className="text-xs opacity-80">{dataBR(aula.data)} · {rotulos[aula.modelo_cobranca]}</p>
+                                            {elegivel && <label className="mt-1 flex items-center gap-1 text-xs">
+                                                <input type="checkbox" className={foco} checked={selecao.includes(aula.id)}
+                                                    onChange={(e) => setSelecao((ids) => e.target.checked ? [...ids, aula.id] : ids.filter((id) => id !== aula.id))} />
+                                                Selecionar para Pix
+                                            </label>}
+                                        </div>
+                                        <div className="grid justify-items-end gap-1 text-right">
+                                            <strong className="whitespace-nowrap text-sm">{valorVisivel(aula.valor ?? aula.avulso)}</strong>
+                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${aula.em_cobranca
+                                                ? escuro ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-100 text-amber-800'
+                                                : status === 'Pago' ? escuro ? 'bg-emerald-400/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800' : 'bg-slate-500/15'}`}>• {status}</span>
+                                        </div>
+                                    </li>;
+                                }
                                 return <li key={aula.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                                     <label className="flex items-center gap-2">
                                         {elegivel && <input className={foco} type="checkbox" checked={selecao.includes(aula.id)}
@@ -181,7 +242,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             })}</ul>
                             {selecionadas.length > 0 && <button type="button" className={acao + ' bg-sky-700 text-white hover:brightness-110'}
                                 onClick={() => setOperacao({ acao: 'solicitarPix', titulo: 'Solicitar pagamento Pix', aulas: selecao, valor: total })}>
-                                Regularizar com Pix · {reais(total)}{percentual < 100 ? ' · ' + (100 - percentual) + '% de desconto' : ''}
+                                Regularizar com Pix · {valorVisivel(total)}{percentual < 100 ? ' · ' + (100 - percentual) + '% de desconto' : ''}
                             </button>}
                         </section>
                         <section className="space-y-2"><h3 className="font-semibold">Cobranças e solicitações Pix</h3>
@@ -189,7 +250,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             {dados.chavePix && <p className="break-all rounded-lg bg-sky-500/10 p-2 text-sm"><strong>Chave Pix</strong> {dados.chavePix}</p>}
                             {dados.cobrancas.map((c) => <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-500/25 p-3 text-sm">
                                 <strong>{rotulos[c.modelo]} #{c.id}</strong>
-                                <span>{rotulos[c.estado]} · {reais(c.valor_atual)} · Vence em {dataBR(c.vencimento)}</span>
+                                <span>{rotulos[c.estado]} · {valorVisivel(c.valor_atual)} · Vence em {dataBR(c.vencimento)}</span>
                                 {Number(c.valor_atual) !== Number(c.total) && <span>Preço avulso após o vencimento</span>}
                                 {!familia && c.estado === 'pendente' && <>
                                     <button type="button" className={acao} onClick={() => setOperacao({ acao: 'baixar', titulo: 'Confirmar pagamento conferido', id: c.id, valor: c.valor_atual })}>Dar baixa</button>
@@ -201,7 +262,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">{embutido ? "Histórico de créditos" : "Extrato recente"}</summary>
                             {!dados.movimentos.length && <p className="pt-2 text-sm">Nenhum movimento registrado.</p>}
                             {dados.movimentos.map((m) => <p key={m.id} className="py-1 text-sm">
-                                {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {reais(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
+                                {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {valorVisivel(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
                             </p>)}
                         </details>
                     </> : !erro && <p role="status">Carregando financeiro…</p>}
@@ -210,7 +271,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     className="sticky bottom-0 grid gap-2 rounded-xl border border-slate-500/35 bg-[var(--r4-painel,#fff)] p-3 shadow-lg">
                     <h3 className="font-semibold">{operacao.titulo}</h3>
                     {operacao.modelo && <p className="text-sm">Novo padrão do aluno · {rotulos[operacao.modelo]}</p>}
-                    {operacao.valor !== undefined && !pedeValor && operacao.acao !== 'cobrir' && <p className="text-sm">Valor {reais(operacao.valor)}</p>}
+                    {operacao.valor !== undefined && !pedeValor && operacao.acao !== 'cobrir' && <p className="text-sm">Valor {valorVisivel(operacao.valor)}</p>}
                     {pedeVencimento && <label className="grid gap-1 text-sm">Vencimento<input className={campo} name="vencimento" type="date" min={hoje()} defaultValue={hoje()} required /></label>}
                     {familia && operacao.acao === 'solicitarPix' && <p className="text-sm">O desconto fica válido até o fim de hoje.</p>}
                     {pedeValor && <>
@@ -237,7 +298,31 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </form>}
             </div>
     );
-    if (embutido) return <section className="r4-painel rounded-2xl border"><h2 className="px-4 pt-4 text-lg font-bold">Carteira</h2>{conteudo}</section>;
+    if (embutido) return <section className="grid min-w-0 gap-2">
+        <h2 className="px-4 pt-2 text-lg font-bold">Carteira</h2>
+        {conteudo}
+        {modalCarteira === 'pacotes' && <PacotesPixPortal destino={destinoCarteira || 'Aluno ativo'} formatar={valorVisivel}
+            fechar={() => setModalCarteira(null)} onCreditoTeste={(aulas) => setCreditosTeste((saldo) => saldo + aulas)} />}
+        {modalCarteira === 'pendencias' && <FolhaPortal titulo="Pagar Pendências" fechar={() => setModalCarteira(null)}>
+            {!dados ? <p role="status">Dados da competência indisponíveis.</p> : !pendencias.length
+                ? <p>Nenhuma cobrança pós-paga pendente nesta competência.</p>
+                : <div className="grid gap-3">
+                    {pendencias.map((c) => <div key={c.id} className="rounded-xl border border-slate-500/30 p-3 text-sm">
+                        <strong>Cobrança #{c.id} · {valorVisivel(c.valor_atual)}</strong>
+                        <p>Vencimento: {dataBR(c.vencimento)}</p>
+                    </div>)}
+                    {dados.chavePix ? <div className="grid gap-2 rounded-xl bg-sky-500/10 p-3 text-sm">
+                        <p className="break-all"><strong>Chave Pix</strong> · {dados.chavePix}</p>
+                        <p>A confirmação segue a conferência do pagamento pela R4.</p>
+                        <button type="button" className={acao} onClick={async () => {
+                            try { await navigator.clipboard.writeText(dados.chavePix!); setAviso('Chave Pix copiada.'); }
+                            catch { setAviso('Não foi possível copiar a chave Pix.'); }
+                        }}>Copiar chave Pix</button>
+                        {aviso && <p role="status">{aviso}</p>}
+                    </div> : <p className="text-sm">Consulte a secretaria para obter os dados de pagamento.</p>}
+                </div>}
+        </FolhaPortal>}
+    </section>;
     return (
         <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
             onCancel={(e) => { e.preventDefault(); if (salvando) return; if (operacao) setOperacao(null); else onFechar(); }}

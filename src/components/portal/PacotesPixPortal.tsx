@@ -1,44 +1,66 @@
 'use client';
-import { useState } from 'react';
-import { QrCode } from 'lucide-react';
-import { acaoPortal, FolhaPortal } from './NavegacaoPortal';
-import { pacotesPix } from '@/services/pixWalletService';
 
-export default function PacotesPixPortal() {
+import { useRef, useState } from 'react';
+import { QrCode, Wallet } from 'lucide-react';
+import { acaoPortal, FolhaPortal } from './NavegacaoPortal';
+import { acompanharPix, cotarPacoteDemo, pacotesPix, type PixWalletService } from '@/services/pixWalletService';
+
+export default function PacotesPixPortal({ destino, fechar, formatar, onCreditoTeste }: {
+    destino: string; fechar: () => void; formatar: (valor: number) => string; onCreditoTeste: (aulas: number) => void;
+}) {
     const [pacote, setPacote] = useState(pacotesPix[0]);
-    const [aberto, setAberto] = useState(false);
-    const [creditosTeste, setCreditosTeste] = useState(0);
+    const [pagamento, setPagamento] = useState(false);
     const [aprovado, setAprovado] = useState(false);
-    const [copiado, setCopiado] = useState(false);
-    const desenvolvimento = process.env.NODE_ENV === 'development';
-    const codigoTeste = 'R4-PIX-DEMOSTRACAO-' + pacote.aulas;
-    return <section className="grid gap-3 rounded-2xl border border-slate-500/30 p-4">
-        <h3 className="font-bold">Comprar Pacote de Aulas (Pix)</h3>
-        <div className="grid grid-cols-2 gap-2">
-            {pacotesPix.map((item) => <button key={item.aulas} type="button" aria-pressed={pacote.aulas === item.aulas}
-                className={acaoPortal + ' aria-pressed:bg-sky-500/15'} onClick={() => setPacote(item)}>{item.titulo}</button>)}
-        </div>
-        {desenvolvimento && creditosTeste > 0 && <p role="status" className="text-sm">Créditos de teste disponíveis: {creditosTeste}</p>}
-        <button type="button" className={acaoPortal + ' r4-acao hover:brightness-110'} onClick={() => {
-            setAprovado(false); setCopiado(false); setAberto(true);
-        }}>Gerar Pix</button>
-        {aberto && <FolhaPortal titulo={pacote.titulo} fechar={() => setAberto(false)}>
-            <div className="grid gap-3">
-                <p className="text-sm">{desenvolvimento ? 'Valor demonstrativo: R$ 0,00' : 'Valor disponível após a integração do Pix.'}</p>
-                <div className="mx-auto grid size-28 place-items-center rounded-xl border border-dashed border-slate-500/50">
-                    <QrCode aria-hidden="true" size={64} />
-                    <span className="sr-only">Espaço reservado para o QR Code</span>
-                </div>
-                <p className="text-sm"><strong>Pix Copia e Cola</strong><br />{desenvolvimento ? codigoTeste : 'Indisponível até a ativação do gateway.'}</p>
-                <button type="button" disabled={!desenvolvimento} className={acaoPortal + ' disabled:opacity-50'} onClick={async () => {
-                    try { await navigator.clipboard.writeText(codigoTeste); setCopiado(true); } catch { setCopiado(false); }
-                }}>{copiado ? 'Copiado' : 'Copiar código'}</button>
-                <p role="status" className="text-sm">{aprovado ? 'Pagamento de teste aprovado.' : desenvolvimento ? 'Aguardando confirmação do pagamento… (simulação)' : 'Prévia. Nenhuma cobrança foi gerada.'}</p>
-                {desenvolvimento && <button type="button" disabled={aprovado} className={acaoPortal + ' disabled:opacity-50'} onClick={() => {
-                    if (aprovado) return;
-                    setAprovado(true); setCreditosTeste((total) => total + pacote.aulas);
-                }}>Simular Aprovação Pix</button>}
+    const [copia, setCopia] = useState('');
+    const simulacaoConfirmada = useRef(false);
+    const dev = process.env.NODE_ENV === 'development';
+    const codigo = 'R4-PIX-DEMOSTRACAO-' + pacote.aulas;
+    const { unitario, total, economia } = cotarPacoteDemo(pacote.aulas);
+    async function simularAprovacao() {
+        if (!dev || simulacaoConfirmada.current) return;
+        simulacaoConfirmada.current = true;
+        const simulador: PixWalletService = {
+            criarCobranca: async () => ({ id: codigo, brCode: codigo, qrImageUrl: '', valorCentavos: total }),
+            consultarStatus: async () => 'aprovado',
+        };
+        const cobranca = await simulador.criarCobranca(0, pacote);
+        const status = await acompanharPix(simulador, cobranca.id, new AbortController().signal,
+            () => onCreditoTeste(pacote.aulas));
+        setAprovado(status === 'aprovado');
+    }
+    return <FolhaPortal titulo="Comprar Créditos via Pix" fechar={fechar}>
+        <div className="grid gap-4">
+            <div className="flex items-center gap-3 rounded-xl border border-slate-500/30 p-3">
+                <Wallet size={20} className="shrink-0 text-sky-500" />
+                <div><p className="text-xs">Carteira de destino</p><strong className="text-sm">{destino}</strong></div>
             </div>
-        </FolhaPortal>}
-    </section>;
+            <div className="rounded-2xl bg-sky-500/10 p-4 text-center">
+                <p className="text-xs">Valor ilustrativo</p>
+                <strong className="block text-3xl font-black tabular-nums">{formatar(total)}</strong>
+                <p className="text-sm">{pacote.aulas} {pacote.aulas === 1 ? 'aula' : 'aulas'} · {formatar(unitario)} por aula</p>
+                {economia > 0 && <p className="mt-1 text-xs">Economia ilustrativa de {formatar(economia)}</p>}
+            </div>
+            {!pagamento ? <>
+                <div role="group" aria-label="Pacote de aulas" className="grid grid-cols-2 gap-2">
+                    {pacotesPix.map((item) => <button key={item.aulas} type="button" aria-pressed={pacote.aulas === item.aulas}
+                        className={acaoPortal + ' transition-colors duration-200 aria-pressed:border-sky-500 aria-pressed:bg-sky-500/15'}
+                        onClick={() => setPacote(item)}>{item.titulo}</button>)}
+                </div>
+                <button type="button" className={acaoPortal + ' r4-acao hover:brightness-110'} onClick={() => setPagamento(true)}>Gerar QR Code Pix</button>
+            </> : <>
+                <div className="mx-auto grid size-28 place-items-center rounded-xl border border-dashed border-slate-500/60">
+                    <QrCode aria-label="QR Code ilustrativo" size={64} />
+                </div>
+                <p role="status" className="text-sm">{aprovado ? 'Pagamento de teste aprovado.' : dev ? 'Aguardando confirmação do pagamento de teste…' : 'Prévia do Pix. A emissão ainda depende do gateway.'}</p>
+                {dev && <code className="break-all text-xs">{codigo}</code>}
+                <button type="button" disabled={!dev} className={acaoPortal + ' disabled:opacity-50'} onClick={async () => {
+                    try { await navigator.clipboard.writeText(codigo); setCopia('Código copiado.'); }
+                    catch { setCopia('Não foi possível copiar o código.'); }
+                }}>Pix Copia e Cola</button>
+                {copia && <p role="status" className="text-xs">{copia}</p>}
+                {dev && <button type="button" disabled={aprovado} className={acaoPortal + ' disabled:opacity-50'} onClick={() => void simularAprovacao()}>Simular Aprovação Pix</button>}
+                <button type="button" className={acaoPortal} onClick={() => { setPagamento(false); simulacaoConfirmada.current = false; setAprovado(false); setCopia(''); }}>Voltar aos pacotes</button>
+            </>}
+        </div>
+    </FolhaPortal>;
 }

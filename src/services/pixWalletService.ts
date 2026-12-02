@@ -26,3 +26,11 @@ export async function acompanharPix(servico: PixWalletService, id: string, signa
 export const pacotesPix: PacotePix[] = [1, 4, 8, 12].map((aulas) => ({
     aulas, titulo: aulas === 1 ? 'Aula Avulsa' : 'Pacote ' + aulas + ' Aulas',
 }));
+
+/** Cotação ilustrativa da prévia. A cobrança real deve receber preço e descontos do servidor. */
+export function cotarPacoteDemo(aulas: number) {
+    const avulso = 20000;
+    const desconto = aulas >= 8 ? 15 : aulas >= 4 ? 10 : 0;
+    const unitario = avulso * (100 - desconto) / 100;
+    return { unitario, total: unitario * aulas, economia: (avulso - unitario) * aulas };
+}
