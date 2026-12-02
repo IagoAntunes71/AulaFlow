@@ -130,7 +130,7 @@ export function OpcoesPerfilPortal({ opcoes, escuro }: {
     </section>
     <footer className="grid justify-items-center gap-2 px-2 pb-3 text-center">
       {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer"
-        className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-500/60 bg-[#151E32] px-4 text-sm font-bold text-white hover:border-pink-400 active:border-amber-400 hover:shadow-[0_0_16px_rgba(244,114,182,0.4)] active:shadow-[0_0_16px_rgba(251,191,36,0.4)] ${interacao}`}>
+        className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-500/60 bg-[#151E32] px-4 text-sm font-bold text-white hover:border-pink-400 active:border-pink-400 hover:shadow-[0_0_16px_rgba(244,114,182,0.4)] active:shadow-[0_0_16px_rgba(244,114,182,0.4)]] ${interacao}`}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
              fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
           <rect x="3" y="3" width="18" height="18" rx="5" />
