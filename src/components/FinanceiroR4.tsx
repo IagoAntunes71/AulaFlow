@@ -7,12 +7,12 @@ import { FolhaPortal } from './portal/NavegacaoPortal';
 import PacotesPixPortal from './portal/PacotesPixPortal';
 
 type Aluno = { id: number; nome_aluno: string };
-type Aula = { id: number; data: string; materia: string; status: string; modelo_cobranca: string;
+type Aula = { id: number; aluno_id: number; aluno_nome?: string; data: string; materia: string; status: string; modelo_cobranca: string;
     cobertura: 'reservado' | 'consumido' | 'revisao' | null; valor: number | null; avulso: number; em_cobranca: boolean };
 type Cobranca = { id: string; modelo: string; estado: string; vencimento: string; total: number; valor_atual: number };
 type Movimento = { id: string; tipo: string; valor: number; aula_id: number | null; criado_em: string; operador?: string; nota?: string };
 type Aviso = { id: string; aula_id: number; mensagem: string; aluno_id?: number; nome_aluno?: string };
-type Painel = { carteira: { modelo_cobranca: string; saldo: number; comprometido: number; consumido: number };
+type Painel = { pacoteAvulso: number; carteira: { modelo_cobranca: string; saldo: number; comprometido: number; consumido: number };
     aulas: Aula[]; cobrancas: Cobranca[]; movimentos: Movimento[]; avisos: Aviso[]; reposicoes: { id: string; valor: number; aula_id: number }[]; admin: boolean; chavePix?: string };
 
 const reais = (centavos: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100);
@@ -55,13 +55,13 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 const json = await res.json();
                 if (!res.ok) throw new Error(json.error);
                 if (controle.signal.aborted) return;
-                if (aluno) setDados(json);
+                if (familia || aluno) setDados(json);
                 else { setAlunos(json.alunos); setRecentes(json.recentes); }
                 setErro('');
             } catch (falha) {
                 if (!controle.signal.aborted) setErro(falha instanceof Error ? falha.message : 'Falha de conexão.');
             }
-        }, aluno ? 0 : 200);
+        }, familia || aluno ? 0 : 200);
         return () => { clearTimeout(timer); controle.abort(); };
     }, [aluno, mes, familia, busca, revisao]);
 
@@ -88,7 +88,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
             const res = await fetch('/api/financeiro-r4', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    ...operacao, aluno, familia, mes, vencimento: campos.get('vencimento'),
+                    ...operacao, aluno: familia ? selecionadas[0]?.aluno_id : aluno, familia, mes, vencimento: campos.get('vencimento'),
                     valor: campos.has('valor') ? Math.round(Number(quantia) * 100) : undefined,
                     reposicao: campos.get('reposicao'), nota: campos.get('nota'), referencia: campos.get('referencia'), dataPagamento: campos.get('dataPagamento'),
                 }),
@@ -146,7 +146,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </>}
                 {aluno > 0 && <>
                     {embutido ? <>
-                        {dados && <ResumoCarteira saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
+                        {dados && <ResumoCarteira  saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
+                                                   aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
                             quantidade={quantidadePendente} aberto={pendencias.reduce((soma, c) => soma + Number(c.valor_atual), 0)}
                             formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
                         <div className={`grid grid-cols-2 gap-2 rounded-2xl border border-slate-500/25 p-2 sm:grid-cols-3 ${superficie}`}>
@@ -165,7 +166,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                 <button type="button" aria-label="Próxima competência" className={acao} disabled={salvando} onClick={() => avancarMes(1)}><ChevronRight size={16} /></button>
                             </div>
                         </div>
-                        {process.env.NODE_ENV === 'development' && creditosTeste > 0 && <p role="status" className="text-sm">Créditos de teste: {creditosTeste}</p>}
+                        {process.env.NODE_ENV === 'development' && creditosTeste > 0 && <p role="status" className="text-sm">Créditos de teste da família: {reais(creditosTeste)}</p>}
                     </> : <div className="flex flex-wrap items-end gap-2">
                         {!familia && <button type="button" className={acao} disabled={salvando} onClick={() => selecionarAluno(0)}>Trocar aluno</button>}
                         <label className="grid gap-1 text-sm">Competência
@@ -212,8 +213,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                         <div className="min-w-0">
                                             <p className="break-words text-sm font-bold">{aula.materia}</p>
                                             <p className="text-xs opacity-80">{dataBR(aula.data)} · {rotulos[aula.modelo_cobranca]}</p>
+                                            {familia && aula.aluno_nome && <span className="mt-1 inline-flex rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px]">{aula.aluno_nome}</span>}
                                             {elegivel && <label className="mt-1 flex items-center gap-1 text-xs">
-                                                <input type="checkbox" className={foco} checked={selecao.includes(aula.id)}
+                                                <input type="checkbox" className={foco} checked={selecao.includes(aula.id)} disabled={familia && selecionadas.some((item) => item.aluno_id !== aula.aluno_id)}
                                                     onChange={(e) => setSelecao((ids) => e.target.checked ? [...ids, aula.id] : ids.filter((id) => id !== aula.id))} />
                                                 Selecionar para Pix
                                             </label>}
@@ -301,8 +303,10 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     if (embutido) return <section className="grid min-w-0 gap-2">
         <h2 className="px-4 pt-2 text-lg font-bold">Carteira</h2>
         {conteudo}
-        {modalCarteira === 'pacotes' && <PacotesPixPortal destino={destinoCarteira || 'Aluno ativo'} formatar={valorVisivel}
-            fechar={() => setModalCarteira(null)} onCreditoTeste={(aulas) => setCreditosTeste((saldo) => saldo + aulas)} />}
+        {modalCarteira === 'pacotes' && dados && <PacotesPixPortal destino={destinoCarteira || 'Responsável'} formatar={reais}
+            avulso={dados.pacoteAvulso} fechar={() => setModalCarteira(null)}
+            onCredito={() => setRevisao((v) => v + 1)}
+            onCreditoTeste={(valor) => setCreditosTeste((saldo) => saldo + valor)} />}
         {modalCarteira === 'pendencias' && <FolhaPortal titulo="Pagar Pendências" fechar={() => setModalCarteira(null)}>
             {!dados ? <p role="status">Dados da competência indisponíveis.</p> : !pendencias.length
                 ? <p>Nenhuma cobrança pós-paga pendente nesta competência.</p>
