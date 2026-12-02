@@ -1,5 +1,6 @@
 'use client';
 import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
+import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
 import DetalhesAulaPortal from '@/components/portal/DetalhesAulaPortal';
@@ -12,7 +13,6 @@ import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 import { useEffect, useState } from 'react';
 import {
-  AlertCircle,
   AlertTriangle,
   Bell,
   CircleHelp,
@@ -2437,15 +2437,14 @@ export default function PaginaAgendamentoReforco() {
                 {abaPortal === 'inicio' && alunoAtivo && (
                     <>
                       {!sistemaAberto && (
-                          <section className="rounded-2xl border border-[#C24124]/45 bg-[#C24124]/15 p-5 flex items-start gap-3">
-                            <AlertCircle className="w-5 h-5 text-[#E07A5F] shrink-0 mt-0.5" />
-                            <div className="space-y-1 text-sm">
-                              <p className="font-bold text-[#E07A5F]">{textoR4("Agendamento Online Indisponível Neste Momento")}</p>
-                              <p className={clsSubtexto}>
-                                {motivoFechado || textos.aviso_sistema_fechado}
-                              </p>
-                            </div>
-                          </section>
+                          <AgendamentoFechadoPortal
+                              escuro={escuro}
+                              aluno={alunoAtivo.nome_aluno}
+                              titulo={textoR4("Agendamento Online Indisponível Neste Momento")}
+                              horario={textos.horario_secretaria}
+                              aviso={textos.aviso_sistema_fechado?.trim() !== TEXTOS_PORTAL_PADRAO.aviso_sistema_fechado
+                                  ? textos.aviso_sistema_fechado : motivoFechado || undefined}
+                          />
                       )}
 
                       {sistemaAberto && (
