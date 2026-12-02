@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Calendar, Clock, MapPin, Route, Video, X } from 'lucide-react';
+import AvatarProfessor from '@/components/agendamento/AvatarProfessor';
+import { BadgeCheck, Calendar, MessageCircle, Clock, MapPin, Route, Video, X } from 'lucide-react';
 
 // Substitua a busca pelo link oficial de cada unidade quando o ponto exato estiver disponível.
 const MAPAS_UNIDADES: Record<string, string> = {
@@ -14,11 +15,16 @@ const MAPAS_UNIDADES: Record<string, string> = {
 
 interface Props {
   escuro: boolean;
+  confirmacao?: {
+    professor: string;
+    whatsappEnviado?: boolean;
+    linkWhatsApp?: string | null;
+  };
   fechar: () => void;
   aula: {
     data: string;
     data_formatada: string;
-    hora_inicio: string;
+    hora_inicio?: string;
     hora_fim?: string;
     horario: string;
     unidade_nome: string;
@@ -28,7 +34,7 @@ interface Props {
   };
 }
 
-export default function DetalhesAulaPortal({ aula, escuro, fechar }: Props) {
+export default function DetalhesAulaPortal({ aula, escuro, fechar, confirmacao }: Props) {
   const dialogo = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -64,6 +70,21 @@ export default function DetalhesAulaPortal({ aula, escuro, fechar }: Props) {
       onClick={(evento) => { if (evento.target === evento.currentTarget) fechar(); }}
       className={`m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md scale-100 overflow-y-auto rounded-3xl border p-0 opacity-100 shadow-xl transition-all duration-300 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm ${escuro ? 'border-slate-700 bg-[#151E32] text-slate-100' : 'border-slate-200 bg-white text-slate-900'}`}
     >
+      {confirmacao && (
+        <div className="flex items-start gap-3 bg-gradient-to-br from-emerald-800 to-emerald-950 px-5 py-4 text-white">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/15">
+            <MessageCircle size={21} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="font-bold">Aula Agendada com Sucesso!</p>
+            <p className="mt-1 text-sm text-emerald-50">
+              {confirmacao.whatsappEnviado === true
+                ? 'Enviamos uma mensagem no seu WhatsApp — responda por lá para confirmar a aula.'
+                : 'O envio pelo WhatsApp ficou indisponível. Fale com a secretaria para confirmar a aula.'}
+            </p>
+          </div>
+        </div>
+      )}
       <div className="space-y-4 p-5">
         <header className="flex items-start justify-between gap-3">
           <div>
@@ -84,6 +105,16 @@ export default function DetalhesAulaPortal({ aula, escuro, fechar }: Props) {
             </div>
           ))}
         </dl>
+        {confirmacao && (
+          <div className="flex items-center gap-3 rounded-2xl border border-sky-500/20 bg-sky-500/10 p-3">
+            <span className="shrink-0 [&>span]:size-10"><AvatarProfessor nome={confirmacao.professor} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-sm font-bold">{confirmacao.professor}</p>
+              <p className={`text-xs ${escuro ? 'text-slate-300' : 'text-slate-600'}`}>Professor(a) • {aula.materia}</p>
+            </div>
+            <BadgeCheck size={20} aria-hidden="true" className={escuro ? 'shrink-0 text-sky-400' : 'shrink-0 text-sky-700'} />
+          </div>
+        )}
         {online ? (
           <p className="flex items-center gap-2 rounded-xl bg-sky-500/10 p-3 text-sm font-medium">
             <Video aria-hidden="true" size={18} /> Aula Online (link enviado pela equipe)
@@ -94,6 +125,20 @@ export default function DetalhesAulaPortal({ aula, escuro, fechar }: Props) {
             <Route aria-hidden="true" size={18} /> Abrir localização da unidade
           </a>
         ) : null}
+        {confirmacao && (
+          <div className="grid gap-2">
+            {confirmacao.linkWhatsApp && (
+              <a href={confirmacao.linkWhatsApp} target="_blank" rel="noopener noreferrer"
+                className="rounded-xl border border-sky-500/25 px-3 py-2.5 text-center text-sm font-semibold transition-all duration-150 ease-out hover:bg-sky-500/10 active:scale-[0.98]">
+                Enviar Comprovante no WhatsApp R4
+              </a>
+            )}
+            <button type="button" onClick={fechar}
+              className="min-h-10 rounded-xl text-sm font-semibold transition-all duration-150 ease-out hover:bg-sky-500/10 active:scale-[0.98]">
+              Fechar
+            </button>
+          </div>
+        )}
       </div>
     </dialog>
   );

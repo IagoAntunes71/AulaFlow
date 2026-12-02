@@ -16,13 +16,11 @@ import {
   Bell,
   ChevronDown,
   Calendar,
-  CheckCircle2,
   Clock,
   KeyRound,
   Lock,
   LogOut,
   MapPin,
-  MessageCircle,
   Moon,
   Plus,
   Phone,
@@ -100,6 +98,7 @@ interface ColegioOficial {
 }
 
 interface ComprovanteAgendamento {
+  modalidade: 'online' | 'presencial';
   id: number;
   unidade: string;
   professor: string;
@@ -957,6 +956,7 @@ export default function PaginaAgendamentoReforco() {
     setAlunoSelecionadoId(0);
     setAlunoEditandoId(null);
     setExibirFormNovoAluno(false);
+    setComprovante(null);
     setSelecaoSlot(null);
     setAvisoProximasAulas(null);
   }
@@ -1207,7 +1207,11 @@ export default function PaginaAgendamentoReforco() {
       }
 
       setRemarcarId(null);
-      setComprovante({ ...json.agendamento, respostaWhatsAppEnviada: json.respostaWhatsAppEnviada });
+      setComprovante({
+        ...json.agendamento,
+        modalidade: aulaOnline ? 'online' : 'presencial',
+        respostaWhatsAppEnviada: json.respostaWhatsAppEnviada,
+      });
       setSelecaoSlot(null);
       setObservacoes('');
       await Promise.all([
@@ -2016,46 +2020,6 @@ export default function PaginaAgendamentoReforco() {
               </details>
           )}
 
-          {comprovante && (
-              <section className="bg-emerald-500/10 border border-emerald-500/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <p className="text-sm font-bold text-emerald-400 inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" />{' ' + textoR4("Aula agendada na R4 Ensina com sucesso!")}</p>
-                  <p className={`text-xs ${clsTitulo}`}>
-                    <strong>{textoR4("Aluno(a):")}</strong> {comprovante.alunoNome}
-                    {comprovante.colegioNome ? ` • ${comprovante.colegioNome}` : ''}
-                    {comprovante.serie ? ` (${comprovante.serie})` : ''}
-                  </p>
-                  <p className={`text-xs ${clsSubtexto}`}>
-                    <strong>{textoR4("Unidade:")}</strong> {comprovante.unidade} •{' '}
-                    <strong>{textoR4("Matéria:")}</strong> {comprovante.materia} •{' '}
-                    <strong>{textoR4("Professor(a):")}</strong> {comprovante.professor} •{' '}
-                    <strong>{textoR4("Data:")}</strong> {comprovante.data}{' ' + textoR4("às")}{' '}
-                    {comprovante.horario}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {comprovante.respostaWhatsAppEnviada === false && <p className="text-sm">
-                    Aula agendada. O envio do link de confirmação pelo WhatsApp ficou indisponível. Fale com a secretaria.
-                  </p>}
-                  {comprovante.linkWaMe && (
-                      <a
-                          href={comprovante.linkWaMe}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white inline-flex items-center gap-1.5 transition"
-                      >
-                        <MessageCircle className="w-3.5 h-3.5" />{' ' + textoR4("Enviar Comprovante no WhatsApp R4")}</a>
-                  )}
-                  <button
-                      type="button"
-                      onClick={() => setComprovante(null)}
-                      className={`px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer ${clsCard} ${clsTitulo}`}
-                  >{textoR4("Fechar aviso")}</button>
-                </div>
-              </section>
-          )}
-
           {telefoneConfirmado && avisoVinculo && <p role="status" className={`rounded-xl border p-3 text-sm ${clsCard}`}>{avisoVinculo}</p>}
               <>
                 {fichasPendentes.length > 0 && (
@@ -2671,6 +2635,27 @@ export default function PaginaAgendamentoReforco() {
                 )}
               </>
         </div>
+
+        {telefoneConfirmado && comprovante && (
+          <DetalhesAulaPortal
+            escuro={escuro}
+            fechar={() => setComprovante(null)}
+            aula={{
+              data: comprovante.data,
+              data_formatada: comprovante.data,
+              horario: comprovante.horario,
+              unidade_nome: comprovante.unidade,
+              modalidade: comprovante.modalidade,
+              materia: comprovante.materia,
+              aluno_nome: comprovante.alunoNome,
+            }}
+            confirmacao={{
+              professor: comprovante.professor,
+              whatsappEnviado: comprovante.respostaWhatsAppEnviada,
+              linkWhatsApp: comprovante.linkWaMe,
+            }}
+          />
+        )}
 
         {aulaDetalhes && <DetalhesAulaPortal aula={aulaDetalhes} escuro={escuro} fechar={() => setAulaDetalhes(null)} />}
 
