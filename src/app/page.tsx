@@ -1,6 +1,7 @@
 'use client';
 import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
 import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
+import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
 import DetalhesAulaPortal from '@/components/portal/DetalhesAulaPortal';
@@ -2030,7 +2031,7 @@ export default function PaginaAgendamentoReforco() {
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
                 {escuro ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <button type="button" className={acaoPortal} aria-label="Notificações" onClick={() => { navegarPortal('perfil'); setPerfilTela('avisos'); }}><Bell size={17} /></button>
+              <CentralNotificacoes key={telefoneConfirmado} escuro={escuro} />
             </div>
           </div>
         </header>

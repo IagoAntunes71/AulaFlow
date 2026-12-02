@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
+import ConferenciaPixR4 from './ConferenciaPixR4';
 import ResumoCarteira from './portal/ResumoCarteira';
 import { FolhaPortal } from './portal/NavegacaoPortal';
 import PacotesPixPortal from './portal/PacotesPixPortal';
@@ -130,6 +131,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
             <div className="space-y-4 p-4">
                 {erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
+                {!familia && <ConferenciaPixR4 />}
                 {!aluno && !familia && <>
                     <label className="grid gap-1 text-sm font-semibold">Buscar aluno
                         <input className={campo} value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -146,8 +148,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </>}
                 {(familia || aluno > 0) && <>
                     {embutido ? <>
-                        {dados && <ResumoCarteira  saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
-                                                   aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
+                        {dados && <ResumoCarteira saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
+                            aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
                             quantidade={quantidadePendente} aberto={pendencias.reduce((soma, c) => soma + Number(c.valor_atual), 0)}
                             formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
                         <div className={`grid grid-cols-2 gap-2 rounded-2xl border border-slate-500/25 p-2 sm:grid-cols-3 ${superficie}`}>

@@ -64,6 +64,8 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
     const cotacao = cotarPacote(pacote.aulas, avulso);
     const total = cobranca?.valorCentavos ?? cotacao.total;
     const unitario = total / pacote.aulas;
+    const whatsapp = process.env.NEXT_PUBLIC_R4_WHATSAPP?.replace(/\D/g, '');
+    const mensagem = cobranca ? `Olá! Segue o comprovante do Pix do AulaFlow. Responsável: ${destino}. Pacote: ${pacote.titulo}. Valor: ${formatar(total)}. Código da cobrança: ${cobranca.id}.` : '';
     const economia = (cobranca?.creditoCentavos ?? avulso * pacote.aulas) - total;
 
     return <FolhaPortal titulo="Comprar Créditos via Pix" fechar={fechar}>
@@ -74,9 +76,7 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
                     <p className="text-xs opacity-80">Créditos válidos para todos os alunos vinculados</p></div>
             </div>
             <div className="rounded-2xl bg-sky-500/10 p-4 text-center">
-                <strong className="block text-2xl font-black tabular-nums">
-                    Você paga {formatar(total)} por {pacote.aulas} {pacote.aulas === 1 ? 'aula' : 'aulas'}
-                </strong>
+                <strong className="block text-2xl font-black tabular-nums">Você paga {formatar(total)} por {pacote.aulas} {pacote.aulas === 1 ? 'aula' : 'aulas'}</strong>
                 <p className="text-sm">{pacote.aulas} {pacote.aulas === 1 ? 'aula' : 'aulas'} · {formatar(unitario)} por aula</p>
                 {economia > 0 && <p className="mt-1 text-xs">Economia de {formatar(economia)}</p>}
             </div>
@@ -100,6 +100,14 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
                     <textarea readOnly aria-label="Código Pix completo" className="rounded-xl border border-slate-500/30 bg-transparent p-2 text-xs" value={cobranca.brCode} rows={2} />
                     {copia && <p role="status" className="text-xs">{copia}</p>}
                 </>}
+                {!cobranca.simulacao && !aprovado && <div className="grid gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 p-3 text-sm">
+                    <strong>Já pagou? Envie o comprovante pelo WhatsApp.</strong>
+                    <p>Anexe o comprovante à mensagem. A equipe R4 vai conferir o Pix e avisar pelo sino do portal quando o crédito for liberado.</p>
+                    <p>Código da cobrança: <code className="break-all">{cobranca.id}</code></p>
+                    {whatsapp ? <a href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(mensagem)}`} target="_blank" rel="noopener noreferrer"
+                        className={acaoPortal + ' r4-acao text-center hover:brightness-110'}>Enviar comprovante pelo WhatsApp</a>
+                        : <p>Procure o atendimento da R4 e informe o código da cobrança.</p>}
+                </div>}
                 <p role="status" className="text-sm">{aprovado ? (cobranca.simulacao ? 'Créditos de teste adicionados.' : 'Pagamento confirmado. Créditos disponíveis na carteira.')
                     : cobranca.simulacao ? 'Modo de desenvolvimento. Use a simulação para testar o crédito.' : 'Aguardando conferência do pagamento.'}</p>
                 {cobranca.simulacao && !aprovado && process.env.NODE_ENV === 'development' &&
