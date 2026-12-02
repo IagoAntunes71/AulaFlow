@@ -1,95 +1,182 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
-import { Bell, ArrowLeft, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, Calendar, Wallet, X } from 'lucide-react';
 import { acaoPortal } from './NavegacaoPortal';
+import { eventoNotificacoesPortal, exibirPushCredito, type AvisoPortal } from '@/services/pushNotificationService';
 
-type Aviso = { id: string; aulas: number; data: string; lida: boolean };
 const rota = '/api/cliente/notificacoes';
+const formatar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bahia' });
 
-export default function CentralNotificacoes({ escuro }: { escuro: boolean }) {
+export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escuro: boolean; conta: string; pushAtivo: boolean }) {
     const [aberta, abrir] = useState(false);
-    const [avisos, setAvisos] = useState<Aviso[]>([]);
-    const [detalhe, selecionar] = useState<Aviso | null>(null);
+    const [lidas, filtrar] = useState(false);
+    const [avisos, setAvisos] = useState<AvisoPortal[]>([]);
+    const [teste, setTeste] = useState<AvisoPortal[]>([]);
     const [erro, setErro] = useState('');
+    const [carregando, carregar] = useState(true);
     const [salvando, salvar] = useState(false);
-    const [carregada, setCarregada] = useState(false);
-    const id = useId();
-    const naoLidas = avisos.filter((aviso) => !aviso.lida).length;
+    const [permissao, autorizar] = useState<NotificationPermission | null>(null);
+    const [arrasto, mover] = useState(0);
+    const inicio = useRef<number | null>(null);
+    const dialogo = useRef<HTMLDialogElement>(null);
+    const sino = useRef<HTMLButtonElement>(null);
+    const enviados = useRef(new Set<string>());
+    const lista = [...teste, ...avisos];
+    const pendentes = lista.filter((item) => !item.lida);
+
+    useEffect(() => {
+        if ('Notification' in window) autorizar(Notification.permission);
+    }, []);
 
     useEffect(() => {
         const controle = new AbortController();
-        let timer: ReturnType<typeof setTimeout>;
+        let sequencia = 0;
+        function alertar(aviso: AvisoPortal) {
+            if (!pushAtivo || aviso.lida || aviso.tipo !== 'credito' || enviados.current.has(aviso.id) ||
+                !('Notification' in window) || Notification.permission !== 'granted') return;
+            const chave = 'r4-pix-alertado:' + conta + ':' + aviso.id;
+            try { if (localStorage.getItem(chave)) return; } catch {}
+            enviados.current.add(aviso.id);
+            void exibirPushCredito(aviso).then(() => {
+                try { localStorage.setItem(chave, '1'); } catch {}
+            }).catch(() => enviados.current.delete(aviso.id));
+        }
         async function buscar() {
+            const versao = ++sequencia;
             try {
                 const res = await fetch(rota, { cache: 'no-store', signal: controle.signal });
                 if (!res.ok) throw new Error();
-                const dados = await res.json();
-                if (!controle.signal.aborted) {
-                    setAvisos(dados.notificacoes);
-                    setCarregada(true);
-                    setErro('');
-                }
+                const dados = await res.json() as { notificacoes: AvisoPortal[] };
+                if (controle.signal.aborted || versao !== sequencia) return;
+                setAvisos(dados.notificacoes);
+                dados.notificacoes.forEach(alertar);
+                setErro('');
             } catch {
-                if (!controle.signal.aborted) setErro('Não foi possível carregar as notificações.');
+                if (!controle.signal.aborted && versao === sequencia) setErro('Não foi possível carregar as notificações.');
+            } finally {
+                if (!controle.signal.aborted && versao === sequencia) carregar(false);
             }
-            if (!controle.signal.aborted) timer = setTimeout(buscar, 20000);
+        }
+        function atualizar(evento: Event) {
+            const aviso = (evento as CustomEvent<AvisoPortal>).detail;
+            if (aviso && process.env.NODE_ENV === 'development') {
+                setTeste((itens) => [aviso, ...itens]);
+                alertar(aviso);
+            } else void buscar();
         }
         void buscar();
-        return () => { controle.abort(); clearTimeout(timer); };
-    }, [aberta, salvando]);
+        const timer = setInterval(buscar, 20000);
+        window.addEventListener(eventoNotificacoesPortal, atualizar);
+        return () => {
+            controle.abort();
+            clearInterval(timer);
+            window.removeEventListener(eventoNotificacoesPortal, atualizar);
+        };
+    }, [aberta, conta, pushAtivo, permissao, salvando]);
 
-    async function fechar(painel: boolean) {
-        if (salvando) return;
-        if (detalhe && !detalhe.lida) {
-            salvar(true);
-            try {
-                const res = await fetch(rota, {
-                    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: detalhe.id }),
-                });
-                if (!res.ok) throw new Error();
-                setAvisos((itens) => itens.map((aviso) => aviso.id === detalhe.id ? { ...aviso, lida: true } : aviso));
-            } catch {
-                setErro('Não foi possível salvar a leitura. Tente fechar novamente.');
-                return;
-            } finally { salvar(false); }
+    function fechar() {
+        abrir(false);
+        mover(0);
+        inicio.current = null;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            dialogo.current?.close();
+            sino.current?.focus();
         }
-        selecionar(null);
-        if (painel) abrir(false);
     }
 
-    return <div className="relative" onKeyDown={(e) => {
-        if (e.key === 'Escape' && aberta) {
-            e.stopPropagation();
-            void fechar(true).then(() => document.getElementById(id + '-sino')?.focus());
-        }
-    }}>
-        <button id={id + '-sino'} type="button" className={acaoPortal + ' relative'} aria-expanded={aberta} aria-controls={id}
-            aria-label={`Notificações (${naoLidas} não lidas)`} disabled={salvando}
-            onClick={() => aberta ? void fechar(true) : abrir(true)}>
+    async function marcar(itens: AvisoPortal[]) {
+        if (salvando || !itens.length) return;
+        salvar(true);
+        setErro('');
+        try {
+            const ids = new Set(itens.map((item) => item.id));
+            const persistentes = itens.filter((item) => !teste.some((simulado) => simulado.id === item.id));
+            if (persistentes.length) {
+                const res = await fetch(rota, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        creditos: persistentes.filter((item) => item.tipo === 'credito').map((item) => item.id),
+                        aulas: persistentes.filter((item) => item.tipo === 'aula').map((item) => item.id),
+                    }) });
+                if (!res.ok) throw new Error();
+            }
+            const atualizar = (anteriores: AvisoPortal[]) => anteriores.map((item) => ids.has(item.id) ? { ...item, lida: true } : item);
+            setAvisos(atualizar);
+            setTeste(atualizar);
+        } catch { setErro('Não foi possível marcar como lida. Tente novamente.'); }
+        finally { salvar(false); }
+    }
+
+    return <>
+        <button ref={sino} type="button" aria-expanded={aberta} aria-label={`Notificações (${pendentes.length} não lidas)`}
+            className={acaoPortal + ' relative'} onClick={() => {
+                filtrar(false);
+                dialogo.current?.showModal();
+                dialogo.current?.getBoundingClientRect();
+                abrir(true);
+            }}>
             <Bell size={17} aria-hidden="true" />
-            {naoLidas > 0 && <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-sky-400 px-1 text-[10px] font-bold text-slate-950">{naoLidas > 99 ? '99+' : naoLidas}</span>}
+            {!!pendentes.length && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#38BDF8] px-1 text-[10px] font-bold text-slate-950">{pendentes.length > 99 ? '99+' : pendentes.length}</span>}
         </button>
-        <section id={id} aria-label="Central de notificações" inert={!aberta}
-            className={`absolute right-0 top-full z-50 mt-2 max-h-[60dvh] w-[min(22rem,calc(100vw_-_2rem))] origin-top overflow-y-auto rounded-2xl border border-slate-500/35 p-3 shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'} ${aberta ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'}`}>
-            <header className="mb-2 flex items-center justify-between gap-2">
-                <h2 className="font-bold">Notificações</h2>
-                <button type="button" aria-label="Fechar notificações" className={acaoPortal} disabled={salvando} onClick={() => void fechar(true)}><X size={16} /></button>
-            </header>
-            {erro && <p role="status" className="mb-2 text-sm">{erro}</p>}
-            {detalhe ? <article className="grid gap-3 rounded-xl bg-sky-500/10 p-3 text-sm">
-                <strong>Crédito aprovado</strong>
-                <p>A equipe R4 confirmou o Pix. {detalhe.aulas === 1 ? 'O equivalente a 1 aula foi liberado' : `O equivalente a ${detalhe.aulas} aulas foi liberado`} na carteira da família.</p>
-                <time dateTime={detalhe.data}>{new Date(detalhe.data).toLocaleString('pt-BR', { timeZone: 'America/Bahia' })}</time>
-                <button type="button" className={acaoPortal + ' flex items-center gap-2'} disabled={salvando} onClick={() => void fechar(false)}><ArrowLeft size={16} /> Fechar aviso</button>
-            </article> : !carregada ? (!erro && <p role="status">Carregando…</p>) : avisos.length === 0 ? <p className="text-sm">Nenhuma notificação.</p> :
-                <ul className="grid gap-2">{avisos.map((aviso) => <li key={aviso.id}>
-                    <button type="button" className={acaoPortal + ' flex w-full items-center justify-between gap-2 text-left ' + (aviso.lida ? '' : 'bg-sky-500/15')}
-                        onClick={() => selecionar(aviso)}>
-                        <span><strong className="block">Crédito aprovado</strong><time className="text-xs" dateTime={aviso.data}>{new Date(aviso.data).toLocaleDateString('pt-BR', { timeZone: 'America/Bahia' })}</time></span>
-                        <span className="shrink-0 text-xs">{aviso.lida ? 'Lida' : 'Não lida'}</span>
-                    </button>
-                </li>)}</ul>}
-        </section>
-    </div>;
+        <dialog ref={dialogo} aria-label="Notificações" className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-inherit backdrop:bg-transparent"
+            onCancel={(evento) => { evento.preventDefault(); fechar(); }}>
+            <div aria-hidden="true" onClick={fechar} className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-350 ${aberta ? 'opacity-100' : 'opacity-0'}`} />
+            <section onTransitionEnd={(evento) => {
+                if (!aberta && evento.target === evento.currentTarget) {
+                    dialogo.current?.close();
+                    sino.current?.focus();
+                }
+            }} style={arrasto ? { transform: `translateY(${arrasto}px)` } : undefined}
+                className={`fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-b-3xl px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl backdrop-blur-xl ${inicio.current === null ? 'transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)]' : ''} motion-reduce:transition-none ${aberta ? 'translate-y-0' : '-translate-y-full'} ${escuro ? 'bg-[#151E32]/95 text-slate-100' : 'bg-white/95 text-slate-900'}`}>
+                <header className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold">Notificações</h2>
+                    <button type="button" aria-label="Fechar notificações" className={acaoPortal} onClick={fechar}><X size={17} /></button>
+                </header>
+                <div aria-label="Filtrar notificações" role="group" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-500/15 p-1">
+                    {[false, true].map((aba) => <button key={String(aba)} type="button" aria-pressed={lidas === aba}
+                        onClick={() => filtrar(aba)} className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-[#38BDF8] aria-pressed:text-slate-950">
+                        {aba ? 'Lidas' : `Não lidas (${pendentes.length})`}
+                    </button>)}
+                </div>
+                {!!pendentes.length && <button type="button" disabled={salvando} onClick={() => void marcar(pendentes)}
+                    className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
+                {pushAtivo && permissao === 'default' && <button type="button" className={acaoPortal + ' my-2 text-xs'}
+                    onClick={() => void Notification.requestPermission().then(autorizar).catch(() => setErro('Não foi possível ativar os alertas do dispositivo.'))}>
+                    Permitir alertas de crédito neste dispositivo
+                </button>}
+                {erro && <p role="status" className="my-2 text-sm">{erro}</p>}
+                <div className="min-h-0 overflow-y-auto overscroll-contain py-2">
+                    {carregando ? <p role="status">Carregando…</p> : !lista.some((item) => item.lida === lidas) ? <p className="py-2 text-sm">Nenhuma notificação nesta aba.</p> :
+                        <ul className="grid gap-2">{lista.filter((item) => item.lida === lidas).map((item) => {
+                            const credito = item.tipo === 'credito';
+                            const Icone = credito ? Wallet : Calendar;
+                            return <li key={item.id} className="transition-all duration-200 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none">
+                                <button type="button" disabled={salvando || item.lida} onClick={() => void marcar([item])}
+                                    className="flex w-full gap-3 rounded-2xl border border-slate-500/25 p-3 text-left transition-all duration-200 enabled:hover:border-sky-500/40 enabled:active:scale-[0.98]">
+                                    <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${credito ? (escuro ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-500/15 text-emerald-800') : (escuro ? 'bg-sky-500/15 text-[#38BDF8]' : 'bg-sky-500/15 text-sky-800')}`}><Icone size={18} aria-hidden="true" /></span>
+                                    <span className="grid min-w-0 gap-1 text-sm">
+                                        <strong>{credito ? 'Crédito aprovado' : 'Nova aula agendada'}</strong>
+                                        <span>{credito ? `A R4 liberou o equivalente a ${item.aulas} ${item.aulas === 1 ? 'aula' : 'aulas'} na carteira da família.` : item.descricao}</span>
+                                        <time className="text-xs opacity-75" dateTime={item.data}>{formatar.format(new Date(item.data))}</time>
+                                        {!item.lida && <span className="text-xs font-semibold">Marcar como lida</span>}
+                                    </span>
+                                </button>
+                            </li>;
+                        })}</ul>}
+                </div>
+                <button type="button" aria-label="Recolher notificações" className="grid min-h-9 w-full touch-none place-items-center"
+                    onClick={fechar} onPointerDown={(evento) => { inicio.current = evento.clientY; evento.currentTarget.setPointerCapture(evento.pointerId); }}
+                    onPointerMove={(evento) => { if (inicio.current !== null) mover(Math.min(0, evento.clientY - inicio.current)); }}
+                    onPointerUp={(evento) => {
+                        const deslocamento = inicio.current === null ? 0 : evento.clientY - inicio.current;
+                        inicio.current = null;
+                        if (deslocamento < -45) fechar();
+                        else mover(0);
+                    }}
+                    onPointerCancel={() => { inicio.current = null; mover(0); }}>
+                    <span className="h-1 w-11 rounded-full bg-slate-500/60" />
+                </button>
+            </section>
+        </dialog>
+    </>;
 }

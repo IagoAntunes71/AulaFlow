@@ -1,6 +1,7 @@
 'use client';
 import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
 import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
+import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
 import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
@@ -1226,6 +1227,7 @@ export default function PaginaAgendamentoReforco() {
         return;
       }
 
+      window.dispatchEvent(new Event(eventoNotificacoesPortal));
       setRemarcarId(null);
       setComprovante({
         ...json.agendamento,
@@ -2031,7 +2033,7 @@ export default function PaginaAgendamentoReforco() {
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
                 {escuro ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <CentralNotificacoes key={telefoneConfirmado} escuro={escuro} />
+              <CentralNotificacoes key={telefoneConfirmado} conta={telefoneConfirmado} escuro={escuro} pushAtivo={preferencias[preferenciaPushPix] ?? true} />
             </div>
           </div>
         </header>

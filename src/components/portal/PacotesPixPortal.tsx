@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { simularAvisoCredito } from '@/services/pushNotificationService';
 import { Wallet } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { acaoPortal, FolhaPortal } from './NavegacaoPortal';
@@ -114,6 +115,7 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
                     <button type="button" className={acaoPortal} onClick={() => {
                         setAprovado(true);
                         onCreditoTeste(cobranca.creditoCentavos);
+                        simularAvisoCredito(pacote.aulas);
                     }}>Simular Aprovação Pix</button>}
                 <button type="button" className={acaoPortal} onClick={() => { setCobranca(null); setAprovado(false); setCopia(''); setErro(''); }}>Voltar aos pacotes</button>
             </>}
