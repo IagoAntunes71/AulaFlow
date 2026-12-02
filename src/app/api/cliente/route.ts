@@ -47,7 +47,7 @@ export async function garantirTabelasClientesEColegios() {
   `;
 }
 
-async function buscarProximasAulasPorTelefone(telefoneBruto: string) {
+async function buscarProximasAulasPorTelefone(telefoneBruto: string, historico = false) {
     const variantes = gerarVariantesTelefone(telefoneBruto);
     if (variantes.length === 0) return [];
 
@@ -59,6 +59,7 @@ async function buscarProximasAulasPorTelefone(telefoneBruto: string) {
       SELECT
         a.id,
         a.aluno_id,
+        a.status,
         COALESCE(u.nome, 'Unidade') AS unidade_nome,
         COALESCE(p.nome, 'Professor') AS professor_nome,
         a.materia,
@@ -112,9 +113,12 @@ async function buscarProximasAulasPorTelefone(telefoneBruto: string) {
       LEFT JOIN unidades u ON u.id = a.unidade_id
       LEFT JOIN professores p ON p.id = a.professor_id
       LEFT JOIN r4_creditos_aula credito ON credito.aula_id = a.id
-      WHERE COALESCE(a.status, 'confirmado') IN ('confirmado','agendado')
-        AND a.excluido_em IS NULL
-        AND ((a.data + COALESCE(a.hora_fim, a.hora_inicio, a.horario, '20:50'::time)) AT TIME ZONE 'America/Bahia') >= NOW()
+      WHERE a.excluido_em IS NULL
+        AND (
+          (${historico} AND a.status IN ('realizado','concluido') AND a.data >= CURRENT_DATE - INTERVAL '12 months')
+          OR (NOT ${historico} AND COALESCE(a.status, 'confirmado') IN ('confirmado','agendado')
+            AND ((a.data + COALESCE(a.hora_fim, a.hora_inicio, a.horario, '20:50'::time)) AT TIME ZONE 'America/Bahia') >= NOW())
+        )
         AND (
           a.aluno_id = ANY(${alunos.map(({ id }) => id)}::int[])
           OR (a.aluno_id IS NULL AND regexp_replace(
@@ -126,7 +130,8 @@ async function buscarProximasAulasPorTelefone(telefoneBruto: string) {
       ORDER BY a.data ASC, COALESCE(a.hora_inicio, a.horario) ASC
     `;
         return rows;
-    } catch {
+    } catch (erro) {
+        if (historico) throw erro;
         return [];
     }
 }
@@ -140,6 +145,11 @@ export async function GET(req: NextRequest) {
         const sessao = solicitado ? await lerSessaoCliente() : null;
         if (solicitado && (!sessao || !gerarVariantesTelefone(sessao.telefone).includes(normalizarTelefone(solicitado)))) {
             return NextResponse.json({ error: 'Confirme seu WhatsApp e PIN.' }, { status: 401 });
+        }
+        if (searchParams.get('historicoAgenda') === '1') {
+            if (!sessao) return NextResponse.json({ error: 'Entre no Portal para consultar a agenda.' }, { status: 401 });
+            return NextResponse.json({ aulas: await buscarProximasAulasPorTelefone(sessao.telefone, true) },
+                { headers: { 'Cache-Control': 'private, no-store' } });
         }
         const telefoneRaw = sessao?.telefone || '';
         const telefone = normalizarTelefone(telefoneRaw);
@@ -168,7 +178,7 @@ export async function GET(req: NextRequest) {
 
         const [respRows, alunosRaw, proximasAulas] = await Promise.all([
             sql`
-        SELECT id, nome
+        SELECT id, nome, to_jsonb(responsaveis)->>'email' AS email
         FROM responsaveis
         WHERE regexp_replace(
           regexp_replace(COALESCE(telefone, ''), '[^0-9]', '', 'g'),
@@ -245,6 +255,7 @@ export async function GET(req: NextRequest) {
                 telefone,
                 telefoneFormatado: formatarTelefone(telefone),
                 responsavelNome,
+                responsavelEmail: respRows[0]?.email ?? null,
                 alunos,
                 proximasAulas,
                 colegios: colegiosOficiais,
@@ -447,9 +458,16 @@ export async function POST(req: NextRequest) {
                 );
             }
 
+            if (!responsavelId) return NextResponse.json({ error: 'Responsável não localizado.' }, { status: 404 });
+            const email = typeof body.email === 'string' ? body.email.trim() : undefined;
+            if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+                return NextResponse.json({ error: 'E-mail inválido.' }, { status: 400 });
+            }
+            if (email !== undefined) await sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS email TEXT`;
             const telFmt = formatarTelefone(telefone);
 
-            await sql`
+            await sql.transaction([
+                sql`
         UPDATE responsaveis
         SET
           nome = ${responsavelNome},
@@ -457,20 +475,19 @@ export async function POST(req: NextRequest) {
           telefone_formatado = ${telFmt},
           atualizado_em = now()
         WHERE id = ${responsavelId}
-      `;
-
-            await sql`
+      `, sql`
         UPDATE alunos
         SET
           responsavel_nome = ${responsavelNome},
           telefone = ${telefone},
           telefone_formatado = ${telFmt}
         WHERE responsavel_id = ${responsavelId} AND ativo = true
-      `;
+      `, ...(email === undefined ? [] : [sql`UPDATE responsaveis SET email = ${email || null} WHERE id = ${responsavelId}`])]);
 
             return NextResponse.json({
                 sucesso: true,
                 responsavelNome,
+                email,
             });
         }
 

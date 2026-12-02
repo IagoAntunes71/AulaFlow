@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Wallet, X } from 'lucide-react';
+import PacotesPixPortal from './portal/PacotesPixPortal';
 
 type Aluno = { id: number; nome_aluno: string };
 type Aula = { id: number; data: string; materia: string; status: string; modelo_cobranca: string;
@@ -27,8 +28,8 @@ const rotulos: Record<string, string> = {
 const ativa = ['agendado', 'confirmado', 'reservado', 'pendente', 'realizado', 'concluido', 'desmarcado_com_cobranca'];
 type AcaoFinanceira = { acao: string; titulo: string; id?: string | number; modelo?: string; valor?: number; aulas?: number[] };
 
-export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, onFechar }: {
-    familia?: boolean; alunoInicial?: number; escuro?: boolean; onFechar: () => void;
+export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, embutido = false, onFechar }: {
+    familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; onFechar: () => void;
 }) {
     const [aluno, setAluno] = useState(alunoInicial);
     const [mes, setMes] = useState(() => hoje().slice(0, 7));
@@ -107,14 +108,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const pedeValor = operacao && ['baixar', 'reembolso', 'correcao'].includes(operacao.acao);
     const pedeMotivo = operacao && ['estornar', 'reembolso', 'correcao'].includes(operacao.acao);
     const pedeVencimento = !familia && operacao && ['solicitarPix', 'fecharMes'].includes(operacao.acao);
-    return (
-        <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
-            onCancel={(e) => { e.preventDefault(); if (salvando) return; if (operacao) setOperacao(null); else onFechar(); }}
-            className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border p-0 shadow-xl backdrop:bg-slate-950/65 transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0 ${escuro ? 'bg-slate-900 text-slate-100 [--r4-painel:#0f172a]' : 'bg-white text-slate-800'}`}>
-            <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-500/25 bg-[var(--r4-painel,#fff)] p-4">
-                <h2 id="financeiro-r4-titulo" className="flex items-center gap-2 text-lg font-bold"><Wallet size={20} />{familia ? 'Pagamentos e créditos' : 'Pix, créditos e fechamento'}</h2>
-                <button type="button" aria-label="Fechar" className={acao} disabled={salvando} onClick={onFechar}><X size={16} /></button>
-            </header>
+    const conteudo = (
             <div className="space-y-4 p-4">
                 {erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
@@ -142,10 +136,11 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     </div>
                     {dados ? <>
                         <section className="grid gap-2 rounded-xl bg-sky-500/10 p-3 text-sm sm:grid-cols-3" aria-label="Resumo de crédito">
-                            <p>Disponível <strong className="block text-lg">{reais(dados.carteira.saldo)}</strong></p>
+                            <p>{embutido ? "Créditos de aulas disponíveis" : "Disponível"} <strong className="block text-lg">{reais(dados.carteira.saldo)}</strong></p>
                             <p>Comprometido <strong className="block text-lg">{reais(dados.carteira.comprometido)}</strong></p>
-                            <p>Consumido <strong className="block text-lg">{reais(dados.carteira.consumido)}</strong></p>
+                            <p>{embutido ? "Aulas pendentes de pagamento" : "Consumido"} <strong className="block text-lg">{embutido ? dados.aulas.filter((aula) => aula.em_cobranca).length : reais(dados.carteira.consumido)}</strong></p>
                         </section>
+                        {embutido && <PacotesPixPortal />}
                         {dados.carteira.modelo_cobranca === 'pre_pago' && Number(dados.carteira.saldo) < 10000 &&
                             <p className="text-sm">Saldo disponível abaixo de {reais(10000)}.</p>}
                         {!familia && <div className="flex flex-wrap gap-2">
@@ -165,7 +160,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                 <button className={acao} type="button" onClick={() => setOperacao({ acao: 'lerAviso', id: item.id, titulo: 'Marcar aviso como lido' })}>Marcar como lido</button>
                             </li>)}
                         </ul>}
-                        <section className="space-y-2"><h3 className="font-semibold">Aulas do mês</h3>
+                        <section className="space-y-2"><h3 className="font-semibold">{familia ? "Aulas e pendências de pagamento" : "Aulas do mês"}</h3>
                             {!dados.aulas.length && <p className="text-sm">Nenhuma aula nesta competência.</p>}
                             <ul className="divide-y divide-slate-500/20">{dados.aulas.map((aula) => {
                                 const pre = aula.modelo_cobranca === 'pre_pago';
@@ -186,7 +181,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             })}</ul>
                             {selecionadas.length > 0 && <button type="button" className={acao + ' bg-sky-700 text-white hover:brightness-110'}
                                 onClick={() => setOperacao({ acao: 'solicitarPix', titulo: 'Solicitar pagamento Pix', aulas: selecao, valor: total })}>
-                                Solicitar Pix · {reais(total)}{percentual < 100 ? ' · ' + (100 - percentual) + '% de desconto' : ''}
+                                Regularizar com Pix · {reais(total)}{percentual < 100 ? ' · ' + (100 - percentual) + '% de desconto' : ''}
                             </button>}
                         </section>
                         <section className="space-y-2"><h3 className="font-semibold">Cobranças e solicitações Pix</h3>
@@ -203,7 +198,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             </div>)}
                         </section>
                         <details className="rounded-xl border border-slate-500/25 p-3">
-                            <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">Extrato recente</summary>
+                            <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">{embutido ? "Histórico de créditos" : "Extrato recente"}</summary>
                             {!dados.movimentos.length && <p className="pt-2 text-sm">Nenhum movimento registrado.</p>}
                             {dados.movimentos.map((m) => <p key={m.id} className="py-1 text-sm">
                                 {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {reais(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
@@ -241,6 +236,17 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     </div>
                 </form>}
             </div>
+    );
+    if (embutido) return <section className="r4-painel rounded-2xl border"><h2 className="px-4 pt-4 text-lg font-bold">Carteira</h2>{conteudo}</section>;
+    return (
+        <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
+            onCancel={(e) => { e.preventDefault(); if (salvando) return; if (operacao) setOperacao(null); else onFechar(); }}
+            className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border p-0 shadow-xl backdrop:bg-slate-950/65 transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0 ${escuro ? 'bg-slate-900 text-slate-100 [--r4-painel:#0f172a]' : 'bg-white text-slate-800'}`}>
+            <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-500/25 bg-[var(--r4-painel,#fff)] p-4">
+                <h2 id="financeiro-r4-titulo" className="flex items-center gap-2 text-lg font-bold"><Wallet size={20} />{familia ? 'Pagamentos e créditos' : 'Pix, créditos e fechamento'}</h2>
+                <button type="button" aria-label="Fechar" className={acao} disabled={salvando} onClick={onFechar}><X size={16} /></button>
+            </header>
+            {conteudo}
         </dialog>
     );
 }

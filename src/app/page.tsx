@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
+  Bell,
   Calendar,
   CheckCircle2,
   Clock,
@@ -29,7 +30,8 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import LogoR4 from '@/components/LogoR4';
+import { acaoPortal, CalendarioPortal, FolhaPortal, NavegacaoPortal, type AbaPortal } from '@/components/portal/NavegacaoPortal';
+import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { SlotAula } from '@/lib/horarios-reforco';
 import {
   SERIES_ESCOLARES,
@@ -70,6 +72,7 @@ interface AlunoCadastrado {
 interface ProximaAula {
   id: number;
   aluno_id?: number;
+  status?: string;
   unidade_nome: string;
   professor_nome: string;
   materia: string;
@@ -160,7 +163,68 @@ export default function PaginaAgendamentoReforco() {
   const [erroCliente, setErroCliente] = useState<string | null>(null);
 
   const [alunos, setAlunos] = useState<AlunoCadastrado[]>([]);
-  const [financeiroAberto, setFinanceiroAberto] = useState(false);
+  const [abaPortal, setAbaPortal] = useState<AbaPortal>('inicio');
+  const [perfilTela, setPerfilTela] = useState<'menu' | 'dados' | 'filhos' | 'avisos' | 'regras'>('menu');
+  const [agendaAluno, setAgendaAluno] = useState(0);
+  const [agendaDia, setAgendaDia] = useState(() => obterAgoraBahia().dataISO);
+  const [agendaSoDia, setAgendaSoDia] = useState(false);
+  const [confirmarSaida, setConfirmarSaida] = useState(false);
+  const [nomePerfil, setNomePerfil] = useState('');
+  const [emailPerfil, setEmailPerfil] = useState('');
+  const [emailRascunho, setEmailRascunho] = useState('');
+  const [statusPerfil, setStatusPerfil] = useState('');
+  const [salvandoPerfil, setSalvandoPerfil] = useState(false);
+  const [saindoPortal, setSaindoPortal] = useState(false);
+  const [preferencias, setPreferencias] = useState<Record<string, boolean>>({});
+  const [historicoAgenda, setHistoricoAgenda] = useState<ProximaAula[]>([]);
+  const [erroHistorico, setErroHistorico] = useState(false);
+
+  useEffect(() => {
+    if (!telefoneConfirmado || abaPortal !== 'agenda') return;
+    const ctrl = new AbortController();
+    fetch('/api/cliente?telefone=' + encodeURIComponent(telefoneConfirmado) + '&historicoAgenda=1', { signal: ctrl.signal, cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error();
+        const dados = await res.json();
+        if (ctrl.signal.aborted) return;
+        setHistoricoAgenda(dados.aulas);
+        setErroHistorico(false);
+      }).catch(() => { if (!ctrl.signal.aborted) setErroHistorico(true); });
+    return () => ctrl.abort();
+  }, [telefoneConfirmado, abaPortal]);
+
+  useEffect(() => {
+    if (!telefoneConfirmado) return;
+    try { setPreferencias(JSON.parse(localStorage.getItem('r4-avisos-' + telefoneConfirmado) ?? '{}') ?? {}); }
+    catch { setPreferencias({}); }
+  }, [telefoneConfirmado]);
+
+  function navegarPortal(aba: AbaPortal) {
+    setAbaPortal(aba);
+    if (aba === 'perfil') setPerfilTela('menu');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  async function salvarDadosPortal(e: React.FormEvent) {
+    e.preventDefault();
+    setSalvandoPerfil(true);
+    setStatusPerfil('');
+    try {
+      const res = await fetch('/api/cliente', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'salvarResponsavel', responsavelNome: nomePerfil, email: emailRascunho }),
+      });
+      const dados = await res.json();
+      if (!res.ok) throw new Error(dados.error || 'Não foi possível salvar os dados.');
+      setResponsavelConfirmado(dados.responsavelNome);
+      setEmailPerfil(dados.email ?? '');
+      setStatusPerfil('Dados atualizados.');
+    } catch (erro) {
+      setStatusPerfil(erro instanceof Error ? erro.message : 'Não foi possível salvar os dados.');
+    } finally {
+      setSalvandoPerfil(false);
+    }
+  }
   const [alunoSelecionadoId, setAlunoSelecionadoId] = useState<number>(0);
   const [alunoEditandoId, setAlunoEditandoId] = useState<number | null>(null);
   const [colegiosOficiais, setColegiosOficiais] = useState<ColegioOficial[]>(
@@ -318,6 +382,7 @@ export default function PaginaAgendamentoReforco() {
     setTelefoneConfirmado(jsonCliente.telefone || telNorm);
     setTelefoneInput(formatarTelefone(jsonCliente.telefone || telNorm));
     setResponsavelConfirmado(nomeResp);
+    setEmailPerfil(jsonCliente.responsavelEmail ?? '');
     setResponsavelInput(nomeResp);
     setProximasAulas(jsonCliente.proximasAulas || []);
 
@@ -881,6 +946,12 @@ export default function PaginaAgendamentoReforco() {
   async function handleSairConta() {
     await fetch('/api/cliente/sessao', { method: 'DELETE' });
     setTelefoneConfirmado('');
+    setAbaPortal('inicio');
+    setAgendaAluno(0);
+    setAgendaSoDia(false);
+    setHistoricoAgenda([]);
+    setEmailPerfil('');
+    setConfirmarSaida(false);
     setResponsavelConfirmado('');
     setResponsavelInput('');
     setTelefonePendente('');
@@ -1037,7 +1108,8 @@ export default function PaginaAgendamentoReforco() {
     if (!aluno) return;
     handleSelecionarAluno(aluno);
     setRemarcarId(aula.id);
-    document.getElementById('grade-portal')?.scrollIntoView({ block: 'start' });
+    navegarPortal('inicio');
+    requestAnimationFrame(() => document.getElementById('grade-portal')?.scrollIntoView({ block: 'start' }));
   }
 
   function handleSelecionarAluno(al: AlunoCadastrado) {
@@ -1194,6 +1266,15 @@ export default function PaginaAgendamentoReforco() {
               alunoAtivo.nome_aluno.trim().toLowerCase()
       ).length
       : 0;
+
+  const aulaDoFiltro = (aula: ProximaAula) => {
+    if (!agendaAluno) return true;
+    if (aula.aluno_id != null) return Number(aula.aluno_id) === agendaAluno;
+    return alunos.find((aluno) => aluno.id === agendaAluno)?.nome_aluno.trim().toLowerCase() === aula.aluno_nome.trim().toLowerCase();
+  };
+  const aulasCalendario = [...proximasAulas, ...historicoAgenda].filter(aulaDoFiltro);
+  const aulasAgenda = agendaSoDia ? aulasCalendario.filter((aula) => aula.data === agendaDia)
+      : proximasAulas.filter(aulaDoFiltro);
 
   const regrasPortal = (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
@@ -1905,7 +1986,7 @@ export default function PaginaAgendamentoReforco() {
             <details className={`group mt-4 rounded-xl border px-4 py-2 transition-colors duration-200 ${superficieAcesso}`}>
               <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold">
                 {textoR4("Ver regras de horário e cancelamento")}
-                <span aria-hidden="true" className="text-lg motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-45">+</span>
+                <span aria-hidden="true" className="text-lg motion-safe:transition-transform motion-safe:duration-200 duration-200 ease-out group-open:rotate-45">+</span>
               </summary>
               <div className="space-y-2 pb-2">
                 <p className="text-sm font-semibold">{textos.titulo_principal}</p>
@@ -1920,61 +2001,38 @@ export default function PaginaAgendamentoReforco() {
   }
 
   return (
-      <main data-tema={tema} className={`r4-portal min-h-screen transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
+      <main data-tema={tema} className={`r4-portal min-h-screen [--r4-portal-area-inferior:env(safe-area-inset-bottom,0px)] [@media(pointer:coarse)]:[--r4-portal-area-inferior:max(24px,env(safe-area-inset-bottom,0px))] transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
         <InstalacaoPwaR4 app="portal" />
-        <div
-            className={`border-b backdrop-blur-md sticky top-0 z-30 ${
-                escuro
-                    ? 'bg-[#151E32]/95 border-[#334155]'
-                    : 'bg-white/90 border-slate-200'
-            }`}
-        >
-          <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-            <LogoR4 portal temaEscuro={escuro} subtitulo={textoR4("Portal de Agendamento")} />
-
-            <div className="flex items-center gap-2.5">
-            <span
-                className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border ${clsSubCard} ${clsSubtexto}`}
-            >
-              <Clock className="w-3.5 h-3.5 text-[#0284c7]" />
-              {textos.horario_secretaria}
-            </span>
-
-              <button
-                  type="button"
-                  onClick={alternarTema}
-                  className={`px-3 py-2 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                      escuro
-                          ? 'bg-slate-800 border-slate-700 text-slate-100 hover:border-slate-600'
-                          : 'bg-[#0f172a] border-[#0f172a] text-white hover:bg-slate-800'
-                  }`}
-              >
-                {escuro ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5" />
-                      <span>{textoR4("Tema Claro")}</span>
-                    </>
-                ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5" />
-                      <span>{textoR4("Tema Escuro")}</span>
-                    </>
-                )}
+        <header className="mx-auto grid max-w-5xl gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold">Olá, <span className={escuro ? 'text-[#38BDF8]' : 'text-sky-700'}>{responsavelConfirmado.trim().split(/\s+/)[0] || 'Responsável'}</span></h1>
+            <div className="flex gap-2">
+              <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
+                {escuro ? <Sun size={17} /> : <Moon size={17} />}
               </button>
+              <button type="button" className={acaoPortal} aria-label="Notificações" onClick={() => { navegarPortal('perfil'); setPerfilTela('avisos'); }}><Bell size={17} /></button>
             </div>
           </div>
-        </div>
+          {alunoAtivo && <label className={`grid gap-1 rounded-xl border p-3 ${clsCard}`}>
+            <span className="text-xs font-semibold">Aluno ativo</span>
+            {alunos.length > 1 ? <select aria-label="Aluno ativo" className={`w-full rounded-lg border p-2 ${clsInput}`} value={alunoSelecionadoId}
+                onChange={(e) => { const aluno = alunos.find((item) => item.id === Number(e.target.value)); if (aluno) handleSelecionarAluno(aluno); }}>
+                {alunos.map((item) => <option key={item.id} value={item.id}>{item.nome_aluno}</option>)}
+              </select> : <strong className="text-sm">{alunoAtivo.nome_aluno}</strong>}
+            <span className={`text-xs ${clsSubtexto}`}>{[alunoAtivo.colegio_nome, alunoAtivo.serie].filter(Boolean).join(' · ')}</span>
+          </label>}
+        </header>
 
-        <div className="max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-4 sm:space-y-5">
-          {/* BANNER INSTITUCIONAL COM TEXTOS EDITÁVEIS PELO PAINEL ADMIN */}
+        <div className="mx-auto max-w-5xl space-y-4 px-4 pt-4 pb-[calc(6rem_+_var(--r4-portal-area-inferior))] sm:px-6">
+          {abaPortal === 'inicio' && (
               <details className={`group rounded-xl border px-4 py-2 ${clsCard}`}>
                 <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
                   {textoR4("Ver regras de horário e cancelamento")}
-                  <span aria-hidden="true" className="text-lg transition-transform group-open:rotate-45">+</span>
+                  <span aria-hidden="true" className="text-lg transition-transform duration-200 ease-out group-open:rotate-45">+</span>
                 </summary>
                 <div className="pb-2">{regrasPortal}</div>
               </details>
-
+          )}
 
           {comprovante && (
               <section className="bg-emerald-500/10 border border-emerald-500/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
@@ -2042,25 +2100,45 @@ export default function PaginaAgendamentoReforco() {
                     </button>
                   </section>
                 )}
-                {/* BARRA DO RESPONSÁVEL E SELEÇÃO DO ALUNO */}
-                <section className={`border rounded-2xl p-5 space-y-4 ${clsCard}`}>
-                  <div
-                      className={`flex flex-wrap items-center justify-between gap-3 pb-3 border-b ${
-                          escuro ? 'border-[#334155]' : 'border-slate-200'
-                      }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <UserCheck className="w-5 h-5 text-[#0284c7]" />
-                      <div>
-                        <p className={`text-sm font-bold ${clsTitulo}`}>{textoR4("Responsável:") + ' '}{responsavelConfirmado}
-                        </p>
-                        <p className={`text-xs ${clsSubtexto}`}>{textoR4("WhatsApp:") + ' '}{formatarTelefone(telefoneConfirmado)} •{' '}
-                          <span className="text-[#0284c7] font-medium">
-                        {aulasAtivasAlunoSelecionado}/{limiteSimultaneo}{' ' + textoR4("aulas ativas para o aluno selecionado")}</span>
-                        </p>
-                      </div>
-                    </div>
-
+                {abaPortal === 'perfil' && <>
+                  <section className={`relative isolate overflow-hidden rounded-2xl border p-5 text-center ${clsCard}`}>
+                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-20 rounded-b-[45%] bg-sky-500/10" />
+                    <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-sky-500/15 text-xl font-bold text-sky-500">{responsavelConfirmado.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase()}</div>
+                    <h2 className="font-bold">{responsavelConfirmado}</h2>
+                    <p className="text-sm">{formatarTelefone(telefoneConfirmado)}</p>
+                    {emailPerfil && <p className="break-all text-sm">{emailPerfil}</p>}
+                  </section>
+                  {perfilTela !== 'menu' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
+                  {perfilTela === 'menu' && <section className={`grid gap-2 rounded-2xl border p-3 ${clsCard}`}>
+                    <button className={acaoPortal} onClick={() => { setNomePerfil(responsavelConfirmado); setEmailRascunho(emailPerfil); setStatusPerfil(''); setPerfilTela('dados'); }}>Meus Dados</button>
+                    <button className={acaoPortal} onClick={() => setPerfilTela('filhos')}>Alunos / Filhos Cadastrados</button>
+                    <button className={acaoPortal} onClick={() => setPerfilTela('avisos')}>Notificações</button>
+                    <button className={acaoPortal} onClick={() => setPerfilTela('regras')}>Regras e Suporte</button>
+                    <button className={acaoPortal} onClick={() => { setStatusPerfil(''); setConfirmarSaida(true); }}><LogOut size={16} className="mr-2 inline" />Sair / Trocar Conta</button>
+                  </section>}
+                  {perfilTela === 'dados' && <form onSubmit={salvarDadosPortal} className={`grid gap-3 rounded-2xl border p-4 ${clsCard}`}>
+                    <label className="grid gap-1 text-sm">Nome do responsável<input required maxLength={120} className={`rounded-xl border p-2 ${clsInput}`} value={nomePerfil} onChange={(e) => setNomePerfil(e.target.value)} /></label>
+                    <label className="grid gap-1 text-sm">E-mail<input type="email" maxLength={254} className={`rounded-xl border p-2 ${clsInput}`} value={emailRascunho} onChange={(e) => setEmailRascunho(e.target.value)} /></label>
+                    <p className="text-sm">WhatsApp de acesso: {formatarTelefone(telefoneConfirmado)}</p>
+                    {statusPerfil && <p role="status">{statusPerfil}</p>}
+                    <button disabled={salvandoPerfil} className={acaoPortal + ' r4-acao'}>Salvar dados</button>
+                  </form>}
+                  {perfilTela === 'avisos' && <section className={`grid gap-2 rounded-2xl border p-4 ${clsCard}`}>
+                    <p className="text-xs">Preferências deste dispositivo. O envio continua seguindo as configurações da R4.</p>
+                    {['Lembrete 2h antes da aula', 'Confirmação de agendamento', 'Feedback do professor disponível', 'Aprovação de créditos Pix'].map((aviso) =>
+                      <label key={aviso} className="flex min-h-11 items-center justify-between gap-2 text-sm">{aviso}
+                        <input type="checkbox" role="switch" checked={preferencias[aviso] ?? true} onChange={(e) => {
+                          const valor = { ...preferencias, [aviso]: e.target.checked };
+                          setPreferencias(valor);
+                          try { localStorage.setItem('r4-avisos-' + telefoneConfirmado, JSON.stringify(valor)); } catch {}
+                        }} className="size-5 accent-sky-500" />
+                      </label>)}
+                  </section>}
+                  {perfilTela === 'regras' && <section className={`grid gap-3 rounded-2xl border p-4 ${clsCard}`}>
+                    {regrasPortal}<p className="text-sm">{textos.horario_secretaria}</p>
+                    {process.env.NEXT_PUBLIC_R4_WHATSAPP && <a className={acaoPortal} target="_blank" rel="noopener noreferrer" href={'https://wa.me/' + process.env.NEXT_PUBLIC_R4_WHATSAPP.replace(/\D/g, '')}>Contato via WhatsApp</a>}
+                  </section>}
+                  {perfilTela === 'filhos' && <section className={`grid gap-4 rounded-2xl border p-4 ${clsCard}`}>
                     <div className="flex items-center gap-2">
                       {(alunos.length > 0 || fichasPendentes.length > 0) && (
                           <button
@@ -2081,14 +2159,7 @@ export default function PaginaAgendamentoReforco() {
                             <Plus className="w-3.5 h-3.5" />{' ' + textoR4("Cadastrar Outro Filho(a)")}</button>
                       )}
 
-                      <button
-                          type="button"
-                          onClick={() => void handleSairConta()}
-                          className={`px-3 py-1.5 rounded-xl border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition ${clsSubCard} ${clsSubtexto} hover:text-rose-400`}
-                      >
-                        <LogOut className="w-3.5 h-3.5" />{' ' + textoR4("Sair / Trocar Conta")}</button>
                     </div>
-                  </div>
 
                   {alunos.length > 0 && (
                       <div className="space-y-2">
@@ -2251,19 +2322,25 @@ export default function PaginaAgendamentoReforco() {
                         </button>
                       </form>
                   )}
-                </section>
+                                  </section>}
+                </>}
 
-                {/* PRÓXIMAS AULAS AGENDADAS DO RESPONSÁVEL */}
-                {proximasAulas.length > 0 && (
-                    <section className={`border rounded-2xl p-5 space-y-4 ${clsCard}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0284c7]">{textoR4("Sua Agenda na R4 Ensina")}</span>
-                          <h2 className={`text-base font-bold ${clsTitulo}`}>{textoR4("Próximas Aulas Agendadas (")}{proximasAulas.length})
-                          </h2>
-                        </div>
+                {abaPortal === 'agenda' && (
+                    <section className="grid gap-3">
+                      <h2 className="text-lg font-bold">Minha agenda</h2>
+                      <label className="grid gap-1 text-sm">Aluno
+                        <select className={`rounded-xl border p-2 ${clsInput}`} value={agendaAluno} onChange={(e) => setAgendaAluno(Number(e.target.value))}>
+                          <option value={0}>Todos os filhos</option>
+                          {alunos.map((aluno) => <option value={aluno.id} key={aluno.id}>{aluno.nome_aluno}</option>)}
+                        </select>
+                      </label>
+                      <CalendarioPortal dia={agendaDia} selecionar={(dia) => { setAgendaDia(dia); setAgendaSoDia(true); }} aulas={aulasCalendario} />
+                      {erroHistorico && <p role="status" className="text-sm">Não foi possível carregar as aulas realizadas.</p>}
+                      <div className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${clsCard}`}>
+                        {[false, true].map((soDia) => <button key={String(soDia)} type="button" aria-pressed={agendaSoDia === soDia}
+                          className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-sky-700 aria-pressed:text-white"
+                          onClick={() => setAgendaSoDia(soDia)}>{soDia ? 'Aulas do dia selecionado' : 'Todas as próximas'}</button>)}
                       </div>
-
                       <div className="rounded-xl bg-[#BE1E23]/12 border border-[#BE1E23]/35 px-3.5 py-2.5 text-xs text-rose-300 flex items-center gap-2">
                         <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
                         <span>{textos.aviso_agenda_cancelamento}</span>
@@ -2289,7 +2366,9 @@ export default function PaginaAgendamentoReforco() {
                       )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {proximasAulas.map((aula) => {
+                        {aulasAgenda.length === 0 && <p className="text-sm">Nenhuma aula neste filtro.</p>}
+                        {aulasAgenda.map((aula) => {
+                          const realizada = aula.status === "realizado" || aula.status === "concluido";
                           const pedindoConfirmacao =
                               confirmandoCancelamentoId === aula.id;
 
@@ -2334,7 +2413,7 @@ export default function PaginaAgendamentoReforco() {
                                   </p>
                                 </div>
 
-                                <div
+                                {realizada ? <p className="text-sm font-semibold text-emerald-600">Realizada</p> : <div
                                     className={`pt-2.5 border-t ${
                                         escuro ? 'border-[#334155]' : 'border-slate-200'
                                     }`}
@@ -2379,7 +2458,7 @@ export default function PaginaAgendamentoReforco() {
                                           className="text-xs font-semibold text-rose-400 hover:underline cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
                                       >{aula.pode_cancelar ? "Cancelar aula sem cobrança" : "Cancelar aula com cobrança"}</button>
                                   )}
-                                </div>
+                                </div>}
                               </div>
                           );
                         })}
@@ -2387,15 +2466,12 @@ export default function PaginaAgendamentoReforco() {
                     </section>
                 )}
 
-                {/* GRADE DE AGENDAMENTO */}
-                {alunoAtivo && (
+                {abaPortal === 'carteira' && (alunoAtivo ? <FinanceiroR4 key={alunoAtivo.id} familia embutido alunoInicial={alunoAtivo.id} escuro={escuro} onFechar={() => navegarPortal('inicio')} />
+                  : <p>Selecione um aluno para consultar a carteira.</p>)}
+
+                {abaPortal === 'inicio' && alunoAtivo && (
                     <>
-                      <button type="button" onClick={() => setFinanceiroAberto(true)}
-                          className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] hover:shadow-md ${clsCard}`}>
-                          Pagamentos e créditos
-                      </button>
-                      {financeiroAberto && <FinanceiroR4 key={alunoAtivo.id} familia alunoInicial={alunoAtivo.id} escuro={escuro}
-                          onFechar={() => setFinanceiroAberto(false)} />}
+                      <p className="text-xs">{aulasAtivasAlunoSelecionado}/{limiteSimultaneo} aulas ativas para o aluno selecionado</p>
                       {!sistemaAberto && (
                           <section className="rounded-2xl border border-[#C24124]/45 bg-[#C24124]/15 p-5 flex items-start gap-3">
                             <AlertCircle className="w-5 h-5 text-[#E07A5F] shrink-0 mt-0.5" />
@@ -2430,7 +2506,7 @@ export default function PaginaAgendamentoReforco() {
                                             key={u.id}
                                             type="button"
                                             onClick={() => handleTrocarUnidade(u.id)}
-                                            className={`min-h-11 break-words py-3 px-2 sm:px-4 rounded-xl text-sm font-semibold border transition cursor-pointer ${
+                                            className={`min-h-11 break-words py-3 px-2 sm:px-4 rounded-xl text-sm font-semibold border transition-colors duration-200 ease-in-out active:scale-[0.98] cursor-pointer ${
                                                 ativa
                                                     ? 'bg-[#0284c7] border-[#0284c7] text-white shadow-md shadow-[#0284c7]/25'
                                                     : `${clsSubCard} ${clsSubtexto} hover:border-[#0284c7]/50`
@@ -2462,7 +2538,7 @@ export default function PaginaAgendamentoReforco() {
                                                 key={d.data}
                                                 type="button"
                                                 onClick={() => handleTrocarData(d.data)}
-                                                className={`min-w-[118px] py-2.5 px-3.5 rounded-xl border text-center transition cursor-pointer shrink-0 ${
+                                                className={`min-w-[118px] py-2.5 px-3.5 rounded-xl border text-center transition-colors duration-200 ease-in-out active:scale-[0.98] cursor-pointer shrink-0 ${
                                                     ativa
                                                         ? 'bg-[#0284c7] border-[#0284c7] text-white shadow-md shadow-[#0284c7]/25'
                                                         : `${clsSubCard} ${clsSubtexto} hover:border-[#0284c7]/50`
@@ -2628,11 +2704,23 @@ export default function PaginaAgendamentoReforco() {
               </>
         </div>
 
+        <NavegacaoPortal aba={abaPortal} mudar={navegarPortal} escuro={escuro} />
+        {confirmarSaida && <FolhaPortal titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
+          <p className="mb-4 text-sm">Deseja sair desta conta?</p>
+          {statusPerfil && <p role="alert" className="mb-2 text-sm">{statusPerfil}</p>}
+          <button type="button" disabled={saindoPortal} className={acaoPortal + ' w-full bg-rose-700 text-white'} onClick={async () => {
+            setSaindoPortal(true);
+            try { await handleSairConta(); }
+            catch { setStatusPerfil('Não foi possível sair. Tente novamente.'); }
+            finally { setSaindoPortal(false); }
+          }}>Confirmar saída</button>
+        </FolhaPortal>}
+
         {/* MODAL DE CONFIRMAÇÃO DE AGENDAMENTO */}
         {selecaoSlot && alunoAtivo && (
             <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
               <div
-                  className={`border rounded-2xl max-h-[90dvh] overflow-y-auto max-w-lg w-full p-4 sm:p-5 space-y-3 shadow-2xl ${clsCard}`}
+                  className={`border rounded-2xl max-h-[90dvh] overflow-y-auto max-w-lg w-full p-4 sm:p-5 space-y-3 shadow-2xl motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${clsCard}`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
