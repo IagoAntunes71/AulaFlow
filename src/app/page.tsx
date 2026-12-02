@@ -13,6 +13,7 @@ import {
   AlertCircle,
   AlertTriangle,
   Bell,
+  ChevronDown,
   Calendar,
   CheckCircle2,
   Clock,
@@ -79,6 +80,7 @@ interface ProximaAula {
   data: string;
   data_formatada: string;
   hora_inicio: string;
+  hora_fim?: string;
   horario: string;
   aluno_nome: string;
   colegio_nome: string;
@@ -165,6 +167,7 @@ export default function PaginaAgendamentoReforco() {
   const [alunos, setAlunos] = useState<AlunoCadastrado[]>([]);
   const [abaPortal, setAbaPortal] = useState<AbaPortal>('inicio');
   const [perfilTela, setPerfilTela] = useState<'menu' | 'dados' | 'filhos' | 'avisos' | 'regras'>('menu');
+  const [seletorFilhosAberto, setSeletorFilhosAberto] = useState(false);
   const [agendaAluno, setAgendaAluno] = useState(0);
   const [agendaDia, setAgendaDia] = useState(() => obterAgoraBahia().dataISO);
   const [agendaSoDia, setAgendaSoDia] = useState(false);
@@ -1268,13 +1271,17 @@ export default function PaginaAgendamentoReforco() {
       : 0;
 
   const aulaDoFiltro = (aula: ProximaAula) => {
-    if (!agendaAluno) return true;
+    if (alunos.length <= 1 || !agendaAluno || !alunos.some((aluno) => aluno.id === agendaAluno)) return true;
     if (aula.aluno_id != null) return Number(aula.aluno_id) === agendaAluno;
     return alunos.find((aluno) => aluno.id === agendaAluno)?.nome_aluno.trim().toLowerCase() === aula.aluno_nome.trim().toLowerCase();
   };
   const aulasCalendario = [...proximasAulas, ...historicoAgenda].filter(aulaDoFiltro);
   const aulasAgenda = agendaSoDia ? aulasCalendario.filter((aula) => aula.data === agendaDia)
       : proximasAulas.filter(aulaDoFiltro);
+
+  const proximaAulaId = [...proximasAulas].filter(aulaDoFiltro)
+      .sort((a, b) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio))[0]?.id;
+  const todosFilhos = alunos.length > 1 && !alunos.some((aluno) => aluno.id === agendaAluno);
 
   const regrasPortal = (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
@@ -2006,6 +2013,11 @@ export default function PaginaAgendamentoReforco() {
         <header className="mx-auto grid max-w-5xl gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-2xl font-bold">Olá, <span className={escuro ? 'text-[#38BDF8]' : 'text-sky-700'}>{responsavelConfirmado.trim().split(/\s+/)[0] || 'Responsável'}</span></h1>
+            <button type="button" aria-haspopup="dialog" aria-expanded={seletorFilhosAberto}
+                className={acaoPortal + ' flex min-w-0 items-center gap-1 rounded-full px-2.5 text-xs'}
+                onClick={() => setSeletorFilhosAberto(true)}>
+              <span className="truncate">{alunoAtivo?.nome_aluno || 'Alunos'}</span><ChevronDown size={14} className="shrink-0" />
+            </button>
             <div className="flex gap-2">
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
                 {escuro ? <Sun size={17} /> : <Moon size={17} />}
@@ -2013,14 +2025,6 @@ export default function PaginaAgendamentoReforco() {
               <button type="button" className={acaoPortal} aria-label="Notificações" onClick={() => { navegarPortal('perfil'); setPerfilTela('avisos'); }}><Bell size={17} /></button>
             </div>
           </div>
-          {alunoAtivo && <label className={`grid gap-1 rounded-xl border p-3 ${clsCard}`}>
-            <span className="text-xs font-semibold">Aluno ativo</span>
-            {alunos.length > 1 ? <select aria-label="Aluno ativo" className={`w-full rounded-lg border p-2 ${clsInput}`} value={alunoSelecionadoId}
-                onChange={(e) => { const aluno = alunos.find((item) => item.id === Number(e.target.value)); if (aluno) handleSelecionarAluno(aluno); }}>
-                {alunos.map((item) => <option key={item.id} value={item.id}>{item.nome_aluno}</option>)}
-              </select> : <strong className="text-sm">{alunoAtivo.nome_aluno}</strong>}
-            <span className={`text-xs ${clsSubtexto}`}>{[alunoAtivo.colegio_nome, alunoAtivo.serie].filter(Boolean).join(' · ')}</span>
-          </label>}
         </header>
 
         <div className="mx-auto max-w-5xl space-y-4 px-4 pt-4 pb-[calc(6rem_+_var(--r4-portal-area-inferior))] sm:px-6">
@@ -2328,21 +2332,25 @@ export default function PaginaAgendamentoReforco() {
                 {abaPortal === 'agenda' && (
                     <section className="grid gap-3">
                       <h2 className="text-lg font-bold">Minha agenda</h2>
-                      <label className="grid gap-1 text-sm">Aluno
-                        <select className={`rounded-xl border p-2 ${clsInput}`} value={agendaAluno} onChange={(e) => setAgendaAluno(Number(e.target.value))}>
-                          <option value={0}>Todos os filhos</option>
-                          {alunos.map((aluno) => <option value={aluno.id} key={aluno.id}>{aluno.nome_aluno}</option>)}
-                        </select>
-                      </label>
-                      <CalendarioPortal dia={agendaDia} selecionar={(dia) => { setAgendaDia(dia); setAgendaSoDia(true); }} aulas={aulasCalendario} />
+                      {alunos.length > 1 && <div role="group" aria-label="Filtrar agenda por aluno" className="flex gap-2 overflow-x-auto py-1">
+                        {[{ id: 0, nome_aluno: 'Todos os filhos' }, ...alunos].map(({ id, nome_aluno }) => {
+                          const ativo = id ? agendaAluno === id : todosFilhos;
+                          return <button type="button" key={id} aria-label={nome_aluno} aria-pressed={ativo} title={nome_aluno}
+                              onClick={() => setAgendaAluno(id)}
+                              className={`min-h-10 shrink-0 cursor-pointer rounded-full border border-slate-500/30 px-3 text-xs font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${ativo ? escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white' : 'hover:bg-sky-500/10'}`}>
+                            {id ? nome_aluno.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase() : nome_aluno}
+                          </button>;
+                        })}
+                      </div>}
+                      <CalendarioPortal escuro={escuro} dia={agendaDia} selecionar={(dia) => { setAgendaDia(dia); setAgendaSoDia(true); }} aulas={aulasCalendario} />
                       {erroHistorico && <p role="status" className="text-sm">Não foi possível carregar as aulas realizadas.</p>}
                       <div className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${clsCard}`}>
                         {[false, true].map((soDia) => <button key={String(soDia)} type="button" aria-pressed={agendaSoDia === soDia}
-                          className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-sky-700 aria-pressed:text-white"
-                          onClick={() => setAgendaSoDia(soDia)}>{soDia ? 'Aulas do dia selecionado' : 'Todas as próximas'}</button>)}
+                          className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out cursor-pointer active:scale-[0.98] aria-pressed:bg-sky-700 aria-pressed:text-white"
+                          onClick={() => setAgendaSoDia(soDia)}>{soDia ? 'Aulas do dia' : 'Todas as próximas'}</button>)}
                       </div>
-                      <div className="rounded-xl bg-[#BE1E23]/12 border border-[#BE1E23]/35 px-3.5 py-2.5 text-xs text-rose-300 flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                      <div className="rounded-xl bg-sky-500/10 border border-sky-500/25 px-3 py-2 text-xs flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-sky-500 shrink-0" />
                         <span>{textos.aviso_agenda_cancelamento}</span>
                       </div>
 
@@ -2373,54 +2381,30 @@ export default function PaginaAgendamentoReforco() {
                               confirmandoCancelamentoId === aula.id;
 
                           return (
-                              <div
-                                  key={aula.id}
-                                  className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${clsSubCard}`}
-                              >
-                                <div className="space-y-1.5">
-                                  {aula.modelo_cobranca === 'pre_pago' && (
-                                      <p className="text-xs font-semibold">
-                                          {aula.cobertura_financeira === 'reservado' ? 'Pagamento coberto'
-                                              : aula.cobertura_financeira === 'revisao' ? 'Pagamento em revisão' : 'Reserva sem cobertura'}
-                                      </p>
-                                  )}
-                                  <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-[#0284c7]">
-                              {aula.data_formatada} • {aula.horario}
-                            </span>
-                                    <span
-                                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${
-                                            escuro
-                                                ? 'bg-[#1e293b] text-slate-300 border border-[#334155]'
-                                                : 'bg-white text-slate-700 border border-slate-200'
-                                        }`}
-                                    >
-                              {aula.unidade_nome}
-                            </span>
-                                  </div>
-
-                                  <p className={`text-sm font-bold ${clsTitulo}`}>
-                                    {aula.aluno_nome}{' '}
-                                    <span className={`font-normal ${clsSubtexto}`}>
-                              • {aula.materia}
-                            </span>
-                                  </p>
-
-                                  <p className={`text-xs ${clsSubtexto}`}>{textoR4("Professor(a):")}{' '}
-                                    <strong className={clsTitulo}>
-                                      {aula.professor_nome}
-                                    </strong>
-                                  </p>
+                              <article key={aula.id} className="grid grid-cols-[3.25rem_minmax(0,1fr)] gap-2.5">
+                                <div className="border-r border-slate-500/20 pr-1 pt-3 text-xs tabular-nums">
+                                  <strong className="block text-sm">{aula.hora_inicio || aula.horario.match(/\d{2}:\d{2}/)?.[0] || '—'}</strong>
+                                  {(aula.hora_fim || aula.horario.match(/\d{2}:\d{2}/g)?.[1]) && <span className={clsSubtexto}>{aula.hora_fim || aula.horario.match(/\d{2}:\d{2}/g)?.[1]}</span>}
+                                  {!agendaSoDia && <span className="mt-2 block text-[10px] opacity-80">{aula.data_formatada.slice(0, 5)}</span>}
                                 </div>
-
+                                <div className={`grid gap-2 rounded-2xl border p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${escuro ? 'bg-[#151E32]' : 'bg-white'} ${aula.id === proximaAulaId ? 'border-sky-500/75 ring-1 ring-sky-500/20' : 'border-slate-500/25'}`}>
+                                  <div className="flex flex-wrap items-start justify-between gap-1.5">
+                                    <h3 className="text-sm font-bold">{aula.materia}</h3>
+                                    {todosFilhos && <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold">{aula.aluno_nome}</span>}
+                                  </div>
+                                  <p className={`flex items-center gap-1.5 text-xs ${clsSubtexto}`}><MapPin size={14} className="shrink-0 text-sky-500" />{aula.unidade_nome}</p>
+                                  <div className="flex items-center gap-2 text-xs font-medium"><span className="shrink-0 [&>span]:size-6 [&>span]:text-[9px]"><AvatarProfessor nome={aula.professor_nome} /></span>{aula.professor_nome}</div>
+                                  {aula.modelo_cobranca === 'pre_pago' && <p className="text-xs">
+                                    {aula.cobertura_financeira === 'reservado' ? 'Pagamento coberto' : aula.cobertura_financeira === 'revisao' ? 'Pagamento em revisão' : 'Reserva sem cobertura'}
+                                  </p>}
                                 {realizada ? <p className="text-sm font-semibold text-emerald-600">Realizada</p> : <div
-                                    className={`pt-2.5 border-t ${
+                                    className={`flex flex-wrap items-center gap-1.5 pt-2.5 border-t ${
                                         escuro ? 'border-[#334155]' : 'border-slate-200'
                                     }`}
                                 >
                                   {aula.pode_cancelar && sistemaAberto && alunos.some((aluno) => aluno.id === aula.aluno_id) &&
-                                      <button type="button" className="mr-3 text-xs font-semibold underline"
-                                          onClick={() => iniciarRemarcacao(aula)}>Remarcar aula</button>}
+                                      <button type="button" className={acaoPortal + " min-h-9 bg-sky-500/10 px-2 py-1 text-xs"}
+                                          onClick={() => iniciarRemarcacao(aula)}>Remarcar</button>}
                                   {!aula.cancelamento_disponivel ? (
                                       <p className="text-xs text-rose-400">Cancelamento indisponível após o início da aula.</p>
                                   ) : pedindoConfirmacao ? (
@@ -2455,11 +2439,12 @@ export default function PaginaAgendamentoReforco() {
                                           onClick={() =>
                                               setConfirmandoCancelamentoId(aula.id)
                                           }
-                                          className="text-xs font-semibold text-rose-400 hover:underline cursor-pointer active:scale-[0.98] transition-all duration-150 ease-out"
-                                      >{aula.pode_cancelar ? "Cancelar aula sem cobrança" : "Cancelar aula com cobrança"}</button>
+                                          className={acaoPortal + (escuro ? " min-h-9 bg-rose-500/15 px-2 py-1 text-xs text-rose-300" : " min-h-9 bg-rose-50 px-2 py-1 text-xs text-rose-800")}
+                                      >{aula.pode_cancelar ? "Cancelar sem cobrança" : "Cancelar com cobrança"}</button>
                                   )}
                                 </div>}
-                              </div>
+                                </div>
+                              </article>
                           );
                         })}
                       </div>
@@ -2704,6 +2689,26 @@ export default function PaginaAgendamentoReforco() {
               </>
         </div>
 
+        {seletorFilhosAberto && <FolhaPortal titulo="Escolher aluno" fechar={() => setSeletorFilhosAberto(false)}>
+          <div className="grid gap-2">
+            {alunos.map((aluno) => <button key={aluno.id} type="button" aria-pressed={aluno.id === alunoSelecionadoId}
+                className={acaoPortal + ' grid gap-0.5 text-left aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10'}
+                onClick={() => { if (aluno.id !== alunoSelecionadoId) handleSelecionarAluno(aluno); setSeletorFilhosAberto(false); }}>
+              <strong>{aluno.nome_aluno}</strong>
+              <span className="text-xs font-normal">{[aluno.colegio_nome, aluno.serie].filter(Boolean).join(' · ')}</span>
+            </button>)}
+            <button type="button" className={acaoPortal + ' r4-acao hover:brightness-110'} onClick={() => {
+              setSeletorFilhosAberto(false);
+              navegarPortal('perfil');
+              setPerfilTela('filhos');
+              setAlunoEditandoId(null);
+              setNovoAlunoNome('');
+              setColegioOutroNome('');
+              setErroFormAluno(null);
+              setExibirFormNovoAluno(true);
+            }}>+ Cadastrar outro filho</button>
+          </div>
+        </FolhaPortal>}
         <NavegacaoPortal aba={abaPortal} mudar={navegarPortal} escuro={escuro} />
         {confirmarSaida && <FolhaPortal titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
           <p className="mb-4 text-sm">Deseja sair desta conta?</p>
