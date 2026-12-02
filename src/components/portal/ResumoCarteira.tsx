@@ -4,8 +4,11 @@ import { useId, useRef, useState } from 'react';
 import { Eye, EyeOff, Wallet, Clock3 } from 'lucide-react';
 import { acaoPortal } from './NavegacaoPortal';
 
-export default function ResumoCarteira({ saldo, comprometido, quantidade, aberto, formatar, oculto, alternar, escuro }: {
-    saldo: number; comprometido: number; quantidade: number; aberto: number;
+export default function ResumoCarteira({
+                                           saldo, comprometido, aulasDisponiveis, quantidade, aberto, formatar, oculto, alternar, escuro,
+                                       }: {
+    saldo: number; comprometido: number; aulasDisponiveis?: number;
+    quantidade: number; aberto: number;
     formatar: (valor: number) => string; oculto: boolean; alternar: () => void; escuro: boolean;
 }) {
     const ref = useRef<HTMLDivElement>(null);
@@ -22,7 +25,12 @@ export default function ResumoCarteira({ saldo, comprometido, quantidade, aberto
                 <div className="flex items-start justify-between gap-2">
                     <div>
                         <h3 className="flex items-center gap-2 text-sm font-semibold"><Wallet size={17} /> Créditos Disponíveis</h3>
-                        <p className="mt-2 text-3xl font-black tracking-tight tabular-nums">{formatar(saldo)}</p>
+                        {!oculto && aulasDisponiveis !== undefined && (
+                            <p className="mt-2 text-xl font-black">
+                                {aulasDisponiveis} {aulasDisponiveis === 1 ? 'aula de 100 min disponível' : 'aulas de 100 min disponíveis'}
+                            </p>
+                        )}
+                        <p className="mt-1 text-sm tabular-nums">{formatar(saldo)}</p>
                     </div>
                     <button type="button" aria-label={oculto ? 'Exibir valores' : 'Ocultar valores'} className={acaoPortal + ' shrink-0 bg-white/20'} onClick={alternar}>
                         {oculto ? <EyeOff size={18} /> : <Eye size={18} />}
