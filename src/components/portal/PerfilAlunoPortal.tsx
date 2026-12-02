@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronRight, Instagram, Lock } from 'lucide-react';
+import { Camera, ChevronRight, Lock } from 'lucide-react';
 import { GitHubStarButton } from '@/components/CommunityButtons';
 
 const interacao = 'transition-all duration-200 ease-out active:scale-[0.98] motion-reduce:transition-none';
@@ -131,7 +131,12 @@ export function OpcoesPerfilPortal({ opcoes, escuro }: {
     <footer className="grid justify-items-center gap-2 px-2 pb-3 text-center">
       {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer"
         className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-500/60 bg-[#151E32] px-4 text-sm font-bold text-white hover:border-pink-400 active:border-amber-400 hover:shadow-[0_0_16px_rgba(244,114,182,0.4)] active:shadow-[0_0_16px_rgba(251,191,36,0.4)] ${interacao}`}>
-        <Instagram size={18} aria-hidden="true" /> Siga nosso Instagram
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
+             fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+        </svg> Siga nosso Instagram
       </a>}
       <GitHubStarButton href="https://github.com/IagoAntunes71/aulaflow" />
       <p className="text-xs opacity-75">(Ajude a manter o app funcionando com apenas um clique gratuito)</p>
