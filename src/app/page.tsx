@@ -3,6 +3,7 @@ import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoP
 import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
 import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
 import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
+import BloqueioAgendamentoPortal, { type CodigoBloqueio } from '@/components/portal/BloqueioAgendamentoPortal';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
 import DetalhesAulaPortal from '@/components/portal/DetalhesAulaPortal';
@@ -13,7 +14,7 @@ import { useCoresR4, variaveisCoresR4 } from '@/components/CoresInterfaceR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { useEffect, useState } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -1176,7 +1177,47 @@ export default function PaginaAgendamentoReforco() {
   const onlineDireto = unidades.find((u) => u.id === unidadeId)?.nome.trim().toLowerCase() === 'online';
   const aulaOnline = onlineDireto || modalidade === 'online';
 
-  function abrirModalAgendamento(prof: ProfessorDisponivel, slot: SlotAula) {
+  const [bloqueioAgenda, setBloqueioAgenda] = useState<CodigoBloqueio | null>(null);
+  const [checandoHorario, setChecandoHorario] = useState(false);
+  const [erroHorario, setErroHorario] = useState('');
+  const consultaHorario = useRef(false);
+  const envioHorario = useRef(false);
+  const selecaoAtual = useRef('');
+  selecaoAtual.current = JSON.stringify([abaPortal, unidadeId, dataSelecionada, materiaFiltro, alunoAtivo?.id, telefoneConfirmado, remarcarId]);
+
+  function mostrarBloqueio(codigo: unknown) {
+    if (codigo !== 'SALDO_INSUFICIENTE' && codigo !== 'CONFIRMACAO_PENDENTE') return false;
+    setSelecaoSlot(null);
+    setBloqueioAgenda(codigo);
+    return true;
+  }
+
+  async function abrirModalAgendamento(prof: ProfessorDisponivel, slot: SlotAula) {
+    if (!alunoAtivo || consultaHorario.current || envioHorario.current) return;
+    const contexto = selecaoAtual.current;
+    consultaHorario.current = true;
+    setChecandoHorario(true);
+    setErroHorario('');
+    try {
+      const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+      const params = new URLSearchParams({
+        aluno: String(alunoAtivo.id), duracao: String(minutos(slot.fim) - minutos(slot.inicio)),
+        remarcacao: String(remarcarId ?? 0),
+      });
+      const resposta = await fetch('/api/agendar?' + params, { cache: 'no-store' });
+      const dados = await resposta.json();
+      if (contexto !== selecaoAtual.current) return;
+      if (!resposta.ok) {
+        if (!mostrarBloqueio(dados.codigo)) setErroHorario(dados.error || 'Não foi possível verificar o horário.');
+        return;
+      }
+    } catch {
+      if (contexto === selecaoAtual.current) setErroHorario('Não foi possível verificar o horário. Tente novamente.');
+      return;
+    } finally {
+      consultaHorario.current = false;
+      setChecandoHorario(false);
+    }
     setModalidade('presencial');
     setWhatsappAluno('');
     setSelecaoSlot({ professor: prof, slot });
@@ -1190,7 +1231,8 @@ export default function PaginaAgendamentoReforco() {
 
   async function handleConfirmarAgendamento(e: React.FormEvent) {
     e.preventDefault();
-    if (!selecaoSlot || !alunoAtivo) return;
+    if (!selecaoSlot || !alunoAtivo || envioHorario.current) return;
+    envioHorario.current = true;
 
     setEnviandoAgendamento(true);
     setErroModal(null);
@@ -1220,6 +1262,7 @@ export default function PaginaAgendamentoReforco() {
 
       const json = await res.json();
       if (!res.ok) {
+        if (mostrarBloqueio(json.codigo)) return;
         if (res.status === 401) {
           await handleSairConta();
         }
@@ -1248,6 +1291,7 @@ export default function PaginaAgendamentoReforco() {
     } catch {
       setErroModal('Falha de rede ao enviar agendamento.');
     } finally {
+      envioHorario.current = false;
       setEnviandoAgendamento(false);
     }
   }
@@ -2437,6 +2481,8 @@ export default function PaginaAgendamentoReforco() {
                 {abaPortal === 'carteira' && (alunoAtivo ? <FinanceiroR4 familia embutido destinoCarteira={responsavelConfirmado} escuro={escuro} onFechar={() => navegarPortal('inicio')} />
                   : <p>Selecione um aluno para consultar a carteira.</p>)}
 
+                {abaPortal === 'inicio' && erroHorario && <p role="alert" className="rounded-xl bg-sky-500/10 p-3 text-sm">{erroHorario}</p>}
+
                 {abaPortal === 'inicio' && alunoAtivo && (
                     <>
                       {!sistemaAberto && (
@@ -2643,7 +2689,7 @@ export default function PaginaAgendamentoReforco() {
                                                     <button
                                                         key={slot.inicio}
                                                         type="button"
-                                                        disabled={!disponivel}
+                                                        disabled={!disponivel || checandoHorario}
                                                         onClick={() =>
                                                             abrirModalAgendamento(prof, slot)
                                                         }
@@ -2690,6 +2736,12 @@ export default function PaginaAgendamentoReforco() {
             }}
           />
         )}
+
+        {bloqueioAgenda && <BloqueioAgendamentoPortal codigo={bloqueioAgenda} escuro={escuro}
+          fechar={() => setBloqueioAgenda(null)} navegar={(aba) => {
+            setBloqueioAgenda(null);
+            navegarPortal(aba);
+          }} />}
 
         {aulaDetalhes && <DetalhesAulaPortal aula={aulaDetalhes} escuro={escuro} fechar={() => setAulaDetalhes(null)} />}
 

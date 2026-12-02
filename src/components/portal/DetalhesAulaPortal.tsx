@@ -82,6 +82,9 @@ export default function DetalhesAulaPortal({ aula, escuro, fechar, confirmacao }
                 ? 'Enviamos uma mensagem no seu WhatsApp — responda por lá para confirmar a aula.'
                 : 'O envio pelo WhatsApp ficou indisponível. Fale com a secretaria para confirmar a aula.'}
             </p>
+            {confirmacao.whatsappEnviado === true && <p className="mt-2 rounded-lg bg-black/20 p-2 text-sm font-semibold">
+              Atenção: você só poderá agendar uma próxima aula após confirmar ou cancelar esta aula pela mensagem enviada no seu WhatsApp.
+            </p>}
           </div>
         </div>
       )}

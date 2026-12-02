@@ -88,6 +88,49 @@ function garantirTabelaAgendamentos(): Promise<void> {
     return globalThis.__r4AgendarSchemaPromise;
 }
 
+function regrasAgendamento(conta: number, aluno: number, duracao: number, remarcacao: number) {
+    return sql`
+        SELECT EXISTS (
+            SELECT 1 FROM agendamentos aula JOIN alunos filho ON filho.id=aula.aluno_id
+            WHERE filho.responsavel_id=${conta} AND aula.status='agendado'
+              AND aula.resposta_whatsapp_hash IS NOT NULL AND aula.excluido_em IS NULL
+              AND ((aula.data + coalesce(aula.hora_inicio,aula.horario)) AT TIME ZONE 'America/Bahia') > now()
+        ) AS pendente,
+        EXISTS (SELECT 1 FROM alunos WHERE id=${aluno} AND responsavel_id=${conta} AND ativo)
+        AND (r4_saldo_familia(${conta}) >= r4_valor_aula_centavos(${duracao})
+            OR EXISTS (SELECT 1 FROM r4_creditos_aula WHERE aula_id=${remarcacao}
+                AND aluno_id=${aluno} AND estado='reservado')) AS saldo`;
+}
+
+function bloqueioAgendamento(regra: { pendente?: boolean; saldo?: boolean } | undefined) {
+    if (regra?.pendente) return NextResponse.json({
+        codigo: 'CONFIRMACAO_PENDENTE', error: 'Confirme ou cancele a aula anterior pelo WhatsApp.',
+    }, { status: 409 });
+    if (!regra?.saldo) return NextResponse.json({
+        codigo: 'SALDO_INSUFICIENTE', error: 'Créditos insuficientes para agendar.',
+    }, { status: 409 });
+    return null;
+}
+
+export async function GET(req: NextRequest) {
+    try {
+        const sessao = await lerSessaoCliente();
+        if (!sessao) return NextResponse.json({ error: 'Sessão indisponível.' }, { status: 401 });
+        const { responsavelId, alunos } = await buscarFamiliaPorTelefone(sessao.telefone);
+        const aluno = Number(req.nextUrl.searchParams.get('aluno'));
+        const duracao = Number(req.nextUrl.searchParams.get('duracao'));
+        const remarcacao = Number(req.nextUrl.searchParams.get('remarcacao') ?? 0);
+        if (!responsavelId || !alunos.some((item) => item.id === aluno) ||
+            !Number.isSafeInteger(duracao) || duracao <= 0 || !Number.isSafeInteger(remarcacao) || remarcacao < 0) {
+            return NextResponse.json({ error: 'Horário ou aluno indisponível.' }, { status: 400 });
+        }
+        const [regra] = await regrasAgendamento(responsavelId, aluno, duracao, remarcacao);
+        return bloqueioAgendamento(regra) ?? NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
+    } catch {
+        return NextResponse.json({ error: 'Não foi possível verificar o agendamento.' }, { status: 503 });
+    }
+}
+
 export async function POST(req: NextRequest) {
     try {
         await garantirTabelaAgendamentos();
@@ -390,6 +433,9 @@ export async function POST(req: NextRequest) {
                   AND coalesce(a.hora_inicio,a.horario) < ${fim}::time
                   AND coalesce(a.hora_fim,coalesce(a.hora_inicio,a.horario) + interval '100 minutes') > ${inicio}::time
             )`;
+        if (!familia.responsavelId) return NextResponse.json({ error: 'Carteira da família indisponível.' }, { status: 403 });
+        const regras = regrasAgendamento(familia.responsavelId, alunoId, duracao, remarcarId);
+        const podeGravar = sql`EXISTS (SELECT 1 FROM (${regras}) AS regras WHERE saldo AND NOT pendente)`;
         const gravacao = remarcarId
             ? sql`UPDATE agendamentos SET unidade_id = ${unidadeAgendaId}, professor_id = ${prof.id},
                 materia = ${materiaAgendada}, data = ${data}::date, hora_inicio = ${inicio}::time,
@@ -400,7 +446,7 @@ export async function POST(req: NextRequest) {
                 AND coalesce(status, 'confirmado') IN ('agendado','confirmado')
                 AND ((agendamentos.data + coalesce(hora_inicio, horario)) AT TIME ZONE 'America/Bahia')
                     >= now() + make_interval(hours => ${antecedencia})
-                AND EXISTS (${livre}) RETURNING id`
+                AND ${podeGravar} AND EXISTS (${livre}) RETURNING id`
             : sql`INSERT INTO agendamentos (
                 unidade_id, professor_id, aluno_id, materia, data, hora_inicio, hora_fim, duracao_minutos,
                 aluno_nome, aluno_telefone, colegio_nome, serie, responsavel_nome, observacoes,
@@ -409,16 +455,18 @@ export async function POST(req: NextRequest) {
                 ${inicio}::time, ${fim}::time, ${duracao}, ${alunoSelecionado.nome_aluno}, ${sessaoCliente.telefone},
                 ${alunoSelecionado.colegio_nome || null}, ${alunoSelecionado.serie || null},
                 ${responsavelFinal || null}, ${observacoes || null}, 'agendado', false, ${telefoneLink}, ${tokenHash}
-              WHERE EXISTS (${livre})
+              WHERE ${podeGravar} AND EXISTS (${livre})
               RETURNING id`;
-        const [, , , inserido] = await sql.transaction([
+        const [, , , , validacao, inserido] = await sql.transaction([
             sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
             sql`LOCK TABLE r4_bloqueios_agenda IN SHARE MODE`,
             sql`SELECT set_config('r4.ator_agenda', ${(responsavelFinal || 'Responsável') + ' · Portal do Aluno'}, true)`,
+            sql`SELECT r4_travar_carteira(${alunoId})`,
+            regras,
             gravacao,
         ]);
         const agendamentoId = inserido[0]?.id;
-        if (!agendamentoId) return NextResponse.json({
+        if (!agendamentoId) return bloqueioAgendamento(validacao[0]) ?? NextResponse.json({
             error: remarcarId ? 'Remarcação indisponível. Confira o prazo e escolha um horário livre.' : 'Horário ocupado. Escolha um horário livre.',
         }, { status: 409 });
 
@@ -490,7 +538,7 @@ export async function POST(req: NextRequest) {
         );
     } catch (error) {
         if (error instanceof Error && error.message === 'R4_CREDITO_INSUFICIENTE') {
-            return NextResponse.json({ error: 'Saldo insuficiente. Fale com o atendimento para solicitar uma reserva ou regularizar a cobertura.' }, { status: 409 });
+            return bloqueioAgendamento(undefined)!;
         }
         console.error('Erro ao registrar agendamento:', error);
         return NextResponse.json(
