@@ -442,18 +442,15 @@ export async function POST(req: NextRequest) {
             const telefoneRaw = sessao.telefone;
             const telefone = normalizarTelefone(telefoneRaw);
             const variantes = gerarVariantesTelefone(telefoneRaw);
-            const { responsavelId } = await buscarFamiliaPorTelefone(telefoneRaw);
-
-            const responsavelNome = String(body?.responsavelNome || '').trim();
+            const { responsavelId, responsavelNome } = await buscarFamiliaPorTelefone(telefoneRaw);
 
             if (
                 telefone.length < 10 ||
                 telefone.length > 11 ||
-                !responsavelNome ||
                 variantes.length === 0
             ) {
                 return NextResponse.json(
-                    { error: 'Informe o nome do responsável e um WhatsApp válido.' },
+                    { error: 'Informe um WhatsApp válido.' },
                     { status: 400 }
                 );
             }
@@ -470,7 +467,6 @@ export async function POST(req: NextRequest) {
                 sql`
         UPDATE responsaveis
         SET
-          nome = ${responsavelNome},
           telefone = ${telefone},
           telefone_formatado = ${telFmt},
           atualizado_em = now()
@@ -478,7 +474,6 @@ export async function POST(req: NextRequest) {
       `, sql`
         UPDATE alunos
         SET
-          responsavel_nome = ${responsavelNome},
           telefone = ${telefone},
           telefone_formatado = ${telFmt}
         WHERE responsavel_id = ${responsavelId} AND ativo = true
@@ -539,7 +534,6 @@ export async function POST(req: NextRequest) {
             const variantes = gerarVariantesTelefone(telefoneRaw);
             const { responsavelId, alunos } = await buscarFamiliaPorTelefone(telefoneRaw);
 
-            const nomeAluno = String(body?.nomeAluno || '').trim();
             const colegioOpcao = String(body?.colegioOpcao || '').trim();
             const colegioOutroNome = String(body?.colegioOutroNome || '').trim();
             const serie = String(body?.serie || '').trim();
@@ -547,7 +541,6 @@ export async function POST(req: NextRequest) {
             if (
                 !alunoId ||
                 telefone.length < 10 ||
-                !nomeAluno ||
                 !serie ||
                 variantes.length === 0
             ) {
@@ -611,7 +604,6 @@ export async function POST(req: NextRequest) {
             await sql`
         UPDATE alunos
         SET
-          nome_aluno = ${nomeAluno},
           colegio_id = ${colegioIdFinal},
           colegio_nome = ${colegioNomeFinal},
           serie = ${serie},
@@ -751,13 +743,11 @@ export async function POST(req: NextRequest) {
         if (respExistente.length > 0) {
             responsavelIdFinal = respExistente[0].id;
             pinHerdado = respExistente[0].pin_hash || null;
-            if (!nomeRespFinal) {
-                nomeRespFinal = respExistente[0].nome;
-            } else {
+            nomeRespFinal = respExistente[0].nome;
+            if (responsavelNome) {
                 await sql`
           UPDATE responsaveis
-          SET nome = ${nomeRespFinal},
-              telefone = ${telefone},
+          SET telefone = ${telefone},
               telefone_formatado = ${telFormatado},
               atualizado_em = now()
           WHERE id = ${responsavelIdFinal}

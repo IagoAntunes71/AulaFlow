@@ -1,4 +1,5 @@
 'use client';
+import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
 import DetalhesAulaPortal from '@/components/portal/DetalhesAulaPortal';
@@ -14,6 +15,9 @@ import {
   AlertCircle,
   AlertTriangle,
   Bell,
+  CircleHelp,
+  UserRound,
+  Users,
   ChevronDown,
   Calendar,
   Clock,
@@ -172,7 +176,8 @@ export default function PaginaAgendamentoReforco() {
   const [aulaDetalhes, setAulaDetalhes] = useState<ProximaAula | null>(null);
   const [agendaSoDia, setAgendaSoDia] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
-  const [nomePerfil, setNomePerfil] = useState('');
+  const [confirmacaoNome, setConfirmacaoNome] = useState<(() => Promise<void>) | null>(null);
+  const { fotos, salvar: salvarFoto } = useFotosPortal(telefoneConfirmado);
   const [emailPerfil, setEmailPerfil] = useState('');
   const [emailRascunho, setEmailRascunho] = useState('');
   const [statusPerfil, setStatusPerfil] = useState('');
@@ -215,7 +220,7 @@ export default function PaginaAgendamentoReforco() {
     try {
       const res = await fetch('/api/cliente', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ acao: 'salvarResponsavel', responsavelNome: nomePerfil, email: emailRascunho }),
+        body: JSON.stringify({ acao: 'salvarResponsavel', email: emailRascunho }),
       });
       const dados = await res.json();
       if (!res.ok) throw new Error(dados.error || 'Não foi possível salvar os dados.');
@@ -738,7 +743,7 @@ export default function PaginaAgendamentoReforco() {
     }
   }
 
-  async function handleCriarPinPrimeiroAcesso(e: React.FormEvent) {
+  async function handleCriarPinPrimeiroAcesso(e: React.FormEvent, confirmado = false) {
     e.preventDefault();
     if (pinInput.length !== 4 || confirmarPinInput.length !== 4) {
       setErroCliente('O PIN deve ter exatamente 4 números.');
@@ -746,6 +751,11 @@ export default function PaginaAgendamentoReforco() {
     }
     if (pinInput !== confirmarPinInput) {
       setErroCliente('Os dois PINs digitados não são iguais.');
+      return;
+    }
+
+    if (!confirmado) {
+      setConfirmacaoNome(() => () => handleCriarPinPrimeiroAcesso(e, true));
       return;
     }
 
@@ -888,7 +898,7 @@ export default function PaginaAgendamentoReforco() {
     }
   }
 
-  async function handleFinalizarNovoCadastro(e: React.FormEvent) {
+  async function handleFinalizarNovoCadastro(e: React.FormEvent, confirmado = false) {
     e.preventDefault();
     const nomeResp = responsavelInput.trim();
     const nomeAl = novoAlunoNome.trim();
@@ -911,6 +921,11 @@ export default function PaginaAgendamentoReforco() {
     }
     if (pinInput !== confirmarPinInput) {
       setErroCliente('Os dois PINs digitados não conferem.');
+      return;
+    }
+
+    if (!confirmado) {
+      setConfirmacaoNome(() => () => handleFinalizarNovoCadastro(e, true));
       return;
     }
 
@@ -981,8 +996,12 @@ export default function PaginaAgendamentoReforco() {
     setExibirFormNovoAluno(true);
   }
 
-  async function handleCadastrarAluno(e: React.FormEvent) {
+  async function handleCadastrarAluno(e: React.FormEvent, confirmado = false) {
     e.preventDefault();
+    if (!alunoEditandoId && !confirmado) {
+      setConfirmacaoNome(() => () => handleCadastrarAluno(e, true));
+      return;
+    }
     setSalvandoAluno(true);
     setErroFormAluno(null);
 
@@ -995,7 +1014,7 @@ export default function PaginaAgendamentoReforco() {
           alunoId: alunoEditandoId,
           telefone: telefoneConfirmado,
           responsavelNome: responsavelConfirmado,
-          nomeAluno: novoAlunoNome,
+          nomeAluno: alunoEditandoId ? undefined : novoAlunoNome,
           colegioOpcao,
           colegioOutroNome,
           serie: serieAluno,
@@ -1231,6 +1250,11 @@ export default function PaginaAgendamentoReforco() {
   }
 
   const escuro = tema === 'escuro';
+  const dialogoNome = confirmacaoNome && <ConfirmacaoNomePortal escuro={escuro}
+    voltar={() => setConfirmacaoNome(null)} confirmar={() => {
+      setConfirmacaoNome(null);
+      void confirmacaoNome();
+    }} />;
 
   const clsBg = escuro
       ? 'bg-[#0B0F19] text-slate-100'
@@ -1302,6 +1326,7 @@ export default function PaginaAgendamentoReforco() {
     return (
         <main data-tema={tema} style={variaveisCoresR4(paleta[tema])}
             className={`relative isolate grid min-h-[100dvh] place-items-center px-4 pb-10 pt-20 transition-colors duration-200 ease-in-out sm:px-6 ${escuro ? 'bg-[#0B0F19] text-slate-100' : 'bg-white text-[#10233B]'}`}>
+          {dialogoNome}
           <InstalacaoPwaR4 app="portal" />
           <div aria-hidden="true"
                className={`pointer-events-none absolute inset-0 -z-10 bg-repeat transition-opacity duration-200 ${escuro ? 'opacity-[0.05]' : 'opacity-[0.06]'}`}
@@ -1991,6 +2016,7 @@ export default function PaginaAgendamentoReforco() {
 
   return (
       <main data-tema={tema} className={`r4-portal min-h-screen [--r4-portal-area-inferior:env(safe-area-inset-bottom,0px)] [@media(pointer:coarse)]:[--r4-portal-area-inferior:max(24px,env(safe-area-inset-bottom,0px))] transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
+        {dialogoNome}
         <InstalacaoPwaR4 app="portal" />
         <header className="mx-auto grid max-w-5xl gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
           <div className="flex items-center justify-between gap-3">
@@ -2047,23 +2073,23 @@ export default function PaginaAgendamentoReforco() {
                   </section>
                 )}
                 {abaPortal === 'perfil' && <>
-                  <section className={`relative isolate overflow-hidden rounded-2xl border p-5 text-center ${clsCard}`}>
-                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-20 rounded-b-[45%] bg-sky-500/10" />
-                    <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-sky-500/15 text-xl font-bold text-sky-500">{responsavelConfirmado.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase()}</div>
-                    <h2 className="font-bold">{responsavelConfirmado}</h2>
-                    <p className="text-sm">{formatarTelefone(telefoneConfirmado)}</p>
-                    {emailPerfil && <p className="break-all text-sm">{emailPerfil}</p>}
+                  <section className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
+                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-24 rounded-b-[50%] bg-gradient-to-br from-sky-500/25 to-sky-500/5" />
+                    <FotoEditavelPortal grande nome={responsavelConfirmado} foto={fotos.responsavel}
+                      salvar={(foto) => salvarFoto('responsavel', foto)} />
+                    <h2 className="mt-3 text-xl font-bold">{responsavelConfirmado}</h2>
+                    <p className="mt-1 inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-sm">{formatarTelefone(telefoneConfirmado)}</p>
                   </section>
                   {perfilTela !== 'menu' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
-                  {perfilTela === 'menu' && <section className={`grid gap-2 rounded-2xl border p-3 ${clsCard}`}>
-                    <button className={acaoPortal} onClick={() => { setNomePerfil(responsavelConfirmado); setEmailRascunho(emailPerfil); setStatusPerfil(''); setPerfilTela('dados'); }}>Meus Dados</button>
-                    <button className={acaoPortal} onClick={() => setPerfilTela('filhos')}>Alunos / Filhos Cadastrados</button>
-                    <button className={acaoPortal} onClick={() => setPerfilTela('avisos')}>Notificações</button>
-                    <button className={acaoPortal} onClick={() => setPerfilTela('regras')}>Regras e Suporte</button>
-                    <button className={acaoPortal} onClick={() => { setStatusPerfil(''); setConfirmarSaida(true); }}><LogOut size={16} className="mr-2 inline" />Sair / Trocar Conta</button>
-                  </section>}
+                  {perfilTela === 'menu' && <OpcoesPerfilPortal escuro={escuro} opcoes={[
+                    { titulo: 'Meus Dados', subtitulo: 'Informações do responsável', Icone: UserRound, acao: () => { setEmailRascunho(emailPerfil); setStatusPerfil(''); setPerfilTela('dados'); } },
+                    { titulo: 'Alunos / Filhos Cadastrados', subtitulo: 'Fotos e dados dos alunos', Icone: Users, acao: () => setPerfilTela('filhos') },
+                    { titulo: 'Notificações', subtitulo: 'Preferências de avisos', Icone: Bell, acao: () => setPerfilTela('avisos') },
+                    { titulo: 'Regras e Suporte', subtitulo: 'Orientações e atendimento', Icone: CircleHelp, acao: () => setPerfilTela('regras') },
+                    { titulo: 'Sair / Trocar Conta', subtitulo: 'Encerrar a sessão neste dispositivo', Icone: LogOut, sair: true, acao: () => { setStatusPerfil(''); setConfirmarSaida(true); } },
+                  ]} />}
                   {perfilTela === 'dados' && <form onSubmit={salvarDadosPortal} className={`grid gap-3 rounded-2xl border p-4 ${clsCard}`}>
-                    <label className="grid gap-1 text-sm">Nome do responsável<input required maxLength={120} className={`rounded-xl border p-2 ${clsInput}`} value={nomePerfil} onChange={(e) => setNomePerfil(e.target.value)} /></label>
+                    <NomeBloqueadoPortal nome={responsavelConfirmado} rotulo="Nome do responsável" classe={clsInput} />
                     <label className="grid gap-1 text-sm">E-mail<input type="email" maxLength={254} className={`rounded-xl border p-2 ${clsInput}`} value={emailRascunho} onChange={(e) => setEmailRascunho(e.target.value)} /></label>
                     <p className="text-sm">WhatsApp de acesso: {formatarTelefone(telefoneConfirmado)}</p>
                     {statusPerfil && <p role="status">{statusPerfil}</p>}
@@ -2125,6 +2151,8 @@ export default function PaginaAgendamentoReforco() {
                                             : `${clsSubCard} hover:border-[#0284c7]/50`
                                     }`}
                                 >
+                                  <FotoEditavelPortal nome={al.nome_aluno} foto={fotos[String(al.id)]}
+                                    salvar={(foto) => salvarFoto(String(al.id), foto)} />
                                   <div>
                                     <p className="text-sm font-bold">{al.nome_aluno}</p>
                                     <p
@@ -2184,6 +2212,9 @@ export default function PaginaAgendamentoReforco() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
+                            {alunoEditandoId ? (
+                              <NomeBloqueadoPortal nome={novoAlunoNome} rotulo="Nome do aluno(a)" classe={clsInput} />
+                            ) : (<>
                             <label
                                 className={`block text-xs font-medium mb-1 ${clsSubtexto}`}
                             >{textoR4("Nome Completo do Aluno(a) *")}</label>
@@ -2195,6 +2226,7 @@ export default function PaginaAgendamentoReforco() {
                                 placeholder={textoR4("Ex: Lucas Andrade")}
                                 className={`w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none ${clsInput}`}
                             />
+                            </>)}
                           </div>
 
                           <div>
@@ -2279,8 +2311,8 @@ export default function PaginaAgendamentoReforco() {
                           const ativo = id ? agendaAluno === id : todosFilhos;
                           return <button type="button" key={id} aria-label={nome_aluno} aria-pressed={ativo} title={nome_aluno}
                               onClick={() => setAgendaAluno(id)}
-                              className={`min-h-10 shrink-0 cursor-pointer rounded-full border border-slate-500/30 px-3 text-xs font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${ativo ? escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white' : 'hover:bg-sky-500/10'}`}>
-                            {id ? nome_aluno.trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase() : nome_aluno}
+                              className={`grid min-h-10 shrink-0 cursor-pointer place-items-center rounded-full border border-slate-500/30 px-3 text-xs font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${ativo ? escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white' : 'hover:bg-sky-500/10'}`}>
+                            {id ? <AvatarPortal nome={nome_aluno} foto={fotos[String(id)]} classe="size-6 text-[10px] !text-current" /> : nome_aluno}
                           </button>;
                         })}
                       </div>}
