@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/verificar-paleta-r4.mjs",
     "build": "next build && serwist build serwist.config.mjs",
     "start": "next start",
     "lint": "eslint",

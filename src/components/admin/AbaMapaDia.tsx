@@ -1109,7 +1109,7 @@ export default function AbaMapaDia({
                     style={{ left: `${hoverCard.x}px`, top: `${hoverCard.y}px` }}
                     className={`fixed z-50 w-[300px] pointer-events-none border rounded-2xl p-4 shadow-2xl space-y-2.5 transition-opacity ${
                         escuro
-                            ? 'bg-[#151B23] border-[#2D3846] text-stone-100'
+                            ? 'bg-[#151E32] border-[#334155] text-slate-100'
                             : 'bg-white border-slate-200 text-slate-900'
                     }`}
                 >
@@ -1152,7 +1152,7 @@ export default function AbaMapaDia({
                         <p
                             className={`text-[11px] line-clamp-2 rounded-lg px-2.5 py-1.5 ${
                                 escuro
-                                    ? 'bg-[#0E1319] text-stone-300'
+                                    ? 'bg-[#0B0F19] text-slate-300'
                                     : 'bg-slate-100 text-slate-700'
                             }`}
                         >
@@ -1213,7 +1213,7 @@ export default function AbaMapaDia({
                                                     selecionada
                                                         ? 'border-[#0E7C86] bg-[#0E7C86]/10 text-[#0E7C86] dark:text-[#5EEAD4] font-bold ring-1 ring-[#0E7C86]'
                                                         : escuro
-                                                            ? 'border-[#26303D] bg-[#11161D] text-stone-200 hover:border-[#0E7C86]/60'
+                                                            ? 'border-[#334155] bg-[#0F172A] text-slate-200 hover:border-[#0E7C86]/60'
                                                             : 'border-slate-200 bg-white text-slate-800 hover:border-[#0E7C86]/60'
                                                 }`}
                                             >
@@ -1306,7 +1306,7 @@ export default function AbaMapaDia({
                                 <div
                                     className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
                                         escuro
-                                            ? 'bg-[#1D2530] text-stone-300'
+                                            ? 'bg-[#1E293B] text-slate-300'
                                             : 'bg-slate-100 text-slate-600'
                                     }`}
                                 >
@@ -1339,7 +1339,7 @@ export default function AbaMapaDia({
                             <p
                                 className={`text-xs rounded-xl px-3 py-2 border ${
                                     escuro
-                                        ? 'bg-[#11161D] border-[#26303D] text-stone-300'
+                                        ? 'bg-[#0F172A] border-[#334155] text-slate-300'
                                         : 'bg-slate-50 border-slate-200 text-slate-600'
                                 }`}
                             >
@@ -1358,7 +1358,7 @@ export default function AbaMapaDia({
                                 onClick={() => void excluirBloqueioSelecionado()}
                                 className={`py-2.5 px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer ${
                                     escuro
-                                        ? 'border-[#26303D] bg-[#11161D] text-rose-400 hover:bg-rose-500/15'
+                                        ? 'border-[#334155] bg-[#0F172A] text-rose-400 hover:bg-rose-500/15'
                                         : 'border-slate-200 bg-white text-slate-600 hover:text-rose-600 hover:border-rose-300'
                                 }`}
                             >
@@ -1372,7 +1372,7 @@ export default function AbaMapaDia({
                                 onClick={iniciarEdicaoBloqueio}
                                 className={`py-2.5 px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2 transition cursor-pointer ${
                                     escuro
-                                        ? 'border-[#26303D] bg-[#11161D] text-stone-100 hover:border-[#0E7C86]'
+                                        ? 'border-[#334155] bg-[#0F172A] text-slate-100 hover:border-[#0E7C86]'
                                         : 'border-slate-200 bg-white text-slate-800 hover:border-[#0E7C86] hover:text-[#0E7C86]'
                                 }`}
                             >
