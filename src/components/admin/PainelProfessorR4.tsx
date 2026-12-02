@@ -5,6 +5,7 @@ import { Ban, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleC
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
+import { DiscordTopicsButton, GitHubStarButton } from '@/components/CommunityButtons';
 import MetaFeedbackR4 from './MetaFeedbackR4';
 import CardFeedbackProfessorR4 from './CardFeedbackProfessorR4';
 import PerfilProfessorR4, { ConfirmarSaidaProfessorR4 } from './PerfilProfessorR4';
@@ -297,6 +298,9 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                         metas.dados?.metas[0] ? <MetaFeedbackR4 {...metas.dados.metas[0]} compacto onFiltrar={(filtro) => abrirAba('feedbacks', filtro)} /> : <p>Nenhuma aula realizada neste mês.</p>}
                 </section>
             </div>
+            <div className="flex justify-center pb-2">
+                <DiscordTopicsButton />
+            </div>
         </div>}
 
         {aba === 'bloqueios' && <BloqueiosProfessorR4 key={mes} mes={mes} bloqueios={bloqueios} escuro={escuro}
@@ -441,8 +445,13 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                 </p>}
         </section>}
 
-        {aba === 'perfil' && <PerfilProfessorR4 perfil={perfil} onSalvo={onPerfilAtualizado}
-            trocarFoto={trocarFoto} abrirPush={abrirPush} pedirSaida={pedirSaida} />}
+        {aba === 'perfil' && <>
+            <PerfilProfessorR4 perfil={perfil} onSalvo={onPerfilAtualizado}
+                trocarFoto={trocarFoto} abrirPush={abrirPush} pedirSaida={pedirSaida} />
+            <div className="flex justify-center pb-2">
+                <GitHubStarButton />
+            </div>
+        </>}
 
         <ConfirmarSaidaProfessorR4 dialogo={dialogoSaida} sair={sair} />
         <nav aria-label="Navegação do professor" className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--linha)] bg-[var(--r4-painel)] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_22px_rgba(0,0,0,0.09)]">
