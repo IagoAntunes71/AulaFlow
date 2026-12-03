@@ -10,12 +10,12 @@ type Aluno = {
     em_aula: boolean | null; retorno: boolean | null; marcadas: number; realizadas: number; faltas: number;
     perdidas: number; professores: string[]; materias: string[];
 };
-type Dados = { alunos: Aluno[]; meses: { mes: string; total: number; recorte: number }[]; inativados: number };
+type Dados = { materias: string[]; alunos: Aluno[]; meses: { mes: string; total: number; recorte: number }[]; inativados: number };
 const card = 'min-w-0 rounded-2xl border border-[var(--r4-borda)] bg-white p-4 shadow-sm [.r4-admin[data-tema=escuro]_&]:bg-[#151E32]';
 const acao = 'rounded-lg border border-[var(--r4-borda)] px-3 py-2 text-sm font-semibold transition-all duration-200 ease-out hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sky-500/50';
 const campo = acao + ' bg-transparent focus:ring-2 focus:ring-sky-500/30';
 const bahiadata = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bahia' }).format(new Date());
-const iso = (data: Date) => data.toISOString().slice(0, 10);
+
 const br = (data: string | null) => data ? data.split('-').reverse().join('/') : 'Sem aulas';
 const dia = 86400000;
 const taxa = (a: Aluno) => a.marcadas ? Math.round(100 * a.realizadas / a.marcadas) : 0;
@@ -33,7 +33,7 @@ const segmentos = [
 type Opcao = { nome: string; descricao: string; valor: (a: Aluno) => number; inclui: (a: Aluno) => boolean; percentual?: boolean; crescente?: boolean; vazio?: string };
 const destaques: Opcao[] = [
     { nome: 'Mais aulas', descricao: 'Quem mais compareceu no período.', valor: a => a.realizadas, inclui: a => a.realizadas > 0 },
-    { nome: 'Melhor comparecimento', descricao: 'Maior taxa de comparecimento no período.', valor: taxa, inclui: a => a.realizadas > 0, percentual: true },
+    { nome: 'Melhor comparecimento', descricao: 'Realizados sobre o total marcado. Entram só alunos com 5 marcados ou mais — abaixo disso a proporção não diz nada.', valor: taxa, inclui: a => a.marcadas >= 5, percentual: true },
 ];
 const atencao: Opcao[] = [
     { nome: 'Mais faltas', descricao: 'Faltou sem avisar — o horário ficou vazio na hora.', valor: a => a.faltas, inclui: a => a.faltas > 0, vazio: 'Nenhuma falta no período.' },
@@ -41,13 +41,16 @@ const atencao: Opcao[] = [
     { nome: 'Pior comparecimento', descricao: 'Menor percentual de comparecimento no período.', valor: taxa, inclui: a => a.marcadas > 0 && a.realizadas < a.marcadas, percentual: true, crescente: true },
 ];
 
-function Identidade({ aluno }: { aluno: Aluno }) {
-    const cores = ['bg-sky-500/15 text-sky-600', 'bg-indigo-500/15 text-indigo-500', 'bg-teal-500/15 text-teal-600'];
+function Identidade({ aluno, ranking = false, foto }: { aluno: Aluno; ranking?: boolean; foto?: string }) {
+    const cores = ['bg-sky-600 text-white [.r4-admin[data-tema=escuro]_&]:bg-[#38BDF8] [.r4-admin[data-tema=escuro]_&]:text-[#0B0F19]', 'bg-indigo-500/15 text-indigo-500', 'bg-teal-500/15 text-teal-600'];
     const iniciais = aluno.nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
     return <div className="flex min-w-0 items-center gap-2.5">
-        <span aria-hidden="true" className={'grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold ' + cores[aluno.id % cores.length]}>{iniciais}</span>
-        <div className="min-w-0"><Link href={'/admin/alunos?aluno=' + aluno.id} className="font-semibold hover:text-sky-500 hover:underline">{aluno.nome}</Link>
-            <p className="text-xs opacity-75">{detalhe(aluno)}</p></div>
+        <span aria-hidden="true" className={'grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold ' + cores[aluno.id % cores.length]}>{foto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={foto} alt="" className="size-9 rounded-full object-cover" />
+        ) : iniciais}</span>
+        <div className="min-w-0"><Link href={'/admin/alunos?aluno=' + aluno.id} className="block truncate font-semibold text-sky-700 hover:underline [.r4-admin[data-tema=escuro]_&]:text-[#38BDF8]" title={[aluno.nome, aluno.serie, aluno.escola].filter(Boolean).join(" - ")}>{ranking ? [aluno.nome, aluno.serie, aluno.escola].filter(Boolean).join(" - ") : aluno.nome}</Link>
+            {!ranking && <p className="text-xs opacity-75">{detalhe(aluno)}</p>}</div>
     </div>;
 }
 
@@ -57,20 +60,37 @@ function Ranking({ alunos, alerta = false }: { alunos: Aluno[]; alerta?: boolean
     const atual = opcoes[aba];
     const topo = alunos.filter(atual.inclui).sort((a, b) => (atual.crescente ? 1 : -1) *
         (atual.valor(a) - atual.valor(b)) || b.marcadas - a.marcadas || a.nome.localeCompare(b.nome)).slice(0, 5);
-    const max = atual.percentual ? 100 : Math.max(1, ...topo.map(atual.valor));
+
+    const ids = topo.map(a => a.id).join(',');
+    const [fotos, definirFotos] = useState<Record<number, string>>({});
+    useEffect(() => {
+        if (!ids) return;
+        const controle = new AbortController();
+        void fetch('/api/admin/ficha-aluno?fotos=' + encodeURIComponent(ids), { signal: controle.signal, cache: 'no-store' })
+            .then(async res => {
+                if (res.ok) {
+                    const dados = await res.json();
+                    if (!controle.signal.aborted) definirFotos(dados.fotos ?? {});
+                }
+            }).catch(() => {});
+        return () => controle.abort();
+    }, [ids]);
     const Icone = alerta ? TriangleAlert : Award;
     return <section className={card}>
         <h2 className="flex items-center gap-2 font-bold"><Icone size={18} className={alerta ? 'text-rose-500' : 'text-sky-500'} />{alerta ? 'Pontos de atenção' : 'Destaques do período'}</h2>
         <p className="text-xs opacity-75">{alerta ? 'Quem custa horário à equipe' : 'Quem sustenta a agenda'}</p>
         <div className="my-3 flex flex-wrap gap-2">{opcoes.map((opcao, i) =>
             <button key={opcao.nome} type="button" aria-pressed={aba === i} onClick={() => selecionar(i)}
-                className={acao + ' rounded-full ' + (aba === i ? alerta ? 'bg-rose-500/15 text-rose-500' : 'bg-sky-500/15 text-sky-600' : '')}>{opcao.nome}</button>)}</div>
+                className={acao + ' rounded-full ' + (aba === i ? alerta ? 'bg-rose-500/15 text-rose-500' : 'bg-sky-600 text-white [.r4-admin[data-tema=escuro]_&]:bg-[#38BDF8] [.r4-admin[data-tema=escuro]_&]:text-[#0B0F19]' : '')}>{opcao.nome}</button>)}</div>
         <p className="mb-3 text-xs opacity-75">{atual.descricao}</p>
         {!topo.length && <p className="py-8 text-center text-sm opacity-75">{atual.vazio ?? 'Nenhum resultado no período.'}</p>}
-        <ol className="grid gap-2">{topo.map((a, i) => <li key={i} className="relative isolate flex items-center gap-3 overflow-hidden rounded-lg px-3 py-2">
-            <span aria-hidden="true" style={{ width: 100 * atual.valor(a) / max + '%' }} className={'absolute inset-y-0 left-0 -z-10 transition-all duration-500 motion-reduce:transition-none ' + (alerta ? 'bg-rose-500/10' : 'bg-sky-500/15')} />
-            <span className="text-xs font-bold">{i + 1}</span><div className="min-w-0 flex-1"><Identidade aluno={a} />
-                <p className="ml-12 text-xs opacity-75">{a.marcadas} marcadas no período</p></div>
+        <ol className="grid gap-2">{topo.map((a, i) => <li key={a.id}
+            className={'flex items-center gap-3 rounded-xl px-3.5 py-2.5 transition-all duration-200 ' + (alerta ? 'bg-rose-500/10 hover:bg-rose-500/15' : 'bg-sky-500/10 hover:bg-sky-400/15')}>
+            <span className={'text-xs font-bold ' + (alerta ? 'text-rose-500' : 'text-sky-600 [.r4-admin[data-tema=escuro]_&]:text-[#38BDF8]')}>{i + 1}</span>
+            <div className="min-w-0 flex-1"><Identidade aluno={a} ranking foto={fotos[a.id]} />
+                <p className="ml-12 text-xs opacity-75">{alerta ? a.marcadas + ' marcadas no período' : aba === 1
+                    ? a.realizadas + ' de ' + a.marcadas + ' marcados'
+                    : a.realizadas + ' aulas no período (' + a.marcadas + ' marcadas)'}</p></div>
             <strong className="tabular-nums">{atual.valor(a)}{atual.percentual ? '%' : ''}</strong>
         </li>)}</ol>
     </section>;
@@ -110,18 +130,17 @@ function telefone(valor: string | null) {
 export default function RetencaoAlunosR4() {
     const hoje = bahiadata();
     const mesAtual = hoje.slice(0, 7);
-    const [periodo, escolherPeriodo] = useState('1');
+    const [unidade, selecionarUnidade] = useState('');
+    const [materia, selecionarMateria] = useState('');
     const [inicio, definirInicio] = useState(mesAtual + '-01');
     const [fim, definirFim] = useState(hoje);
     const [segmento, escolherSegmento] = useState(2);
     const [busca, buscar] = useState('');
     const [tudo, expandir] = useState(false);
     const [resposta, responder] = useState<{ chave: string; dados?: Dados; erro?: string }>();
-    const ano = Number(hoje.slice(0, 4));
-    const mes = Number(hoje.slice(5, 7)) - 1;
-    const de = periodo === 'custom' ? inicio : iso(new Date(Date.UTC(ano, mes - Number(periodo) + 1, 1)));
-    const ate = periodo === 'custom' ? fim : iso(new Date(Date.UTC(ano, mes + 1, 0)));
-    const chave = de && ate && de <= ate ? new URLSearchParams({ de, ate }).toString() : '';
+    const de = inicio;
+    const ate = fim;
+    const chave = de && ate && de <= ate ? new URLSearchParams({ de, ate, unidade, materia }).toString() : '';
     useEffect(() => {
         if (!chave) return;
         const controle = new AbortController();
@@ -152,17 +171,20 @@ export default function RetencaoAlunosR4() {
         .format(new Date(v + '-01T00:00:00Z')).replace('.', '').replace(' de ', '/');
 
     return <div className="grid gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold">Frequência e retenção</h2>
-            <div className="flex flex-wrap items-center gap-2">
-                <label className="text-sm font-semibold">Período <select value={periodo} onChange={e => { escolherPeriodo(e.target.value); expandir(false); }} className={campo}>
-                    <option value="1">Mês atual</option><option value="3">Últimos 3 meses</option>
-                    <option value="4">Últimos 4 meses</option><option value="6">Últimos 6 meses</option>
-                    <option value="custom">Intervalo personalizado</option>
-                </select></label>
-                {periodo === 'custom' && <><label className="text-sm">De <input type="date" value={inicio} onChange={e => { definirInicio(e.target.value); expandir(false); }} className={campo} /></label>
-                    <label className="text-sm">Até <input type="date" value={fim} onChange={e => { definirFim(e.target.value); expandir(false); }} className={campo} /></label></>}
-            </div>
+        <h2 className="text-xl font-bold">Frequência e retenção</h2>
+        <div className={card + ' flex flex-wrap items-center gap-2 p-3 transition-all duration-300'}>
+            <span className="text-sm font-semibold">Período</span>
+            <input aria-label="Data inicial" type="date" value={inicio} onChange={e => { definirInicio(e.target.value); expandir(false); }} className={campo} />
+            <span className="text-sm">até</span>
+            <input aria-label="Data final" type="date" value={fim} onChange={e => { definirFim(e.target.value); expandir(false); }} className={campo} />
+            <select aria-label="Unidade" value={unidade} onChange={e => { selecionarUnidade(e.target.value); expandir(false); }} className={campo}>
+                <option value="">Todas as unidades</option>
+                {['Itaigara','Graça','Horto','Alphaville','Online','Imbuí'].map(nome => <option key={nome}>{nome}</option>)}
+            </select>
+            <select aria-label="Matéria" value={materia} onChange={e => { selecionarMateria(e.target.value); expandir(false); }} className={campo}>
+                <option value="">Todas as matérias</option>
+                {resposta?.dados?.materias.map(nome => <option key={nome}>{nome}</option>)}
+            </select>
         </div>
         {!dados ? <p role="status" className={card}>{!chave ? 'Selecione um intervalo válido.' : atual?.erro ?? 'Carregando indicadores…'}</p> : <>
             <div className="grid gap-3 lg:grid-cols-[minmax(13rem,1fr)_minmax(0,4fr)]">
@@ -234,3 +256,5 @@ export default function RetencaoAlunosR4() {
         </>}
     </div>;
 }
+
+
