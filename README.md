@@ -21,10 +21,10 @@ O **AulaFlow** nasceu de uma necessidade real no ambiente de trabalho: substitui
 
 ## 🛠️ Tecnologias Utilizadas
 
-- **Linguagem Principal:** TypeScript[cite: 2, 3]
-- **Front-end / Mobile:** *(Ex: React, React Native / Expo — preencha conforme sua stack)*
-- **Back-end & Integrações:** *(Ex: Node.js, API REST / Webhooks para CRM)*
-- **Banco de Dados:** *(Ex: PostgreSQL / MySQL)*
+- **Linguagem Principal:** *TypeScript, JavaScript e CSS*
+- **Front-end / Mobile:** *React*
+- **Back-end & Integrações:** *Node.js / Webhooks para CRM*
+- **Banco de Dados:** *PostgreSQL*
 
 ## 📌 Status do Projeto
 
