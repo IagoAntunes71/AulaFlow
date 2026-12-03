@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
 import ConferenciaPixR4 from './ConferenciaPixR4';
+import { descontoPosPago } from '@/utils/descontoPosPago';
 import ResumoCarteira from './portal/ResumoCarteira';
 import { DetalhesCarteira, PendenciasCarteira } from './portal/ModalCarteira';
 import PacotesPixPortal from './portal/PacotesPixPortal';
@@ -118,6 +119,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const [aulaDetalhes, setAulaDetalhes] = useState<Aula | null>(null);
     const pendencias = dados?.aulas.filter((aula) => Number(aula.pendente_centavos) > 0) ?? [];
     const quantidadePendente = pendencias.length;
+    const subtotalPendente = pendencias.reduce((soma, aula) => soma + Number(aula.pendente_centavos), 0);
+    const descontoPendente = descontoPosPago(subtotalPendente, quantidadePendente);
     function mudarCompetencia(valor: string) {
         if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(valor) || valor === mes || salvando) return;
         setMes(valor); setDados(null); setOperacao(null); setSelecao([]);
@@ -151,7 +154,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     {embutido ? <>
                         {dados && <ResumoCarteira saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
                             aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
-                            quantidade={quantidadePendente} aberto={pendencias.reduce((soma, aula) => soma + Number(aula.pendente_centavos), 0)} onPendencias={() => setModalCarteira('pendencias')}
+                            quantidade={quantidadePendente} aberto={descontoPendente.total} subtotal={subtotalPendente} desconto={descontoPendente.percentual} onPendencias={() => setModalCarteira('pendencias')}
                             formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
                         <div className={`grid grid-cols-2 gap-2 rounded-2xl border border-slate-500/25 p-2 sm:grid-cols-3 ${superficie}`}>
                             <button type="button" className={acao + ' r4-acao flex items-center justify-center gap-1 hover:brightness-110'}

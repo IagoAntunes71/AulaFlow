@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Calendar, CircleCheck, Clock, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { descontoPosPago } from '@/utils/descontoPosPago';
 import { acaoPortal } from './NavegacaoPortal';
 
 type Aula = { id: number; aluno_nome?: string; materia: string; data: string; inicio?: string; fim?: string; status: string; modelo_cobranca: string; avulso: number; valor: number | null; pendente_centavos?: number | null };
@@ -14,8 +15,8 @@ const dataAula = (data: string) => {
         .formatToParts(instante).filter((parte) => parte.type !== 'literal').map((parte) => parte.value.replace('.', '')).join(' ');
 };
 
-function Modal({ titulo, subtitulo, escuro, fechar, children }: {
-    titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode;
+export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocupado = false, rotuloFechar = 'Fechar' }: {
+    titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode | ((sair: () => void) => ReactNode); ocupado?: boolean; rotuloFechar?: string;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     const [aberto, abrir] = useState(false);
@@ -28,7 +29,7 @@ function Modal({ titulo, subtitulo, escuro, fechar, children }: {
         return () => { cancelAnimationFrame(quadro); if (timer.current) clearTimeout(timer.current); el?.close(); };
     }, []);
     function sair() {
-        if (timer.current) return;
+        if (timer.current || ocupado) return;
         abrir(false);
         timer.current = setTimeout(fechar, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300);
     }
@@ -41,8 +42,8 @@ function Modal({ titulo, subtitulo, escuro, fechar, children }: {
                 <div><h2 className="text-lg font-bold">{titulo}</h2>{subtitulo && <p className="text-sm opacity-80">{subtitulo}</p>}</div>
                 <button type="button" aria-label="Fechar" className={acaoPortal + ' grid size-10 shrink-0 place-items-center rounded-full'} onClick={sair}><X size={18} /></button>
             </header>
-            {children}
-            <button type="button" className={acaoPortal} onClick={sair}>Fechar</button>
+            {typeof children === 'function' ? children(sair) : children}
+            <button type="button" className={acaoPortal} disabled={ocupado} onClick={sair}>{rotuloFechar}</button>
         </div>
     </dialog>;
 }
@@ -55,7 +56,7 @@ export function DetalhesCarteira({ aula, escuro, fechar, formatar }: { aula: Aul
     ];
     const statusCor = ['realizado','concluido'].includes(aula.status) ? (escuro ? 'text-emerald-300' : 'text-emerald-800') :
         aula.status === 'desmarcado_com_cobranca' ? (escuro ? 'text-amber-300' : 'text-amber-800') : (escuro ? 'text-sky-300' : 'text-sky-800');
-    return <Modal titulo="Detalhes da Aula" subtitulo={[aula.materia, aula.aluno_nome, aula.modelo_cobranca === 'pos_pago' ? 'Pós-pago' : 'Pré-pago'].filter(Boolean).join(' • ')} escuro={escuro} fechar={fechar}>
+    return <ModalCarteira titulo="Detalhes da Aula" subtitulo={[aula.materia, aula.aluno_nome, aula.modelo_cobranca === 'pos_pago' ? 'Pós-pago' : 'Pré-pago'].filter(Boolean).join(' • ')} escuro={escuro} fechar={fechar}>
         <dl className="divide-y divide-slate-500/25 rounded-2xl border border-slate-500/25 px-3">
             {linhas.map(({ titulo, valor, Icone }) => <div key={titulo} className="grid grid-cols-[1fr_auto] items-center gap-x-3 py-3">
                 <dt className="col-start-1 row-start-2 text-xs opacity-80">{titulo}</dt>
@@ -64,7 +65,7 @@ export function DetalhesCarteira({ aula, escuro, fechar, formatar }: { aula: Aul
             </div>)}
         </dl>
         <p className="text-sm">Valor: {formatar(aula.pendente_centavos ?? aula.valor ?? aula.avulso)}</p>
-    </Modal>;
+    </ModalCarteira>;
 }
 
 export function PendenciasCarteira({ aulas, mes, escuro, fechar }: { aulas: Aula[]; mes: string; escuro: boolean; fechar: () => void }) {
@@ -73,7 +74,8 @@ export function PendenciasCarteira({ aulas, mes, escuro, fechar }: { aulas: Aula
     const [gerando, setGerando] = useState(false);
     const pedido = useRef<AbortController | null>(null);
     useEffect(() => () => pedido.current?.abort(), []);
-    const total = aulas.reduce((soma, aula) => soma + Number(aula.pendente_centavos), 0);
+    const subtotal = aulas.reduce((soma, aula) => soma + Number(aula.pendente_centavos), 0);
+    const { percentual, total } = descontoPosPago(subtotal, aulas.length);
     const whats = process.env.NEXT_PUBLIC_R4_WHATSAPP?.replace(/\D/g, '');
     async function gerar() {
         if (pedido.current) return;
@@ -94,7 +96,7 @@ export function PendenciasCarteira({ aulas, mes, escuro, fechar }: { aulas: Aula
             if (!controle.signal.aborted) setGerando(false);
         }
     }
-    return <Modal titulo="Aulas pendentes (Pós-pago)" escuro={escuro} fechar={fechar}>
+    return <ModalCarteira titulo="Aulas pendentes (Pós-pago)" escuro={escuro} fechar={fechar}>
         {erro && <p role="status" className="text-sm">{erro}</p>}
         {pix ? <>
             <strong>{dinheiro(total)}</strong>
@@ -113,8 +115,10 @@ export function PendenciasCarteira({ aulas, mes, escuro, fechar }: { aulas: Aula
                 <strong>{aula.materia} · {dinheiro(Number(aula.pendente_centavos))}</strong>
                 <span>{aula.aluno_nome} · {dataAula(aula.data)} · {estados[aula.status] || aula.status}</span>
             </li>)}</ul>
+            <p className="text-sm">Subtotal: {dinheiro(subtotal)}</p>
+            {percentual > 0 && <span className="w-fit rounded-full bg-sky-500/15 px-2 py-1 text-xs font-semibold">Desconto pacote {percentual}%</span>}
             <strong>Total: {dinheiro(total)}</strong>
             <button type="button" disabled={gerando} className={acaoPortal + ' bg-[#38BDF8] text-slate-950 hover:brightness-110'} onClick={() => void gerar()}>{gerando ? 'Gerando…' : 'Pagar Pendências via Pix'}</button>
         </> : <p>Nenhuma aula pós-paga pendente nesta competência.</p>}
-    </Modal>;
+    </ModalCarteira>;
 }

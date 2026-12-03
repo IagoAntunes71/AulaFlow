@@ -1,3 +1,4 @@
+import { descontoPosPago } from '@/utils/descontoPosPago';
 import { randomBytes } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { buscarFamiliaPorTelefone, lerSessaoCliente } from '@/lib/cliente-auth';
@@ -15,15 +16,16 @@ export async function POST(req: Request) {
         }
         const [lote] = await sql`SELECT jsonb_agg(jsonb_build_object('id',aula_id,'valor',centavos) ORDER BY aula_id) AS itens,
             sum(centavos)::int AS total FROM r4_pendencias_familia(${conta},${mes + '-01'}::date)`;
-        if (!lote?.total || lote.total !== dados?.centavos) {
+        const { total } = descontoPosPago(Number(lote?.total ?? 0), lote?.itens?.length ?? 0);
+        if (!total || total !== dados?.centavos) {
             return Response.json({ error: 'O saldo pendente mudou. Feche e abra a lista novamente.' }, { status: 409 });
         }
         const id = 'PP' + randomBytes(11).toString('hex');
         const dev = process.env.NODE_ENV === 'development';
-        const brCode = dev ? '' : gerarPixPayload(lote.total, id);
+        const brCode = dev ? '' : gerarPixPayload(total, id);
         if (!dev) await sql`INSERT INTO r4_pix_pendencias (txid,responsavel_id,competencia,itens,valor_centavos)
-            VALUES (${id},${conta},${mes + '-01'}::date,${JSON.stringify(lote.itens)}::jsonb,${lote.total})`;
-        return Response.json({ id, brCode, valor: lote.total }, { headers: { 'Cache-Control': 'private, no-store' } });
+            VALUES (${id},${conta},${mes + '-01'}::date,${JSON.stringify(lote.itens)}::jsonb,${total})`;
+        return Response.json({ id, brCode, valor: total }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
         return Response.json({ error: 'Não foi possível gerar o Pix. Confira a configuração da secretaria.' }, { status: 503 });
     }

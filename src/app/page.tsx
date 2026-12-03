@@ -4,6 +4,7 @@ import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPort
 import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
 import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import BloqueioAgendamentoPortal, { type CodigoBloqueio } from '@/components/portal/BloqueioAgendamentoPortal';
+import { ModalCarteira } from '@/components/portal/ModalCarteira';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '@/components/padrao-escolar-r4';
 import DetalhesAulaPortal from '@/components/portal/DetalhesAulaPortal';
@@ -2401,9 +2402,6 @@ export default function PaginaAgendamentoReforco() {
                           const inicio = aula.hora_inicio?.slice(0, 5) || horarios?.[0] || '—';
                           const fim = aula.hora_fim?.slice(0, 5) || horarios?.[1] || '—';
                           const realizada = aula.status === "realizado" || aula.status === "concluido";
-                          const pedindoConfirmacao =
-                              confirmandoCancelamentoId === aula.id;
-
                           return (
                               <article key={aula.id} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2.5">
                                 <div className="flex flex-col items-center border-r border-slate-500/20 pt-3 text-center leading-tight tabular-nums">
@@ -2434,32 +2432,6 @@ export default function PaginaAgendamentoReforco() {
                                           onClick={() => iniciarRemarcacao(aula)}>Remarcar</button>}
                                   {!aula.cancelamento_disponivel ? (
                                       <p className="text-xs text-rose-400">Cancelamento indisponível após o início da aula.</p>
-                                  ) : pedindoConfirmacao ? (
-                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-rose-400">{aula.pode_cancelar ? "Confirmar cancelamento sem cobrança?" : "Confirmar cancelamento com cobrança?"}</span>
-                                        <div className="flex items-center gap-1.5">
-                                          <button
-                                              type="button"
-                                              disabled={cancelandoAulaId === aula.id}
-                                              onClick={() =>
-                                                  setConfirmandoCancelamentoId(null)
-                                              }
-                                              className={`px-2.5 py-1 rounded-lg border text-xs cursor-pointer ${clsCard}`}
-                                          >{textoR4("Não")}</button>
-                                          <button
-                                              type="button"
-                                              disabled={cancelandoAulaId === aula.id}
-                                              onClick={() =>
-                                                  void handleCancelarProximaAula(aula)
-                                              }
-                                              className="px-3 py-1 rounded-lg bg-[#BE1E23] hover:bg-rose-700 hover:brightness-110 hover:shadow-md active:scale-[0.98] transition-all duration-150 ease-out text-xs font-semibold text-white cursor-pointer"
-                                          >
-                                            {cancelandoAulaId === aula.id
-                                                ? textoR4("Cancelando...")
-                                                : textoR4("Sim, cancelar")}
-                                          </button>
-                                        </div>
-                                      </div>
                                   ) : (
                                       <button
                                           type="button"
@@ -2736,6 +2708,22 @@ export default function PaginaAgendamentoReforco() {
             }}
           />
         )}
+
+        {(() => {
+          const aula = proximasAulas.find((item) => item.id === confirmandoCancelamentoId);
+          if (!aula) return null;
+          const ocupado = cancelandoAulaId === aula.id;
+          return <ModalCarteira titulo="Confirmar Cancelamento da Aula?" escuro={escuro} ocupado={ocupado}
+            fechar={() => setConfirmandoCancelamentoId(null)} rotuloFechar="Não, manter aula">
+            <span className="grid size-11 place-items-center rounded-full bg-rose-500/15 text-rose-500"><Calendar aria-hidden="true" size={21} /></span>
+            <p className="text-sm font-semibold">{aula.materia} · {aula.aluno_nome}<br />{aula.data_formatada} · {aula.horario}</p>
+            <p className="text-sm">{aula.pode_cancelar
+              ? `Cancelamento dentro do prazo gratuito de 2h.${aula.cobertura_financeira === 'reservado' ? ' A equipe R4 confere o crédito reservado para reposição.' : ''}`
+              : 'Faltam menos de 2h para o início. A aula será cancelada com cobrança.'}</p>
+            <button type="button" disabled={ocupado} className={acaoPortal + ' bg-rose-700 text-white hover:brightness-110 active:scale-[0.98]'}
+              onClick={() => void handleCancelarProximaAula(aula)}>{ocupado ? 'Cancelando…' : 'Sim, cancelar aula'}</button>
+          </ModalCarteira>;
+        })()}
 
         {bloqueioAgenda && <BloqueioAgendamentoPortal codigo={bloqueioAgenda} escuro={escuro}
           fechar={() => setBloqueioAgenda(null)} navegar={(aba) => {
