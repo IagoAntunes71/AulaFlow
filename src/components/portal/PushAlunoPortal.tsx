@@ -58,7 +58,9 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         void carregar();
         const timer = setInterval(carregar,30000);
         window.addEventListener('focus',carregar);
-        return () => { controle.abort(); clearInterval(timer); window.removeEventListener('focus',carregar); };
+        function aoVoltar() { if (!document.hidden) void carregar(); }
+        document.addEventListener('visibilitychange',aoVoltar);
+        return () => { controle.abort(); clearInterval(timer); window.removeEventListener('focus',carregar); document.removeEventListener('visibilitychange',aoVoltar); };
     },[revisao]);
 
     useEffect(() => {

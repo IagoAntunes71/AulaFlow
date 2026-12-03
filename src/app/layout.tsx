@@ -6,6 +6,7 @@ import { splashBootstrap, splashCss } from './splash-r4';
 import { ProvedorCoresR4 } from '@/components/CoresInterfaceR4';
 import { ProvedorTextosR4 } from '@/components/TextosInterfaceR4';
 import MobileSplashScreen from '@/components/MobileSplashScreen';
+import AtualizacaoAppR4 from '@/components/AtualizacaoAppR4';
 
 const inter = Inter({ subsets: ['latin'], variable: '--r4-fonte-painel' });
 
@@ -37,7 +38,9 @@ export default function RootLayout({
       <body className={`${inter.className} ${inter.variable} bg-slate-950 text-slate-100 antialiased`}>
       <MobileSplashScreen />
       <div data-r4-splash-conteudo>
-        <ProvedorCoresR4><ProvedorTextosR4>{children}</ProvedorTextosR4></ProvedorCoresR4>
+        <ProvedorCoresR4><ProvedorTextosR4>{children}</ProvedorTextosR4></ProvedorCoresR4><AtualizacaoAppR4
+          versao={process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA}
+      />
       </div>
       </body>
       </html>

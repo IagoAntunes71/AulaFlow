@@ -12,7 +12,7 @@ const serwist = new Serwist({
         matcher: ({ request, url, sameOrigin }) => {
             const scope = new URL(self.registration.scope).pathname;
             return request.mode === 'navigate' && sameOrigin &&
-                (url.pathname === scope || url.pathname.startsWith(scope + '/'));
+                (url.pathname === scope || url.pathname.startsWith(scope.endsWith('/') ? scope : scope + '/'));
         },
         handler: new NetworkOnly(),
     }],
@@ -47,3 +47,7 @@ if (equipe || escopo === '/') {
         })());
     });
 }
+
+self.addEventListener('message', (event) => {
+    if (event.data?.tipo === 'R4_ATUALIZAR_WORKER') event.waitUntil(self.skipWaiting());
+});

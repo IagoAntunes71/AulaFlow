@@ -15,7 +15,7 @@ import InstalacaoPwaR4 from '@/components/pwa/InstalacaoPwaR4';
 import AvatarProfessor from '@/components/agendamento/AvatarProfessor';
 import { useCoresR4, variaveisCoresR4 } from '@/components/CoresInterfaceR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
-
+import useDisponibilidadeAoVivo from '@/components/portal/useDisponibilidadeAoVivo';
 
 import { useRef, useEffect, useState } from 'react';
 import {
@@ -149,6 +149,8 @@ export default function PaginaAgendamentoReforco() {
 
   const [sistemaAberto, setSistemaAberto] = useState<boolean>(true);
   const [motivoFechado, setMotivoFechado] = useState<string | null>(null);
+
+  useDisponibilidadeAoVivo(setSistemaAberto, setMotivoFechado);
 
   const [etapaLogin, setEtapaLogin] = useState<EtapaLoginCliente>('telefone');
   const [iniciandoCadastro, setIniciandoCadastro] = useState(false);
