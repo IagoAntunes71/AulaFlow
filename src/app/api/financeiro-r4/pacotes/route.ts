@@ -46,8 +46,8 @@ export async function POST(req: Request) {
             try { brCode = gerarPixPayload(total, id); }
             catch { return resposta({ error: 'Pix indisponível. Confira a configuração da secretaria.' }, 503); }
         }
-        if (!dev) await sql`INSERT INTO r4_pix_pacotes(txid,responsavel_id,aulas,valor_centavos,credito_centavos,competencia)
-            VALUES (${id},${conta},${pacote.aulas},${total},${creditoCentavos},${mes + "-01"}::date)`;
+        if (!dev) await sql`INSERT INTO r4_pix_pacotes(txid,responsavel_id,aulas,valor_centavos,credito_centavos,competencia,br_code)
+            VALUES (${id},${conta},${pacote.aulas},${total},${creditoCentavos},${mes + "-01"}::date,${brCode})`;
         return resposta({ id, valorCentavos: total, creditoCentavos, brCode, simulacao: dev }, 201);
     } catch {
         return resposta({ error: 'Não foi possível gerar a cobrança Pix.' }, 503);

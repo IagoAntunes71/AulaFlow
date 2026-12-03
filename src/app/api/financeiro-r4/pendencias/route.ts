@@ -23,8 +23,8 @@ export async function POST(req: Request) {
         const id = 'PP' + randomBytes(11).toString('hex');
         const dev = process.env.NODE_ENV === 'development';
         const brCode = dev ? '' : gerarPixPayload(total, id);
-        if (!dev) await sql`INSERT INTO r4_pix_pendencias (txid,responsavel_id,competencia,itens,valor_centavos)
-            VALUES (${id},${conta},${mes + '-01'}::date,${JSON.stringify(lote.itens)}::jsonb,${total})`;
+        if (!dev) await sql`INSERT INTO r4_pix_pendencias (txid,responsavel_id,competencia,itens,valor_centavos,br_code)
+            VALUES (${id},${conta},${mes + '-01'}::date,${JSON.stringify(lote.itens)}::jsonb,${total},${brCode})`;
         return Response.json({ id, brCode, valor: total }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
         return Response.json({ error: 'Não foi possível gerar o Pix. Confira a configuração da secretaria.' }, { status: 503 });

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
+import HistoricoPix from './portal/HistoricoPix';
 import LaunchPackageModal from './LaunchPackageModal';
 import ConferenciaPixR4 from './ConferenciaPixR4';
 import { descontoPosPago } from '@/utils/descontoPosPago';
@@ -115,7 +116,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const pedeMotivo = operacao && ['estornar', 'reembolso', 'correcao'].includes(operacao.acao);
     const pedeVencimento = !familia && operacao && ['solicitarPix', 'fecharMes'].includes(operacao.acao);
     const [oculto, setOculto] = useState(false);
-    const [modalCarteira, setModalCarteira] = useState<'pacotes' | 'pendencias' | null>(null);
+    const [modalCarteira, setModalCarteira] = useState<'pacotes' | 'pendencias' | 'historico' | null>(null);
     const [creditosTeste, setCreditosTeste] = useState(0);
     const valorVisivel = (valor: number) => oculto ? 'R$ •••••' : reais(valor);
     const [aulaDetalhes, setAulaDetalhes] = useState<Aula | null>(null);
@@ -316,7 +317,12 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     );
     if (embutido) return <section className="grid min-w-0 gap-2">
         <h2 className="px-4 pt-2 text-lg font-bold">Carteira</h2>
+        <button type="button" className={acao + ' mx-4 justify-self-start'} onClick={() => setModalCarteira('historico')}>Acompanhar Pix</button>
         {conteudo}
+        {modalCarteira === 'historico' && <HistoricoPix escuro={escuro} responsavel={destinoCarteira} fechar={() => {
+            setModalCarteira(null);
+            setRevisao((v) => v + 1);
+        }} />}
         {modalCarteira === 'pacotes' && dados && <PacotesPixPortal mes={mes} destino={destinoCarteira || 'Responsável'} formatar={reais}
             avulso={dados.pacoteAvulso} fechar={() => setModalCarteira(null)}
             onCredito={() => setRevisao((v) => v + 1)}
