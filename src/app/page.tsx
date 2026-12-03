@@ -1061,6 +1061,35 @@ export default function PaginaAgendamentoReforco() {
 
   const alunoAtivo = alunos.find((a) => a.id === alunoSelecionadoId) || null;
 
+  const [confirmandoAula, setConfirmandoAula] = useState<number | null>(null);
+  const confirmacaoEmCurso = useRef(false);
+
+  async function confirmarPelaAgenda(aula: ProximaAula) {
+    if (confirmacaoEmCurso.current) return;
+    confirmacaoEmCurso.current = true;
+    setConfirmandoAula(aula.id);
+    setAvisoProximasAulas(null);
+    try {
+      const resposta = await fetch('/api/cliente/confirmar-aula', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: aula.id }),
+      });
+      const dados = await resposta.json();
+      if (resposta.ok) {
+        setProximasAulas((itens) => itens.map((item) => item.id === aula.id ? { ...item, status: 'confirmado' } : item));
+        setAvisoProximasAulas({ tipo: 'sucesso', texto: 'Aula confirmada.' });
+      } else {
+        setAvisoProximasAulas({ tipo: 'erro', texto: dados.error || 'Não foi possível confirmar a aula.' });
+      }
+      await atualizarProximasAulas(telefoneConfirmado);
+    } catch {
+      setAvisoProximasAulas({ tipo: 'erro', texto: 'Não foi possível atualizar a Agenda. Confira a aula antes de tentar novamente.' });
+    } finally {
+      confirmacaoEmCurso.current = false;
+      setConfirmandoAula(null);
+    }
+  }
+
   async function handleCancelarProximaAula(aula: ProximaAula) {
     setCancelandoAulaId(aula.id);
     setAvisoProximasAulas(null);
@@ -2402,6 +2431,9 @@ export default function PaginaAgendamentoReforco() {
                           const inicio = aula.hora_inicio?.slice(0, 5) || horarios?.[0] || '—';
                           const fim = aula.hora_fim?.slice(0, 5) || horarios?.[1] || '—';
                           const realizada = aula.status === "realizado" || aula.status === "concluido";
+                          const aguardando = aula.status === 'agendado';
+                          const status = realizada ? 'Realizada' : aguardando ? 'Aguardando confirmação' :
+                            aula.status === 'confirmado' ? 'Confirmada' : null;
                           return (
                               <article key={aula.id} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2.5">
                                 <div className="flex flex-col items-center border-r border-slate-500/20 pt-3 text-center leading-tight tabular-nums">
@@ -2415,6 +2447,9 @@ export default function PaginaAgendamentoReforco() {
                                     <h3 className="text-sm font-bold">{aula.materia}</h3>
                                     {todosFilhos && <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold">{aula.aluno_nome}</span>}
                                   </div>
+                                  {status && <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-200 ${aguardando
+                                    ? (escuro ? 'bg-sky-500/15 text-sky-300' : 'bg-sky-50 text-sky-800')
+                                    : (escuro ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-50 text-emerald-800')}`}>{status}</span>}
                                   <p className={`flex items-center gap-1.5 text-xs ${clsSubtexto}`}><MapPin size={14} className="shrink-0 text-sky-500" />{aula.unidade_nome}</p>
                                   <div className="flex items-center gap-2 text-xs font-medium"><span className="shrink-0 [&>span]:size-6 [&>span]:text-[9px]"><AvatarProfessor nome={aula.professor_nome} /></span>{aula.professor_nome}</div>
                                   <button type="button" aria-haspopup="dialog" className={acaoPortal + " min-h-8 justify-self-start bg-sky-500/10 px-2.5 py-1 text-xs"}
@@ -2422,11 +2457,15 @@ export default function PaginaAgendamentoReforco() {
                                   {aula.modelo_cobranca === 'pre_pago' && <p className="text-xs">
                                     {aula.cobertura_financeira === 'reservado' ? 'Pagamento coberto' : aula.cobertura_financeira === 'revisao' ? 'Pagamento em revisão' : 'Reserva sem cobertura'}
                                   </p>}
-                                {realizada ? <p className="text-sm font-semibold text-emerald-600">Realizada</p> : <div
+                                {!realizada && <div
                                     className={`flex flex-wrap items-center gap-1.5 pt-2.5 border-t ${
                                         escuro ? 'border-[#334155]' : 'border-slate-200'
                                     }`}
                                 >
+                                  {aguardando && aula.cancelamento_disponivel && <button type="button"
+                                    disabled={confirmandoAula !== null || cancelandoAulaId === aula.id}
+                                    className={acaoPortal + ' bg-[#38BDF8] px-3 py-2 text-xs font-bold text-slate-950 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] disabled:opacity-60'}
+                                    onClick={() => void confirmarPelaAgenda(aula)}>{confirmandoAula === aula.id ? 'Confirmando…' : 'Confirmar aula'}</button>}
                                   {aula.pode_cancelar && sistemaAberto && alunos.some((aluno) => aluno.id === aula.aluno_id) &&
                                       <button type="button" className={acaoPortal + " min-h-9 bg-sky-500/10 px-2 py-1 text-xs"}
                                           onClick={() => iniciarRemarcacao(aula)}>Remarcar</button>}
