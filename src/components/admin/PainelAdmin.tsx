@@ -1057,7 +1057,7 @@ export default function PainelAdmin({
                     }}
                     title={sidebarRecolhida ? textoR4("Expandir barra lateral") : textoR4("Recolher barra lateral")}
                     aria-expanded={!sidebarRecolhida}
-                    className={hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-20 z-40 transition cursor-pointer ${
+                    className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-20 z-40 transition cursor-pointer ${
                         escuro
                             ? 'bg-[#151E32] border-[#334155] text-slate-200 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
                             : 'bg-white border-slate-300 text-slate-700 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
