@@ -105,9 +105,15 @@ export async function GET(req: Request) {
                 WHERE a.id=${aluno} GROUP BY a.id`,
             sql`SELECT a.id,a.aluno_id,coalesce(nullif(trim(a.aluno_nome),''), aluno_aula.nome_aluno) AS aluno_nome,a.data::text,a.materia,a.status,a.modelo_cobranca,
                 c.estado AS cobertura,c.valor, coalesce(p.pendente,false) AS em_cobranca,
+                to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS inicio,
+                to_char(a.hora_fim,'HH24:MI') AS fim, pend.centavos AS pendente_centavos,
+                EXISTS (SELECT 1 FROM r4_recepcao_registros r WHERE r.agendamento_id=a.id AND r.entrada IN ('baixado','isento'))
+                OR EXISTS (SELECT 1 FROM r4_cobranca_aulas i JOIN r4_cobrancas b ON b.id=i.cobranca_id
+                    WHERE i.aula_id=a.id AND b.estado='pago') AS quitada,
                 r4_valor_aula_centavos(coalesce(nullif(extract(epoch FROM (a.hora_fim-coalesce(a.hora_inicio,a.horario)))/60,0)::int,a.duracao_minutos,100)) AS avulso
                 FROM agendamentos a LEFT JOIN alunos aluno_aula ON aluno_aula.id=a.aluno_id
                 LEFT JOIN r4_creditos_aula c ON c.aula_id=a.id
+                LEFT JOIN r4_pendencias_familia(${conta},${mes}::date) pend ON pend.aula_id=a.id
                 LEFT JOIN LATERAL (SELECT true AS pendente FROM r4_cobranca_aulas i JOIN r4_cobrancas b ON b.id=i.cobranca_id
                     WHERE i.aula_id=a.id AND b.estado='pendente' LIMIT 1) p ON true
                 WHERE (CASE WHEN ${familia} THEN aluno_aula.responsavel_id=${conta} ELSE a.aluno_id=${aluno} END) AND a.data>=${mes}::date AND a.data<${mes}::date+interval '1 month'

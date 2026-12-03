@@ -1,18 +1,21 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Bell, Calendar, Wallet, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import SwipeableNotificationItem from './SwipeableNotificationItem';
+import { Bell, Calendar, CalendarCheck, CalendarX, Wallet, X } from 'lucide-react';
 import { acaoPortal } from './NavegacaoPortal';
 import { eventoNotificacoesPortal, exibirPushCredito, type AvisoPortal } from '@/services/pushNotificationService';
 
-const rota = '/api/cliente/notificacoes';
+type Aviso = Omit<AvisoPortal, 'tipo'> & { tipo: AvisoPortal['tipo'] | 'confirmada' | 'desmarcada' | 'marcada' | 'chegada' };
 const formatar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bahia' });
 
-export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escuro: boolean; conta: string; pushAtivo: boolean }) {
+export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = false, professor = false, configuracao, refSino }: { escuro?: boolean; conta?: string; pushAtivo?: boolean; professor?: boolean; configuracao?: ReactNode; refSino?: RefObject<HTMLButtonElement | null> }) {
+    const rota = professor ? '/api/admin/notificacoes-professor' : '/api/cliente/notificacoes';
+    const [cardAtivo, setCardAtivo] = useState<string | null>(null);
     const [aberta, abrir] = useState(false);
     const [lidas, filtrar] = useState(false);
-    const [avisos, setAvisos] = useState<AvisoPortal[]>([]);
-    const [teste, setTeste] = useState<AvisoPortal[]>([]);
+    const [avisos, setAvisos] = useState<Aviso[]>([]);
+    const [teste, setTeste] = useState<Aviso[]>([]);
     const [erro, setErro] = useState('');
     const [carregando, carregar] = useState(true);
     const [salvando, salvar] = useState(false);
@@ -20,7 +23,8 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
     const [arrasto, mover] = useState(0);
     const inicio = useRef<number | null>(null);
     const dialogo = useRef<HTMLDialogElement>(null);
-    const sino = useRef<HTMLButtonElement>(null);
+    const sinoInterno = useRef<HTMLButtonElement>(null);
+    const sino = refSino ?? sinoInterno;
     const enviados = useRef(new Set<string>());
     const lista = [...teste, ...avisos];
     const pendentes = lista.filter((item) => !item.lida);
@@ -32,13 +36,13 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
     useEffect(() => {
         const controle = new AbortController();
         let sequencia = 0;
-        function alertar(aviso: AvisoPortal) {
-            if (!pushAtivo || aviso.lida || aviso.tipo !== 'credito' || enviados.current.has(aviso.id) ||
+        function alertar(aviso: Aviso) {
+            if (professor || !pushAtivo || aviso.lida || aviso.tipo !== 'credito' || enviados.current.has(aviso.id) ||
                 !('Notification' in window) || Notification.permission !== 'granted') return;
             const chave = 'r4-pix-alertado:' + conta + ':' + aviso.id;
             try { if (localStorage.getItem(chave)) return; } catch {}
             enviados.current.add(aviso.id);
-            void exibirPushCredito(aviso).then(() => {
+            void exibirPushCredito({ ...aviso, tipo: 'credito' }).then(() => {
                 try { localStorage.setItem(chave, '1'); } catch {}
             }).catch(() => enviados.current.delete(aviso.id));
         }
@@ -47,7 +51,7 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
             try {
                 const res = await fetch(rota, { cache: 'no-store', signal: controle.signal });
                 if (!res.ok) throw new Error();
-                const dados = await res.json() as { notificacoes: AvisoPortal[] };
+                const dados = await res.json() as { notificacoes: Aviso[] };
                 if (controle.signal.aborted || versao !== sequencia) return;
                 setAvisos(dados.notificacoes);
                 dados.notificacoes.forEach(alertar);
@@ -60,7 +64,7 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
         }
         function atualizar(evento: Event) {
             const aviso = (evento as CustomEvent<AvisoPortal>).detail;
-            if (aviso && process.env.NODE_ENV === 'development') {
+            if (!professor && aviso && process.env.NODE_ENV === 'development') {
                 setTeste((itens) => [aviso, ...itens]);
                 alertar(aviso);
             } else void buscar();
@@ -73,7 +77,7 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
             clearInterval(timer);
             window.removeEventListener(eventoNotificacoesPortal, atualizar);
         };
-    }, [aberta, conta, pushAtivo, permissao, salvando]);
+    }, [aberta, conta, pushAtivo, permissao, salvando, professor, rota]);
 
     function fechar() {
         abrir(false);
@@ -85,41 +89,55 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
         }
     }
 
-    async function marcar(itens: AvisoPortal[]) {
-        if (salvando || !itens.length) return;
+    useEffect(() => {
+        if (aberta || !dialogo.current?.open) return;
+        const timer = setTimeout(() => {
+            dialogo.current?.close();
+            sino.current?.focus();
+        }, 380);
+        return () => clearTimeout(timer);
+    }, [aberta]);
+
+    async function marcar(itens: Aviso[], excluir = false) {
+        if (salvando || !itens.length) return false;
         salvar(true);
         setErro('');
         try {
-            const ids = new Set(itens.map((item) => item.id));
+            const ids = new Set(itens.map((item) => item.tipo + ':' + item.id));
             const persistentes = itens.filter((item) => !teste.some((simulado) => simulado.id === item.id));
             if (persistentes.length) {
-                const res = await fetch(rota, { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
+                const res = await fetch(rota, { method: excluir ? 'DELETE' : 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(professor ? { ids: persistentes.map((item) => item.id) } : {
                         creditos: persistentes.filter((item) => item.tipo === 'credito').map((item) => item.id),
                         aulas: persistentes.filter((item) => item.tipo === 'aula').map((item) => item.id),
                     }) });
                 if (!res.ok) throw new Error();
             }
-            const atualizar = (anteriores: AvisoPortal[]) => anteriores.map((item) => ids.has(item.id) ? { ...item, lida: true } : item);
+            const atualizar = (anteriores: Aviso[]) => excluir
+                ? anteriores.filter((item) => !ids.has(item.tipo + ':' + item.id))
+                : anteriores.map((item) => ids.has(item.tipo + ':' + item.id) ? { ...item, lida: true } : item);
             setAvisos(atualizar);
             setTeste(atualizar);
-        } catch { setErro('Não foi possível marcar como lida. Tente novamente.'); }
+            return true;
+        } catch { setErro('Não foi possível atualizar a notificação. Tente novamente.'); return false; }
         finally { salvar(false); }
     }
 
+    const escuroAtual = escuro ?? (typeof document !== 'undefined' && !!sino.current?.closest('[data-tema="escuro"], .dark'));
     return <>
         <button ref={sino} type="button" aria-expanded={aberta} aria-label={`Notificações (${pendentes.length} não lidas)`}
-            className={acaoPortal + ' relative'} onClick={() => {
-                filtrar(false);
-                dialogo.current?.showModal();
-                dialogo.current?.getBoundingClientRect();
-                abrir(true);
-            }}>
+                className={acaoPortal + ' relative'} onClick={() => {
+            filtrar(false);
+            setCardAtivo(null);
+            dialogo.current?.showModal();
+            dialogo.current?.getBoundingClientRect();
+            abrir(true);
+        }}>
             <Bell size={17} aria-hidden="true" />
             {!!pendentes.length && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#38BDF8] px-1 text-[10px] font-bold text-slate-950">{pendentes.length > 99 ? '99+' : pendentes.length}</span>}
         </button>
         <dialog ref={dialogo} aria-label="Notificações" className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-inherit backdrop:bg-transparent"
-            onCancel={(evento) => { evento.preventDefault(); fechar(); }}>
+                onCancel={(evento) => { evento.preventDefault(); fechar(); }}>
             <div aria-hidden="true" onClick={fechar} className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-350 ${aberta ? 'opacity-100' : 'opacity-0'}`} />
             <section onTransitionEnd={(evento) => {
                 if (!aberta && evento.target === evento.currentTarget) {
@@ -127,53 +145,59 @@ export default function CentralNotificacoes({ escuro, conta, pushAtivo }: { escu
                     sino.current?.focus();
                 }
             }} style={arrasto ? { transform: `translateY(${arrasto}px)` } : undefined}
-                className={`fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-b-3xl px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl backdrop-blur-xl ${inicio.current === null ? 'transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)]' : ''} motion-reduce:transition-none ${aberta ? 'translate-y-0' : '-translate-y-full'} ${escuro ? 'bg-[#151E32]/95 text-slate-100' : 'bg-white/95 text-slate-900'}`}>
+                     className={`fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-b-3xl px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl backdrop-blur-xl ${inicio.current === null ? 'transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)]' : ''} motion-reduce:transition-none ${aberta ? 'translate-y-0' : '-translate-y-full'} ${escuroAtual ? 'bg-[#151E32]/95 text-slate-100' : 'bg-white/95 text-slate-900'}`}>
                 <header className="mb-3 flex items-center justify-between gap-2">
                     <h2 className="text-lg font-bold">Notificações</h2>
                     <button type="button" aria-label="Fechar notificações" className={acaoPortal} onClick={fechar}><X size={17} /></button>
                 </header>
                 <div aria-label="Filtrar notificações" role="group" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-500/15 p-1">
                     {[false, true].map((aba) => <button key={String(aba)} type="button" aria-pressed={lidas === aba}
-                        onClick={() => filtrar(aba)} className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-[#38BDF8] aria-pressed:text-slate-950">
+                                                        onClick={() => { filtrar(aba); setCardAtivo(null); }} className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-[#38BDF8] aria-pressed:text-slate-950">
                         {aba ? 'Lidas' : `Não lidas (${pendentes.length})`}
                     </button>)}
                 </div>
                 {!!pendentes.length && <button type="button" disabled={salvando} onClick={() => void marcar(pendentes)}
-                    className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
+                                               className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
                 {pushAtivo && permissao === 'default' && <button type="button" className={acaoPortal + ' my-2 text-xs'}
-                    onClick={() => void Notification.requestPermission().then(autorizar).catch(() => setErro('Não foi possível ativar os alertas do dispositivo.'))}>
+                                                                 onClick={() => void Notification.requestPermission().then(autorizar).catch(() => setErro('Não foi possível ativar os alertas do dispositivo.'))}>
                     Permitir alertas de crédito neste dispositivo
                 </button>}
+                {configuracao}
                 {erro && <p role="status" className="my-2 text-sm">{erro}</p>}
                 <div className="min-h-0 overflow-y-auto overscroll-contain py-2">
                     {carregando ? <p role="status">Carregando…</p> : !lista.some((item) => item.lida === lidas) ? <p className="py-2 text-sm">Nenhuma notificação nesta aba.</p> :
                         <ul className="grid gap-2">{lista.filter((item) => item.lida === lidas).map((item) => {
                             const credito = item.tipo === 'credito';
-                            const Icone = credito ? Wallet : Calendar;
-                            return <li key={item.id} className="transition-all duration-200 starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none">
-                                <button type="button" disabled={salvando || item.lida} onClick={() => void marcar([item])}
-                                    className="flex w-full gap-3 rounded-2xl border border-slate-500/25 p-3 text-left transition-all duration-200 enabled:hover:border-sky-500/40 enabled:active:scale-[0.98]">
-                                    <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${credito ? (escuro ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-500/15 text-emerald-800') : (escuro ? 'bg-sky-500/15 text-[#38BDF8]' : 'bg-sky-500/15 text-sky-800')}`}><Icone size={18} aria-hidden="true" /></span>
+                            const confirmado = item.tipo === 'confirmada';
+                            const cancelado = item.tipo === 'desmarcada';
+                            const Icone = credito ? Wallet : confirmado ? CalendarCheck : cancelado ? CalendarX : Calendar;
+                            const chave = item.tipo + ':' + item.id;
+                            const titulo = credito ? 'Crédito aprovado' : confirmado ? 'Aula confirmada' : cancelado ? 'Aula desmarcada' : item.tipo === 'chegada' ? 'Sua aula começa em breve' : 'Nova aula agendada';
+                            const cor = credito || confirmado ? 'bg-emerald-500/15 text-emerald-500' : cancelado ? 'bg-red-500/15 text-red-500' : 'bg-sky-500/15 text-sky-500';
+                            return <SwipeableNotificationItem key={chave + String(item.lida)} lida={item.lida} escuro={escuroAtual}
+                                                              ativa={cardAtivo === chave} selecionar={() => setCardAtivo(chave)}
+                                                              executar={() => marcar([item], item.lida)}>
+                                <div className="flex gap-3">
+                                    <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${cor}`}><Icone size={18} aria-hidden="true" /></span>
                                     <span className="grid min-w-0 gap-1 text-sm">
-                                        <strong>{credito ? 'Crédito aprovado' : 'Nova aula agendada'}</strong>
+                                        <strong>{titulo}</strong>
                                         <span>{credito ? `A R4 liberou o equivalente a ${item.aulas} ${item.aulas === 1 ? 'aula' : 'aulas'} na carteira da família.` : item.descricao}</span>
                                         <time className="text-xs opacity-75" dateTime={item.data}>{formatar.format(new Date(item.data))}</time>
-                                        {!item.lida && <span className="text-xs font-semibold">Marcar como lida</span>}
                                     </span>
-                                </button>
-                            </li>;
+                                </div>
+                            </SwipeableNotificationItem>;
                         })}</ul>}
                 </div>
                 <button type="button" aria-label="Recolher notificações" className="grid min-h-9 w-full touch-none place-items-center"
-                    onClick={fechar} onPointerDown={(evento) => { inicio.current = evento.clientY; evento.currentTarget.setPointerCapture(evento.pointerId); }}
-                    onPointerMove={(evento) => { if (inicio.current !== null) mover(Math.min(0, evento.clientY - inicio.current)); }}
-                    onPointerUp={(evento) => {
-                        const deslocamento = inicio.current === null ? 0 : evento.clientY - inicio.current;
-                        inicio.current = null;
-                        if (deslocamento < -45) fechar();
-                        else mover(0);
-                    }}
-                    onPointerCancel={() => { inicio.current = null; mover(0); }}>
+                        onClick={fechar} onPointerDown={(evento) => { inicio.current = evento.clientY; evento.currentTarget.setPointerCapture(evento.pointerId); }}
+                        onPointerMove={(evento) => { if (inicio.current !== null) mover(Math.min(0, evento.clientY - inicio.current)); }}
+                        onPointerUp={(evento) => {
+                            const deslocamento = inicio.current === null ? 0 : evento.clientY - inicio.current;
+                            inicio.current = null;
+                            if (deslocamento < -45) fechar();
+                            else mover(0);
+                        }}
+                        onPointerCancel={() => { inicio.current = null; mover(0); }}>
                     <span className="h-1 w-11 rounded-full bg-slate-500/60" />
                 </button>
             </section>

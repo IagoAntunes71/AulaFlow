@@ -4,11 +4,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
 import ConferenciaPixR4 from './ConferenciaPixR4';
 import ResumoCarteira from './portal/ResumoCarteira';
-import { FolhaPortal } from './portal/NavegacaoPortal';
+import { DetalhesCarteira, PendenciasCarteira } from './portal/ModalCarteira';
 import PacotesPixPortal from './portal/PacotesPixPortal';
 
 type Aluno = { id: number; nome_aluno: string };
-type Aula = { id: number; aluno_id: number; aluno_nome?: string; data: string; materia: string; status: string; modelo_cobranca: string;
+type Aula = { quitada?: boolean; inicio?: string; fim?: string; pendente_centavos?: number | null; id: number; aluno_id: number; aluno_nome?: string; data: string; materia: string; status: string; modelo_cobranca: string;
     cobertura: 'reservado' | 'consumido' | 'revisao' | null; valor: number | null; avulso: number; em_cobranca: boolean };
 type Cobranca = { id: string; modelo: string; estado: string; vencimento: string; total: number; valor_atual: number };
 type Movimento = { id: string; tipo: string; valor: number; aula_id: number | null; criado_em: string; operador?: string; nota?: string };
@@ -115,8 +115,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const [modalCarteira, setModalCarteira] = useState<'pacotes' | 'pendencias' | null>(null);
     const [creditosTeste, setCreditosTeste] = useState(0);
     const valorVisivel = (valor: number) => oculto ? 'R$ •••••' : reais(valor);
-    const pendencias = dados?.cobrancas.filter((c) => c.modelo === 'pos_pago' && c.estado === 'pendente') ?? [];
-    const quantidadePendente = dados?.aulas.filter((a) => a.modelo_cobranca === 'pos_pago' && a.em_cobranca).length ?? 0;
+    const [aulaDetalhes, setAulaDetalhes] = useState<Aula | null>(null);
+    const pendencias = dados?.aulas.filter((aula) => Number(aula.pendente_centavos) > 0) ?? [];
+    const quantidadePendente = pendencias.length;
     function mudarCompetencia(valor: string) {
         if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(valor) || valor === mes || salvando) return;
         setMes(valor); setDados(null); setOperacao(null); setSelecao([]);
@@ -150,7 +151,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     {embutido ? <>
                         {dados && <ResumoCarteira saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
                             aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
-                            quantidade={quantidadePendente} aberto={pendencias.reduce((soma, c) => soma + Number(c.valor_atual), 0)}
+                            quantidade={quantidadePendente} aberto={pendencias.reduce((soma, aula) => soma + Number(aula.pendente_centavos), 0)} onPendencias={() => setModalCarteira('pendencias')}
                             formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
                         <div className={`grid grid-cols-2 gap-2 rounded-2xl border border-slate-500/25 p-2 sm:grid-cols-3 ${superficie}`}>
                             <button type="button" className={acao + ' r4-acao flex items-center justify-center gap-1 hover:brightness-110'}
@@ -207,27 +208,28 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                 const pre = aula.modelo_cobranca === 'pre_pago';
                                 const elegivel = pre && !aula.cobertura && !aula.em_cobranca && ativa.includes(aula.status || 'confirmado');
                                 if (embutido) {
-                                    const status = aula.em_cobranca ? 'Pendente' : aula.cobertura === 'consumido' ? 'Pago'
+                                    const status = aula.quitada || aula.cobertura === 'consumido' ? 'Pago' : aula.em_cobranca ? 'Pendente'
                                         : aula.cobertura ? rotulos[aula.cobertura] : elegivel ? 'Sem cobertura'
-                                        : rotulos[aula.status] || (ativa.includes(aula.status || 'confirmado') ? 'Agendada' : 'Sem cobrança confirmada');
-                                    return <li key={aula.id} className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-slate-500/25 p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${superficie}`}>
+                                        : ({ agendado: 'Agendada', confirmado: 'Confirmada', realizado: 'Realizada', concluido: 'Realizada', desmarcado_com_cobranca: 'Desmarcada c/ cobrança' } as Record<string,string>)[aula.status] || rotulos[aula.status] || aula.status;
+                                    return <li key={aula.id} className="relative"><button type="button" aria-label={`Detalhes da aula de ${aula.materia}`} onClick={() => setAulaDetalhes(aula)} className={`grid w-full cursor-pointer text-left active:scale-[0.98] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-slate-500/25 p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${superficie}`}>
                                         <span className="grid size-9 place-items-center rounded-xl bg-sky-500/15 text-sky-500"><BookOpen size={17} aria-hidden="true" /></span>
                                         <div className="min-w-0">
                                             <p className="break-words text-sm font-bold">{aula.materia}</p>
                                             <p className="text-xs opacity-80">{dataBR(aula.data)} · {rotulos[aula.modelo_cobranca]}</p>
                                             {familia && aula.aluno_nome && <span className="mt-1 inline-flex rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px]">{aula.aluno_nome}</span>}
+                                        </div>
+                                        <div className="grid justify-items-end gap-1 text-right">
+                                            <strong className="whitespace-nowrap text-sm">{valorVisivel(aula.pendente_centavos ?? aula.valor ?? aula.avulso)}</strong>
+                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${aula.em_cobranca
+                                                ? escuro ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-100 text-amber-800'
+                                                : status === 'Pago' ? escuro ? 'bg-emerald-400/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800' : 'bg-slate-500/15'}`}>• {status}</span>
+                                        </div>
+                                    </button>
                                             {elegivel && <label className="mt-1 flex items-center gap-1 text-xs">
                                                 <input type="checkbox" className={foco} checked={selecao.includes(aula.id)} disabled={familia && selecionadas.some((item) => item.aluno_id !== aula.aluno_id)}
                                                     onChange={(e) => setSelecao((ids) => e.target.checked ? [...ids, aula.id] : ids.filter((id) => id !== aula.id))} />
                                                 Selecionar para Pix
                                             </label>}
-                                        </div>
-                                        <div className="grid justify-items-end gap-1 text-right">
-                                            <strong className="whitespace-nowrap text-sm">{valorVisivel(aula.valor ?? aula.avulso)}</strong>
-                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${aula.em_cobranca
-                                                ? escuro ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-100 text-amber-800'
-                                                : status === 'Pago' ? escuro ? 'bg-emerald-400/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800' : 'bg-slate-500/15'}`}>• {status}</span>
-                                        </div>
                                     </li>;
                                 }
                                 return <li key={aula.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
@@ -309,25 +311,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
             avulso={dados.pacoteAvulso} fechar={() => setModalCarteira(null)}
             onCredito={() => setRevisao((v) => v + 1)}
             onCreditoTeste={(valor) => setCreditosTeste((saldo) => saldo + valor)} />}
-        {modalCarteira === 'pendencias' && <FolhaPortal titulo="Pagar Pendências" fechar={() => setModalCarteira(null)}>
-            {!dados ? <p role="status">Dados da competência indisponíveis.</p> : !pendencias.length
-                ? <p>Nenhuma cobrança pós-paga pendente nesta competência.</p>
-                : <div className="grid gap-3">
-                    {pendencias.map((c) => <div key={c.id} className="rounded-xl border border-slate-500/30 p-3 text-sm">
-                        <strong>Cobrança #{c.id} · {valorVisivel(c.valor_atual)}</strong>
-                        <p>Vencimento: {dataBR(c.vencimento)}</p>
-                    </div>)}
-                    {dados.chavePix ? <div className="grid gap-2 rounded-xl bg-sky-500/10 p-3 text-sm">
-                        <p className="break-all"><strong>Chave Pix</strong> · {dados.chavePix}</p>
-                        <p>A confirmação segue a conferência do pagamento pela R4.</p>
-                        <button type="button" className={acao} onClick={async () => {
-                            try { await navigator.clipboard.writeText(dados.chavePix!); setAviso('Chave Pix copiada.'); }
-                            catch { setAviso('Não foi possível copiar a chave Pix.'); }
-                        }}>Copiar chave Pix</button>
-                        {aviso && <p role="status">{aviso}</p>}
-                    </div> : <p className="text-sm">Consulte a secretaria para obter os dados de pagamento.</p>}
-                </div>}
-        </FolhaPortal>}
+        {modalCarteira === 'pendencias' && <PendenciasCarteira aulas={pendencias} mes={mes} escuro={escuro} fechar={() => setModalCarteira(null)} />}
+        {aulaDetalhes && <DetalhesCarteira aula={aulaDetalhes} escuro={escuro} formatar={valorVisivel} fechar={() => setAulaDetalhes(null)} />}
     </section>;
     return (
         <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"

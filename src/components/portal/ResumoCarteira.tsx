@@ -4,8 +4,8 @@ import { useId, useRef, useState } from 'react';
 import { Eye, EyeOff, Wallet, Clock3 } from 'lucide-react';
 import { acaoPortal } from './NavegacaoPortal';
 
-export default function ResumoCarteira({ saldo, aulasDisponiveis, comprometido, quantidade, aberto, formatar, oculto, alternar, escuro }: {
-    aulasDisponiveis?: number; saldo: number; comprometido: number; quantidade: number; aberto: number;
+export default function ResumoCarteira({ onPendencias, saldo, aulasDisponiveis, comprometido, quantidade, aberto, formatar, oculto, alternar, escuro }: {
+    onPendencias: () => void; aulasDisponiveis?: number; saldo: number; comprometido: number; quantidade: number; aberto: number;
     formatar: (valor: number) => string; oculto: boolean; alternar: () => void; escuro: boolean;
 }) {
     const ref = useRef<HTMLDivElement>(null);
@@ -33,11 +33,11 @@ export default function ResumoCarteira({ saldo, aulasDisponiveis, comprometido, 
                 </div>
                 <p className="mt-4 border-t border-slate-950/20 pt-3 text-sm font-semibold">Comprometido <strong className="ml-1">{formatar(comprometido)}</strong></p>
             </section>
-            <section className={`grid min-h-44 w-full shrink-0 snap-start content-between rounded-3xl border border-amber-500/40 p-5 ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}>
+            <button type="button" onClick={onPendencias} className={`grid w-full cursor-pointer text-left transition-all duration-200 hover:border-sky-400/50 active:scale-[0.98] min-h-44 w-full shrink-0 snap-start content-between rounded-3xl border border-amber-500/40 p-5 ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}>
                 <h3 className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} className={escuro ? 'text-amber-300' : 'text-amber-700'} /> Aulas Pendentes (Pós-pago)</h3>
                 <p className="mt-2 text-3xl font-black tracking-tight tabular-nums">{formatar(aberto)}</p>
-                <p className="mt-3 text-sm">{quantidade} {quantidade === 1 ? 'aula em cobrança' : 'aulas em cobrança'} no mês</p>
-            </section>
+                <p className="mt-3 text-sm">{quantidade} {quantidade === 1 ? 'aula pendente' : 'aulas pendentes'} no mês</p>
+            </button>
         </div>
         <div className="flex justify-center" aria-label="Cartão do resumo">
             {['Créditos disponíveis', 'Aulas pendentes'].map((nome, index) => <button key={nome} type="button" aria-label={nome} aria-controls={id}

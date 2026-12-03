@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 
-type Pedido = { txid: string; aulas: number; valor_centavos: number; nome: string };
+type Pedido = { tipo: 'pacote' | 'pendencias'; txid: string; aulas: number; valor_centavos: number; nome: string };
 const botao = 'rounded-xl border border-sky-500/40 px-3 py-2 font-semibold transition-all duration-150 ease-out hover:bg-sky-500/10 active:scale-[0.98] disabled:opacity-50';
 
 export default function ConferenciaPixR4() {
@@ -44,7 +44,7 @@ export default function ConferenciaPixR4() {
             const dados = await res.json();
             if (!res.ok) throw new Error(dados.error);
             selecionar(null);
-            avisar('Recebimento confirmado. Créditos liberados na carteira da família.');
+            avisar(selecionado.tipo === 'pendencias' ? 'Recebimento confirmado. Aulas quitadas.' : 'Recebimento confirmado. Créditos liberados na carteira da família.');
             atualizar((v) => v + 1);
         } catch (erro) {
             avisar(erro instanceof Error ? erro.message : 'Falha ao confirmar.');
@@ -60,14 +60,14 @@ export default function ConferenciaPixR4() {
         {mensagem && <p role="status">{mensagem}</p>}
         {carregando ? <p>Carregando cobranças…</p> : pedidos.length === 0 ? <p>Nenhuma cobrança pendente.</p> :
             <ul className="divide-y divide-slate-500/25">{pedidos.map((pedido) => <li key={pedido.txid} className="grid gap-2 py-3">
-                <strong>{pedido.nome} · {pedido.aulas} aula(s) · {(pedido.valor_centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>
+                <strong>{pedido.nome} · {pedido.tipo === 'pendencias' ? 'Pendências' : 'Pacote'} · {pedido.aulas} aula(s) · {(pedido.valor_centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</strong>
                 <code className="break-all text-xs">{pedido.txid}</code>
                 <button type="button" className={botao + ' justify-self-start'} disabled={salvando} onClick={() => { selecionar(pedido); avisar(''); }}>Confirmar recebimento</button>
                 {selecionado?.txid === pedido.txid && <form onSubmit={confirmar} className="grid gap-2 rounded-xl border border-slate-500/30 p-3">
                     <label className="grid gap-1">Valor recebido<input required name="valor" inputMode="decimal" className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
                     <label className="grid gap-1">ID End-to-End do Pix<input required name="referencia" maxLength={32} className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
                     <div className="flex flex-wrap gap-2">
-                        <button type="submit" className={botao} disabled={salvando}>{salvando ? 'Confirmando…' : 'Confirmar e liberar créditos'}</button>
+                        <button type="submit" className={botao} disabled={salvando}>{salvando ? 'Confirmando…' : selecionado.tipo === 'pendencias' ? 'Confirmar e quitar aulas' : 'Confirmar e liberar créditos'}</button>
                         <button type="button" className={botao} disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
                     </div>
                 </form>}
