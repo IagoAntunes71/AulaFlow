@@ -54,7 +54,6 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                 const dados = await res.json() as { notificacoes: Aviso[] };
                 if (controle.signal.aborted || versao !== sequencia) return;
                 setAvisos(dados.notificacoes);
-                dados.notificacoes.forEach(alertar);
                 setErro('');
             } catch {
                 if (!controle.signal.aborted && versao === sequencia) setErro('Não foi possível carregar as notificações.');
@@ -159,10 +158,6 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                 </div>
                 {!!pendentes.length && <button type="button" disabled={salvando} onClick={() => void marcar(pendentes)}
                     className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
-                {pushAtivo && permissao === 'default' && <button type="button" className={acaoPortal + ' my-2 text-xs'}
-                    onClick={() => void Notification.requestPermission().then(autorizar).catch(() => setErro('Não foi possível ativar os alertas do dispositivo.'))}>
-                    Permitir alertas de crédito neste dispositivo
-                </button>}
                 {configuracao}
                 {erro && <p role="status" className="my-2 text-sm">{erro}</p>}
                 <div className="min-h-0 overflow-y-auto overscroll-contain py-2">

@@ -40,6 +40,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import PushAlunoPortal, { desligarPushAluno } from "@/components/portal/PushAlunoPortal";
 import { acaoPortal, CalendarioPortal, FolhaPortal, NavegacaoPortal, type AbaPortal } from '@/components/portal/NavegacaoPortal';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { SlotAula } from '@/lib/horarios-reforco';
@@ -954,6 +955,7 @@ export default function PaginaAgendamentoReforco() {
   }
 
   async function handleSairConta() {
+    await desligarPushAluno().catch(() => {});
     await fetch('/api/cliente/sessao', { method: 'DELETE' });
     setTelefoneConfirmado('');
     setAbaPortal('inicio');
@@ -2178,8 +2180,8 @@ export default function PaginaAgendamentoReforco() {
                     <button disabled={salvandoPerfil} className={acaoPortal + ' r4-acao'}>Salvar dados</button>
                   </form>}
                   {perfilTela === 'avisos' && <section className={`grid gap-2 rounded-2xl border p-4 ${clsCard}`}>
-                    <p className="text-xs">Preferências deste dispositivo. O envio continua seguindo as configurações da R4.</p>
-                    {['Lembrete 2h antes da aula', 'Confirmação de agendamento', 'Feedback do professor disponível', 'Aprovação de créditos Pix'].map((aviso) =>
+                    <p className="text-xs">Escolha quais notificações push receber neste aparelho. Os avisos da coordenação continuam disponíveis ao abrir o portal.</p>
+                    {['Lembrete 2h antes da aula', 'Confirmação de agendamento', 'Feedback do professor disponível', 'Aprovação de créditos Pix', 'Avisos da coordenação'].map((aviso) =>
                       <label key={aviso} className="flex min-h-11 items-center justify-between gap-2 text-sm">{aviso}
                         <input type="checkbox" role="switch" checked={preferencias[aviso] ?? true} onChange={(e) => {
                           const valor = { ...preferencias, [aviso]: e.target.checked };
@@ -2798,6 +2800,8 @@ export default function PaginaAgendamentoReforco() {
             }}>+ Cadastrar outro filho</button>
           </div>
         </FolhaPortal>}
+        {telefoneConfirmado && <PushAlunoPortal key={telefoneConfirmado} preferencias={preferencias} escuro={escuro}
+          mostrarControle={abaPortal === 'perfil' && perfilTela === 'avisos'} />}
         <NavegacaoPortal aba={abaPortal} mudar={navegarPortal} escuro={escuro} />
         {confirmarSaida && <FolhaPortal titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
           <p className="mb-4 text-sm">Deseja sair desta conta?</p>

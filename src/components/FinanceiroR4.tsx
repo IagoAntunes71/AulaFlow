@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
 import HistoricoPix from './portal/HistoricoPix';
+import AvisosCoordenacaoR4 from './AvisosCoordenacaoR4';
 import LaunchPackageModal from './LaunchPackageModal';
 import ConferenciaPixR4 from './ConferenciaPixR4';
 import { descontoPosPago } from '@/utils/descontoPosPago';
@@ -140,6 +141,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
                 {!familia && <>
                     <button type="button" className={acao} onClick={() => setLancar(true)}>Lançar Pacote de Aulas</button>
+                    <AvisosCoordenacaoR4 escuro={escuro} />
                     <ConferenciaPixR4 />
                     {lancar && <LaunchPackageModal mes={hoje().slice(0, 7)} escuro={escuro} fechar={() => setLancar(false)}
                         atualizar={() => setRevisao((v) => v + 1)} />}
