@@ -56,6 +56,7 @@ import {
     avaliarStatusChaveMestra,
 } from '@/lib/horarios-reforco';
 import { TEXTOS_PORTAL_PADRAO, TextosPortal } from '@/lib/portal-textos-padrao';
+import RetencaoAlunosR4 from './RetencaoAlunosR4';
 import AbaAlunos from './AbaAlunos';
 import AdminColegios from '@/components/AdminColegios';
 import FichaAlunosR4 from './FichaAlunosR4';
@@ -652,7 +653,7 @@ export default function PainelAdmin({
         { id: 'portal-textos', rotulo: 'Textos do Portal', subtitulo: 'Conteúdo exibido às famílias', icone: <FileText className="w-4 h-4" /> },
         { id: 'portal-regras', rotulo: 'Regras e automação', subtitulo: 'Antecedência e confirmação', icone: <ClipboardCheck className="w-4 h-4" /> },
         { id: 'configuracoes', rotulo: 'Configurações', subtitulo: 'Agenda e permissões', icone: <LayoutGrid className="w-4 h-4" /> },
-        { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Consulte os feedbacks das aulas', icone: <Users className="w-4 h-4" /> },
+        { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <Users className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <CalendarDays className="w-4 h-4" /> },
         { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <ClipboardCheck className="w-4 h-4" /> },
         {
@@ -1315,7 +1316,7 @@ export default function PainelAdmin({
                     </section>}
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
-                    {aba === 'controle-alunos' && <RelatorioOperacaoR4 painel="alunos" perfil={perfilAtual.role} unidades={unidades} />}
+                    {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
                     {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}
@@ -1687,3 +1688,4 @@ export default function PainelAdmin({
         </div>
     );
 }
+
