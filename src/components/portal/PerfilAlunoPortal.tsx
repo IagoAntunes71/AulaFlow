@@ -138,7 +138,7 @@ export function OpcoesPerfilPortal({ opcoes, escuro }: {
           <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
         </svg> Siga nosso Instagram
       </a>}
-      <GitHubStarButton href="https://github.com/IagoAntunes71/aulaflow" />
+      <GitHubStarButton href="https://github.com/IagoAntunes71/AulaFlow" />
       <p className="text-xs opacity-75">(Ajude a manter o app funcionando com apenas um clique gratuito)</p>
     </footer>
   </>;

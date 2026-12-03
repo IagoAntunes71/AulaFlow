@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react';
 
-const GITHUB_URL = 'https://github.com/IagoAntunes71/agenda-funcional-r4';
+const GITHUB_URL = 'https://github.com/IagoAntunes71/AulaFlow';
 const DISCORD_URL = 'https://discord.gg/uWSbeWV6N';
 
 const pill = 'group inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-full border px-3 py-1.5 text-center text-sm font-bold text-white transition-all duration-200 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 motion-reduce:transition-none';
