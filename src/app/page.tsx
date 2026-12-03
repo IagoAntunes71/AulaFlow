@@ -2,6 +2,7 @@
 import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
 import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
 import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
+import CentralAjudaAluno from '@/components/portal/CentralAjudaAluno';
 import FeedbacksPortal from '@/components/portal/FeedbacksPortal';
 import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import BloqueioAgendamentoPortal, { type CodigoBloqueio } from '@/components/portal/BloqueioAgendamentoPortal';
@@ -2154,14 +2155,14 @@ export default function PaginaAgendamentoReforco() {
                   </section>
                 )}
                 {abaPortal === 'perfil' && <>
-                  <section className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
+                  {perfilTela !== 'regras' && <section className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
                     <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-24 rounded-b-[50%] bg-gradient-to-br from-sky-500/25 to-sky-500/5" />
                     <FotoEditavelPortal grande nome={responsavelConfirmado} foto={fotos.responsavel}
                       salvar={(foto) => salvarFoto('responsavel', foto)} />
                     <h2 className="mt-3 text-xl font-bold">{responsavelConfirmado}</h2>
                     <p className="mt-1 inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-sm">{formatarTelefone(telefoneConfirmado)}</p>
-                  </section>
-                  {perfilTela !== 'menu' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
+                  </section>}
+                  {perfilTela !== 'menu' && perfilTela !== 'regras' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
                   {perfilTela === 'menu' && <OpcoesPerfilPortal escuro={escuro} opcoes={[
                     { titulo: 'Meus Dados', subtitulo: 'Informações do responsável', Icone: UserRound, acao: () => { setEmailRascunho(emailPerfil); setStatusPerfil(''); setPerfilTela('dados'); } },
                     { titulo: 'Alunos / Filhos Cadastrados', subtitulo: 'Fotos e dados dos alunos', Icone: Users, acao: () => setPerfilTela('filhos') },
@@ -2187,10 +2188,8 @@ export default function PaginaAgendamentoReforco() {
                         }} className="size-5 accent-sky-500" />
                       </label>)}
                   </section>}
-                  {perfilTela === 'regras' && <section className={`grid gap-3 rounded-2xl border p-4 ${clsCard}`}>
-                    {regrasPortal}<p className="text-sm">{textos.horario_secretaria}</p>
-                    {process.env.NEXT_PUBLIC_R4_WHATSAPP && <a className={acaoPortal} target="_blank" rel="noopener noreferrer" href={'https://wa.me/' + process.env.NEXT_PUBLIC_R4_WHATSAPP.replace(/\D/g, '')}>Contato via WhatsApp</a>}
-                  </section>}
+                  {perfilTela === 'regras' && <CentralAjudaAluno escuro={escuro} horario={textos.horario_secretaria}
+                      regras={regrasPortal} voltar={() => setPerfilTela('menu')} />}
                   {perfilTela === 'filhos' && <section className={`grid gap-4 rounded-2xl border p-4 ${clsCard}`}>
                     <div className="flex items-center gap-2">
                       {(alunos.length > 0 || fichasPendentes.length > 0) && (
