@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { simularAvisoCredito } from '@/services/pushNotificationService';
 import { Wallet } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { acaoPortal, FolhaPortal } from './NavegacaoPortal';
 import { cotarPacote, pacotesPix, pixWalletService, type CobrancaPix } from '@/services/pixWalletService';
 
-export default function PacotesPixPortal({ destino, fechar, formatar, avulso, onCredito, onCreditoTeste }: {
-    destino: string; fechar: () => void; formatar: (valor: number) => string; avulso: number;
+export default function PacotesPixPortal({ destino, mes, fechar, formatar, avulso, onCredito, onCreditoTeste }: {
+    destino: string; mes: string; fechar: () => void; formatar: (valor: number) => string; avulso: number;
     onCredito: () => void; onCreditoTeste: (valor: number) => void;
 }) {
     const [pacote, setPacote] = useState(pacotesPix[0]);
@@ -52,7 +51,7 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
         setGerando(true);
         setErro('');
         try {
-            const resultado = await pixWalletService.criarCobranca(pacote, controle.signal);
+            const resultado = await pixWalletService.criarCobranca(pacote, mes, controle.signal);
             if (!controle.signal.aborted) setCobranca(resultado);
         } catch (falha) {
             if (!controle.signal.aborted) setErro(falha instanceof Error ? falha.message : 'Não foi possível gerar o Pix.');
@@ -74,7 +73,7 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
             <div className="flex items-center gap-3 rounded-xl border border-slate-500/30 p-3">
                 <Wallet size={20} className="shrink-0 text-sky-500" />
                 <div><strong className="text-sm">Carteira Unificada da Família • Responsável: {destino}</strong>
-                    <p className="text-xs opacity-80">Créditos válidos para todos os alunos vinculados</p></div>
+                    <p className="text-xs opacity-80">Créditos válidos para todos os alunos vinculados · {mes.slice(5)}/{mes.slice(0, 4)}</p></div>
             </div>
             <div className="rounded-2xl bg-sky-500/10 p-4 text-center">
                 <strong className="block text-2xl font-black tabular-nums">Você paga {formatar(total)} por {pacote.aulas} {pacote.aulas === 1 ? 'aula' : 'aulas'}</strong>
@@ -115,7 +114,6 @@ export default function PacotesPixPortal({ destino, fechar, formatar, avulso, on
                     <button type="button" className={acaoPortal} onClick={() => {
                         setAprovado(true);
                         onCreditoTeste(cobranca.creditoCentavos);
-                        simularAvisoCredito(pacote.aulas);
                     }}>Simular Aprovação Pix</button>}
                 <button type="button" className={acaoPortal} onClick={() => { setCobranca(null); setAprovado(false); setCopia(''); setErro(''); }}>Voltar aos pacotes</button>
             </>}

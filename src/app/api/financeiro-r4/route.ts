@@ -92,16 +92,16 @@ export async function GET(req: Request) {
             return Response.json({ alunos, avisos: avisos.total, recentes });
         }
         const [[carteira], aulas, cobrancas, movimentos, avisos, reposicoes, [preco]] = await Promise.all([
-            familia ? sql`SELECT r4_saldo_familia(${conta}) AS saldo,
+            familia ? sql`SELECT r4_saldo_familia(${conta},${mes}::date) AS saldo,
                 coalesce(sum(c.valor) FILTER (WHERE c.estado <> 'consumido'),0) AS comprometido,
                 coalesce(sum(c.valor) FILTER (WHERE c.estado = 'consumido'),0) AS consumido
                 FROM r4_creditos_aula c
-                JOIN LATERAL (SELECT m.responsavel_id FROM r4_creditos_movimentos m
+                JOIN LATERAL (SELECT m.responsavel_id, m.competencia FROM r4_creditos_movimentos m
                     WHERE m.aula_id=c.aula_id AND m.tipo='compromisso' ORDER BY m.id DESC LIMIT 1) dono
-                    ON dono.responsavel_id=${conta}` : sql`SELECT a.modelo_cobranca, r4_saldo_aluno(a.id) AS saldo,
+                    ON dono.responsavel_id=${conta} AND dono.competencia=${mes}::date` : sql`SELECT a.modelo_cobranca, r4_saldo_aluno(a.id,${mes}::date) AS saldo,
                 coalesce(sum(c.valor) FILTER(WHERE c.estado <> 'consumido'),0) AS comprometido,
                 coalesce(sum(c.valor) FILTER(WHERE c.estado='consumido'),0) AS consumido
-                FROM alunos a LEFT JOIN r4_creditos_aula c ON c.aluno_id=a.id
+                FROM alunos a LEFT JOIN r4_creditos_aula c ON c.aluno_id=a.id AND EXISTS (SELECT 1 FROM r4_creditos_movimentos m WHERE m.aula_id=c.aula_id AND m.tipo='compromisso' AND m.competencia=${mes}::date)
                 WHERE a.id=${aluno} GROUP BY a.id`,
             sql`SELECT a.id,a.aluno_id,coalesce(nullif(trim(a.aluno_nome),''), aluno_aula.nome_aluno) AS aluno_nome,a.data::text,a.materia,a.status,a.modelo_cobranca,
                 c.estado AS cobertura,c.valor, coalesce(p.pendente,false) AS em_cobranca,
@@ -126,9 +126,10 @@ export async function GET(req: Request) {
                 WHERE (CASE WHEN ${familia} THEN EXISTS (SELECT 1 FROM alunos f WHERE f.id=c.aluno_id AND f.responsavel_id=${conta})
                     ELSE c.aluno_id=${aluno} END) AND c.competencia=${mes}::date GROUP BY c.id ORDER BY c.id DESC`,
             sql`SELECT id,tipo,valor,delta,aula_id,criado_em,CASE WHEN NOT ${familia} THEN operador END AS operador,
-                    CASE WHEN NOT ${familia} THEN nota END AS nota FROM r4_creditos_movimentos
+                    CASE WHEN NOT ${familia} THEN nota WHEN referencia LIKE 'pacote-atendimento:%'
+                    THEN split_part(nota,' · ',1) || ' · ' || split_part(nota,' · ',2) END AS nota FROM r4_creditos_movimentos
                 WHERE (CASE WHEN ${familia} THEN responsavel_id=${conta} ELSE aluno_id=${aluno} END)
-                ORDER BY id DESC LIMIT 30`,
+                AND competencia=${mes}::date ORDER BY id DESC LIMIT 30`,
             familia ? [] : sql`SELECT id,aula_id,mensagem FROM r4_creditos_avisos
                 WHERE aluno_id=${aluno} AND lido_em IS NULL ORDER BY id DESC LIMIT 30`,
             familia ? [] : sql`SELECT m.id,m.valor,m.aula_id FROM r4_creditos_movimentos m
@@ -221,7 +222,7 @@ export async function POST(req: Request) {
                     INSERT INTO r4_creditos_aula(aula_id,aluno_id,valor,estado)
                     SELECT candidata.id,${aluno},coalesce(origem.valor,candidata.valor),estado FROM candidata LEFT JOIN origem ON true
                     WHERE (${reposicao}::bigint IS NULL OR origem.id IS NOT NULL)
-                        AND r4_saldo_aluno(${aluno})>=coalesce(origem.valor,candidata.valor)
+                        AND r4_saldo_aluno(${aluno},(SELECT data FROM agendamentos WHERE id=${id}))>=coalesce(origem.valor,candidata.valor)
                     ON CONFLICT DO NOTHING RETURNING *
                 ), vinculo AS (
                     INSERT INTO r4_creditos_reposicoes(movimento_id,aula_id,autorizado_por)
@@ -246,9 +247,9 @@ export async function POST(req: Request) {
             const delta = d.acao === 'reembolso' ? -valor : valor;
             const [, linhas] = await sql.transaction([
                 sql`SELECT r4_travar_carteira(${aluno})`,
-                sql`INSERT INTO r4_creditos_movimentos(aluno_id,tipo,delta,valor,operador,nota,referencia)
-                    SELECT ${aluno},${d.acao},${delta},${Math.abs(valor)},${operador},${nota},${referencia}
-                    WHERE r4_saldo_aluno(${aluno})+${delta}>=0 RETURNING id`,
+                sql`INSERT INTO r4_creditos_movimentos(aluno_id,tipo,delta,valor,operador,nota,referencia,competencia)
+                    SELECT ${aluno},${d.acao},${delta},${Math.abs(valor)},${operador},${nota},${referencia},${d.mes + "-01"}::date
+                    WHERE r4_saldo_aluno(${aluno},${d.mes + "-01"}::date)+${delta}>=0 RETURNING id`,
             ]);
             if (!linhas.length) return erro('Saldo disponível insuficiente.', 409);
         } else if (d.acao === 'lerAviso' && idValido(id)) {

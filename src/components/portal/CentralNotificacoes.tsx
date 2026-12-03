@@ -126,18 +126,18 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
     const escuroAtual = escuro ?? (typeof document !== 'undefined' && !!sino.current?.closest('[data-tema="escuro"], .dark'));
     return <>
         <button ref={sino} type="button" aria-expanded={aberta} aria-label={`Notificações (${pendentes.length} não lidas)`}
-                className={acaoPortal + ' relative'} onClick={() => {
-            filtrar(false);
-            setCardAtivo(null);
-            dialogo.current?.showModal();
-            dialogo.current?.getBoundingClientRect();
-            abrir(true);
-        }}>
+            className={acaoPortal + ' relative'} onClick={() => {
+                filtrar(false);
+                setCardAtivo(null);
+                dialogo.current?.showModal();
+                dialogo.current?.getBoundingClientRect();
+                abrir(true);
+            }}>
             <Bell size={17} aria-hidden="true" />
             {!!pendentes.length && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#38BDF8] px-1 text-[10px] font-bold text-slate-950">{pendentes.length > 99 ? '99+' : pendentes.length}</span>}
         </button>
         <dialog ref={dialogo} aria-label="Notificações" className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 text-inherit backdrop:bg-transparent"
-                onCancel={(evento) => { evento.preventDefault(); fechar(); }}>
+            onCancel={(evento) => { evento.preventDefault(); fechar(); }}>
             <div aria-hidden="true" onClick={fechar} className={`absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-350 ${aberta ? 'opacity-100' : 'opacity-0'}`} />
             <section onTransitionEnd={(evento) => {
                 if (!aberta && evento.target === evento.currentTarget) {
@@ -145,21 +145,21 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                     sino.current?.focus();
                 }
             }} style={arrasto ? { transform: `translateY(${arrasto}px)` } : undefined}
-                     className={`fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-b-3xl px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl backdrop-blur-xl ${inicio.current === null ? 'transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)]' : ''} motion-reduce:transition-none ${aberta ? 'translate-y-0' : '-translate-y-full'} ${escuroAtual ? 'bg-[#151E32]/95 text-slate-100' : 'bg-white/95 text-slate-900'}`}>
+                className={`fixed inset-x-0 top-0 z-50 mx-auto flex max-h-[85dvh] max-w-lg flex-col rounded-b-3xl px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl backdrop-blur-xl ${inicio.current === null ? 'transition-transform duration-350 ease-[cubic-bezier(0.32,0.72,0,1)]' : ''} motion-reduce:transition-none ${aberta ? 'translate-y-0' : '-translate-y-full'} ${escuroAtual ? 'bg-[#151E32]/95 text-slate-100' : 'bg-white/95 text-slate-900'}`}>
                 <header className="mb-3 flex items-center justify-between gap-2">
                     <h2 className="text-lg font-bold">Notificações</h2>
                     <button type="button" aria-label="Fechar notificações" className={acaoPortal} onClick={fechar}><X size={17} /></button>
                 </header>
                 <div aria-label="Filtrar notificações" role="group" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-500/15 p-1">
                     {[false, true].map((aba) => <button key={String(aba)} type="button" aria-pressed={lidas === aba}
-                                                        onClick={() => { filtrar(aba); setCardAtivo(null); }} className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-[#38BDF8] aria-pressed:text-slate-950">
+                        onClick={() => { filtrar(aba); setCardAtivo(null); }} className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out aria-pressed:bg-[#38BDF8] aria-pressed:text-slate-950">
                         {aba ? 'Lidas' : `Não lidas (${pendentes.length})`}
                     </button>)}
                 </div>
                 {!!pendentes.length && <button type="button" disabled={salvando} onClick={() => void marcar(pendentes)}
-                                               className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
+                    className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
                 {pushAtivo && permissao === 'default' && <button type="button" className={acaoPortal + ' my-2 text-xs'}
-                                                                 onClick={() => void Notification.requestPermission().then(autorizar).catch(() => setErro('Não foi possível ativar os alertas do dispositivo.'))}>
+                    onClick={() => void Notification.requestPermission().then(autorizar).catch(() => setErro('Não foi possível ativar os alertas do dispositivo.'))}>
                     Permitir alertas de crédito neste dispositivo
                 </button>}
                 {configuracao}
@@ -175,13 +175,13 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                             const titulo = credito ? 'Crédito aprovado' : confirmado ? 'Aula confirmada' : cancelado ? 'Aula desmarcada' : item.tipo === 'chegada' ? 'Sua aula começa em breve' : 'Nova aula agendada';
                             const cor = credito || confirmado ? 'bg-emerald-500/15 text-emerald-500' : cancelado ? 'bg-red-500/15 text-red-500' : 'bg-sky-500/15 text-sky-500';
                             return <SwipeableNotificationItem key={chave + String(item.lida)} lida={item.lida} escuro={escuroAtual}
-                                                              ativa={cardAtivo === chave} selecionar={() => setCardAtivo(chave)}
-                                                              executar={() => marcar([item], item.lida)}>
+                                ativa={cardAtivo === chave} selecionar={() => setCardAtivo(chave)}
+                                executar={() => marcar([item], item.lida)}>
                                 <div className="flex gap-3">
                                     <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${cor}`}><Icone size={18} aria-hidden="true" /></span>
                                     <span className="grid min-w-0 gap-1 text-sm">
                                         <strong>{titulo}</strong>
-                                        <span>{credito ? `A R4 liberou o equivalente a ${item.aulas} ${item.aulas === 1 ? 'aula' : 'aulas'} na carteira da família.` : item.descricao}</span>
+                                        <span>{item.descricao || (credito ? `A R4 liberou o equivalente a ${item.aulas} ${item.aulas === 1 ? 'aula' : 'aulas'} na carteira da família.` : '')}</span>
                                         <time className="text-xs opacity-75" dateTime={item.data}>{formatar.format(new Date(item.data))}</time>
                                     </span>
                                 </div>
@@ -189,15 +189,15 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                         })}</ul>}
                 </div>
                 <button type="button" aria-label="Recolher notificações" className="grid min-h-9 w-full touch-none place-items-center"
-                        onClick={fechar} onPointerDown={(evento) => { inicio.current = evento.clientY; evento.currentTarget.setPointerCapture(evento.pointerId); }}
-                        onPointerMove={(evento) => { if (inicio.current !== null) mover(Math.min(0, evento.clientY - inicio.current)); }}
-                        onPointerUp={(evento) => {
-                            const deslocamento = inicio.current === null ? 0 : evento.clientY - inicio.current;
-                            inicio.current = null;
-                            if (deslocamento < -45) fechar();
-                            else mover(0);
-                        }}
-                        onPointerCancel={() => { inicio.current = null; mover(0); }}>
+                    onClick={fechar} onPointerDown={(evento) => { inicio.current = evento.clientY; evento.currentTarget.setPointerCapture(evento.pointerId); }}
+                    onPointerMove={(evento) => { if (inicio.current !== null) mover(Math.min(0, evento.clientY - inicio.current)); }}
+                    onPointerUp={(evento) => {
+                        const deslocamento = inicio.current === null ? 0 : evento.clientY - inicio.current;
+                        inicio.current = null;
+                        if (deslocamento < -45) fechar();
+                        else mover(0);
+                    }}
+                    onPointerCancel={() => { inicio.current = null; mover(0); }}>
                     <span className="h-1 w-11 rounded-full bg-slate-500/60" />
                 </button>
             </section>

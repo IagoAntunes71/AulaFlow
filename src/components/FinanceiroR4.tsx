@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
+import LaunchPackageModal from './LaunchPackageModal';
 import ConferenciaPixR4 from './ConferenciaPixR4';
 import { descontoPosPago } from '@/utils/descontoPosPago';
 import ResumoCarteira from './portal/ResumoCarteira';
@@ -36,6 +37,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; destinoCarteira?: string; onFechar: () => void;
 }) {
     const [aluno, setAluno] = useState(alunoInicial);
+    const [lancar, setLancar] = useState(false);
     const [mes, setMes] = useState(() => hoje().slice(0, 7));
     const [busca, setBusca] = useState('');
     const [alunos, setAlunos] = useState<Aluno[]>([]);
@@ -135,7 +137,12 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
             <div className="space-y-4 p-4">
                 {erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
-                {!familia && <ConferenciaPixR4 />}
+                {!familia && <>
+                    <button type="button" className={acao} onClick={() => setLancar(true)}>Lançar Pacote de Aulas</button>
+                    <ConferenciaPixR4 />
+                    {lancar && <LaunchPackageModal mes={hoje().slice(0, 7)} escuro={escuro} fechar={() => setLancar(false)}
+                        atualizar={() => setRevisao((v) => v + 1)} />}
+                </>}
                 {!aluno && !familia && <>
                     <label className="grid gap-1 text-sm font-semibold">Buscar aluno
                         <input className={campo} value={busca} onChange={(e) => setBusca(e.target.value)} />
@@ -152,7 +159,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </>}
                 {(familia || aluno > 0) && <>
                     {embutido ? <>
-                        {dados && <ResumoCarteira saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
+                        {dados && <ResumoCarteira mes={mes} saldo={dados.carteira.saldo} comprometido={dados.carteira.comprometido}
                             aulasDisponiveis={dados.pacoteAvulso > 0 ? Math.max(0, Math.floor(Number(dados.carteira.saldo) / dados.pacoteAvulso)) : 0}
                             quantidade={quantidadePendente} aberto={descontoPendente.total} subtotal={subtotalPendente} desconto={descontoPendente.percentual} onPendencias={() => setModalCarteira('pendencias')}
                             formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
@@ -310,7 +317,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     if (embutido) return <section className="grid min-w-0 gap-2">
         <h2 className="px-4 pt-2 text-lg font-bold">Carteira</h2>
         {conteudo}
-        {modalCarteira === 'pacotes' && dados && <PacotesPixPortal destino={destinoCarteira || 'Responsável'} formatar={reais}
+        {modalCarteira === 'pacotes' && dados && <PacotesPixPortal mes={mes} destino={destinoCarteira || 'Responsável'} formatar={reais}
             avulso={dados.pacoteAvulso} fechar={() => setModalCarteira(null)}
             onCredito={() => setRevisao((v) => v + 1)}
             onCreditoTeste={(valor) => setCreditosTeste((saldo) => saldo + valor)} />}

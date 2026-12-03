@@ -1203,7 +1203,7 @@ export default function PaginaAgendamentoReforco() {
       const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
       const params = new URLSearchParams({
         aluno: String(alunoAtivo.id), duracao: String(minutos(slot.fim) - minutos(slot.inicio)),
-        remarcacao: String(remarcarId ?? 0),
+        remarcacao: String(remarcarId ?? 0), data: dataSelecionada,
       });
       const resposta = await fetch('/api/agendar?' + params, { cache: 'no-store' });
       const dados = await resposta.json();
@@ -2718,7 +2718,7 @@ export default function PaginaAgendamentoReforco() {
             <span className="grid size-11 place-items-center rounded-full bg-rose-500/15 text-rose-500"><Calendar aria-hidden="true" size={21} /></span>
             <p className="text-sm font-semibold">{aula.materia} · {aula.aluno_nome}<br />{aula.data_formatada} · {aula.horario}</p>
             <p className="text-sm">{aula.pode_cancelar
-              ? `Cancelamento dentro do prazo gratuito de 2h.${aula.cobertura_financeira === 'reservado' ? ' A equipe R4 confere o crédito reservado para reposição.' : ''}`
+              ? `Cancelamento dentro do prazo gratuito de 2h.${aula.cobertura_financeira === 'reservado' ? ' O crédito reservado volta à carteira no mês da aula.' : ''}`
               : 'Faltam menos de 2h para o início. A aula será cancelada com cobrança.'}</p>
             <button type="button" disabled={ocupado} className={acaoPortal + ' bg-rose-700 text-white hover:brightness-110 active:scale-[0.98]'}
               onClick={() => void handleCancelarProximaAula(aula)}>{ocupado ? 'Cancelando…' : 'Sim, cancelar aula'}</button>

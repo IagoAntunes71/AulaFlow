@@ -21,9 +21,9 @@ async function resposta<T>(res: Response): Promise<T> {
 }
 
 export const pixWalletService = {
-    criarCobranca: async (pacote: PacotePix, signal: AbortSignal) => resposta<CobrancaPix>(await fetch(rota, {
+    criarCobranca: async (pacote: PacotePix, mes: string, signal: AbortSignal) => resposta<CobrancaPix>(await fetch(rota, {
         method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ aulas: pacote.aulas }),
+        body: JSON.stringify({ aulas: pacote.aulas, mes }),
     })),
     // O webhook futuro deve validar a notificação no PSP antes de chamar r4_confirmar_pix_pacote.
     // O status só muda depois de a recarga ser registrada na mesma transação.

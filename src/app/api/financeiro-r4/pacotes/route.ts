@@ -32,6 +32,8 @@ export async function POST(req: Request) {
         const conta = await contaAtual();
         if (!conta) return resposta({ error: 'Confirme seu acesso ao portal.' }, 401);
         const dados = await req.json().catch(() => null);
+        const mes = dados?.mes;
+        if (typeof mes !== "string" || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(mes)) return resposta({ error: "Competência inválida." }, 400);
         const dev = process.env.NODE_ENV === 'development';
         const pacote = pacotesPix.find((item) => item.aulas === dados?.aulas);
         if (!pacote) return resposta({ error: 'Selecione um pacote válido.' }, 400);
@@ -44,8 +46,8 @@ export async function POST(req: Request) {
             try { brCode = gerarPixPayload(total, id); }
             catch { return resposta({ error: 'Pix indisponível. Confira a configuração da secretaria.' }, 503); }
         }
-        if (!dev) await sql`INSERT INTO r4_pix_pacotes(txid,responsavel_id,aulas,valor_centavos,credito_centavos)
-            VALUES (${id},${conta},${pacote.aulas},${total},${creditoCentavos})`;
+        if (!dev) await sql`INSERT INTO r4_pix_pacotes(txid,responsavel_id,aulas,valor_centavos,credito_centavos,competencia)
+            VALUES (${id},${conta},${pacote.aulas},${total},${creditoCentavos},${mes + "-01"}::date)`;
         return resposta({ id, valorCentavos: total, creditoCentavos, brCode, simulacao: dev }, 201);
     } catch {
         return resposta({ error: 'Não foi possível gerar a cobrança Pix.' }, 503);

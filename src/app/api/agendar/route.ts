@@ -88,7 +88,7 @@ function garantirTabelaAgendamentos(): Promise<void> {
     return globalThis.__r4AgendarSchemaPromise;
 }
 
-function regrasAgendamento(conta: number, aluno: number, duracao: number, remarcacao: number) {
+function regrasAgendamento(conta: number, aluno: number, duracao: number, remarcacao: number, data: string) {
     return sql`
         SELECT EXISTS (
             SELECT 1 FROM agendamentos aula JOIN alunos filho ON filho.id=aula.aluno_id
@@ -97,9 +97,9 @@ function regrasAgendamento(conta: number, aluno: number, duracao: number, remarc
               AND ((aula.data + coalesce(aula.hora_inicio,aula.horario)) AT TIME ZONE 'America/Bahia') > now()
         ) AS pendente,
         EXISTS (SELECT 1 FROM alunos WHERE id=${aluno} AND responsavel_id=${conta} AND ativo)
-        AND (r4_saldo_familia(${conta}) >= r4_valor_aula_centavos(${duracao})
+        AND (r4_saldo_familia(${conta},${data}::date) >= r4_valor_aula_centavos(${duracao})
             OR EXISTS (SELECT 1 FROM r4_creditos_aula WHERE aula_id=${remarcacao}
-                AND aluno_id=${aluno} AND estado='reservado')) AS saldo`;
+                AND aluno_id=${aluno} AND estado='reservado' AND EXISTS (SELECT 1 FROM agendamentos WHERE id=${remarcacao} AND r4_mes_carteira(agendamentos.data)=r4_mes_carteira(${data}::date)))) AS saldo`;
 }
 
 function bloqueioAgendamento(regra: { pendente?: boolean; saldo?: boolean } | undefined) {
@@ -118,13 +118,14 @@ export async function GET(req: NextRequest) {
         if (!sessao) return NextResponse.json({ error: 'Sessão indisponível.' }, { status: 401 });
         const { responsavelId, alunos } = await buscarFamiliaPorTelefone(sessao.telefone);
         const aluno = Number(req.nextUrl.searchParams.get('aluno'));
+        const data = req.nextUrl.searchParams.get('data') ?? '';
         const duracao = Number(req.nextUrl.searchParams.get('duracao'));
         const remarcacao = Number(req.nextUrl.searchParams.get('remarcacao') ?? 0);
         if (!responsavelId || !alunos.some((item) => item.id === aluno) ||
-            !Number.isSafeInteger(duracao) || duracao <= 0 || !Number.isSafeInteger(remarcacao) || remarcacao < 0) {
+            !/^20\d{2}-\d{2}-\d{2}$/.test(data) || !Number.isSafeInteger(duracao) || duracao <= 0 || !Number.isSafeInteger(remarcacao) || remarcacao < 0) {
             return NextResponse.json({ error: 'Horário ou aluno indisponível.' }, { status: 400 });
         }
-        const [regra] = await regrasAgendamento(responsavelId, aluno, duracao, remarcacao);
+        const [regra] = await regrasAgendamento(responsavelId, aluno, duracao, remarcacao, data);
         return bloqueioAgendamento(regra) ?? NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
         return NextResponse.json({ error: 'Não foi possível verificar o agendamento.' }, { status: 503 });
@@ -434,7 +435,7 @@ export async function POST(req: NextRequest) {
                   AND coalesce(a.hora_fim,coalesce(a.hora_inicio,a.horario) + interval '100 minutes') > ${inicio}::time
             )`;
         if (!familia.responsavelId) return NextResponse.json({ error: 'Carteira da família indisponível.' }, { status: 403 });
-        const regras = regrasAgendamento(familia.responsavelId, alunoId, duracao, remarcarId);
+        const regras = regrasAgendamento(familia.responsavelId, alunoId, duracao, remarcarId, data);
         const podeGravar = sql`EXISTS (SELECT 1 FROM (${regras}) AS regras WHERE saldo AND NOT pendente)`;
         const gravacao = remarcarId
             ? sql`UPDATE agendamentos SET unidade_id = ${unidadeAgendaId}, professor_id = ${prof.id},

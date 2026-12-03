@@ -17,6 +17,9 @@ export async function GET() {
             UNION ALL
             SELECT aula_id::text, NULL::integer, descricao, 'aula', criada_em, lida_em IS NOT NULL
             FROM r4_notificacoes_agenda WHERE responsavel_id=${id}
+            UNION ALL
+            SELECT replace(id::text,'-',''), aulas, 'Pacote creditado pelo Atendimento · Válido em ' || to_char(competencia,'MM/YYYY'), 'credito', criado_em, lida_em IS NOT NULL
+            FROM r4_pacotes_atendimento WHERE responsavel_id=${id} AND excluida_em IS NULL
             ORDER BY data DESC, id DESC`;
         return Response.json({ notificacoes }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
@@ -30,13 +33,15 @@ async function atualizar(req: Request, excluir: boolean) {
         if (!id) return Response.json({ error: 'Sessão indisponível.' }, { status: 401 });
         const dados = await req.json().catch(() => null);
         const ids = (campo: unknown): campo is string[] => Array.isArray(campo) &&
-            campo.every((item) => typeof item === 'string' && /^[a-zA-Z0-9]{1,25}$/.test(item));
+            campo.every((item) => typeof item === 'string' && /^[a-zA-Z0-9]{1,32}$/.test(item));
         if (!ids(dados?.creditos) || !ids(dados?.aulas)) return Response.json({ error: 'Avisos inválidos.' }, { status: 400 });
         if (excluir) {
             await sql.transaction([
                 sql`UPDATE r4_pix_pacotes SET notificacao_excluida_em=now()
                     WHERE txid=ANY(${dados.creditos}::text[]) AND responsavel_id=${id}
                     AND notificacao_lida_em IS NOT NULL AND notificacao_excluida_em IS NULL`,
+                sql`UPDATE r4_pacotes_atendimento SET excluida_em=now()
+                    WHERE replace(id::text,'-','')=ANY(${dados.creditos}::text[]) AND responsavel_id=${id} AND lida_em IS NOT NULL`,
                 sql`DELETE FROM r4_notificacoes_agenda WHERE aula_id::text=ANY(${dados.aulas}::text[])
                     AND responsavel_id=${id} AND lida_em IS NOT NULL`,
             ]);
@@ -46,6 +51,8 @@ async function atualizar(req: Request, excluir: boolean) {
             sql`UPDATE r4_pix_pacotes SET notificacao_lida_em=now()
                 WHERE txid=ANY(${dados.creditos}::text[]) AND responsavel_id=${id}
                 AND pago_em IS NOT NULL AND notificacao_excluida_em IS NULL AND notificacao_lida_em IS NULL`,
+            sql`UPDATE r4_pacotes_atendimento SET lida_em=now()
+                WHERE replace(id::text,'-','')=ANY(${dados.creditos}::text[]) AND responsavel_id=${id} AND lida_em IS NULL`,
             sql`UPDATE r4_notificacoes_agenda SET lida_em=now()
                 WHERE aula_id::text=ANY(${dados.aulas}::text[]) AND responsavel_id=${id} AND lida_em IS NULL`,
         ]);

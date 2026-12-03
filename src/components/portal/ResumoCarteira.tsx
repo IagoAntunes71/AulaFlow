@@ -4,8 +4,8 @@ import { useId, useRef, useState } from 'react';
 import { Eye, EyeOff, Wallet, Clock3 } from 'lucide-react';
 import { acaoPortal } from './NavegacaoPortal';
 
-export default function ResumoCarteira({ onPendencias, subtotal, desconto, saldo, aulasDisponiveis, comprometido, quantidade, aberto, formatar, oculto, alternar, escuro }: {
-    onPendencias: () => void; subtotal: number; desconto: number; aulasDisponiveis?: number; saldo: number; comprometido: number; quantidade: number; aberto: number;
+export default function ResumoCarteira({ mes, onPendencias, subtotal, desconto, saldo, aulasDisponiveis, comprometido, quantidade, aberto, formatar, oculto, alternar, escuro }: {
+    mes: string; onPendencias: () => void; subtotal: number; desconto: number; aulasDisponiveis?: number; saldo: number; comprometido: number; quantidade: number; aberto: number;
     formatar: (valor: number) => string; oculto: boolean; alternar: () => void; escuro: boolean;
 }) {
     const ref = useRef<HTMLDivElement>(null);
@@ -26,6 +26,7 @@ export default function ResumoCarteira({ onPendencias, subtotal, desconto, saldo
                             {aulasDisponiveis} {aulasDisponiveis === 1 ? 'aula de 100 min disponível' : 'aulas de 100 min disponíveis'}
                         </p>}
                         <p className="mt-1 text-sm tabular-nums">{formatar(saldo)}</p>
+                        <span className="mt-2 inline-flex rounded-full bg-white/25 px-2 py-1 text-xs font-semibold">Válido em {mes.slice(5)}/{mes.slice(0, 4)}</span>
                     </div>
                     <button type="button" aria-label={oculto ? 'Exibir valores' : 'Ocultar valores'} className={acaoPortal + ' shrink-0 bg-white/20'} onClick={alternar}>
                         {oculto ? <EyeOff size={18} /> : <Eye size={18} />}
