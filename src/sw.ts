@@ -25,19 +25,19 @@ serwist.addEventListeners();
 
 const escopo = new URL(self.registration.scope).pathname;
 const equipe = escopo === '/admin' || escopo === '/admin/';
-if (equipe || escopo === '/') {
+if (equipe || escopo === '/portal' || escopo === '/portal/') {
     self.addEventListener('push', (event) => {
         let dados: { title?: string; body?: string; tag?: string } = {};
         try { dados = event.data?.json() ?? {}; } catch { /* mantém o aviso padrão */ }
         event.waitUntil(self.registration.showNotification(typeof dados.title === 'string' ? dados.title : equipe ? 'R4 Equipe' : 'AulaFlow', {
             body: typeof dados.body === 'string' ? dados.body : 'Confira sua agenda.',
             tag: typeof dados.tag === 'string' ? dados.tag : 'r4-agenda',
-            icon: equipe ? '/pwa/equipe-192.png' : '/logo-r4.png',
+            icon: equipe ? '/pwa/equipe-192.png' : '/pwa/portal-192.png',
         }));
     });
     self.addEventListener('notificationclick', (event) => {
         event.notification.close();
-        const caminho = equipe ? '/admin' : '/';
+        const caminho = equipe ? '/admin' : '/portal';
         const destino = new URL(caminho, self.location.origin).href;
         event.waitUntil((async () => {
             const janelas = await self.clients.matchAll({ type: 'window' });

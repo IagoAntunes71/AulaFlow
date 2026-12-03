@@ -15,8 +15,8 @@ async function salvar(dados: object) {
 }
 
 async function assinatura() {
-    const registro = await navigator.serviceWorker?.getRegistration('/');
-    if (!registro || new URL(registro.scope).pathname !== '/') return null;
+    const registro = await navigator.serviceWorker?.getRegistration('/portal');
+    if (!registro || new URL(registro.scope).pathname.replace(/\/$/, '') !== '/portal') return null;
     return registro.pushManager?.getSubscription();
 }
 
@@ -87,7 +87,14 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
             const res = await fetch(rota,{cache:'no-store'});
             const {chave} = await res.json();
             if (!res.ok || !chave) throw new Error('A secretaria ainda não configurou o envio de notificações.');
-            const registro = await navigator.serviceWorker.register('/r4-sw.js',{scope:'/'});
+            if (!/^\/portal(?:\/|$)/.test(location.pathname)) {
+                location.assign('/portal');
+                return;
+            }
+            const registro = await navigator.serviceWorker.getRegistration('/portal');
+            if (!registro || new URL(registro.scope).pathname.replace(/\/$/, '') !== '/portal') {
+                throw new Error('O aplicativo ainda está iniciando. Tente novamente em instantes.');
+            }
             const worker = registro.installing ?? registro.waiting;
             if (!registro.active && worker) await new Promise<void>((resolve,reject) => {
                 const timer = setTimeout(()=>reject(new Error('Abra o perfil e tente ativar novamente.')),8000);
@@ -100,6 +107,14 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
             const sub = await registro.pushManager.getSubscription() ??
                 await registro.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:chaveBinaria});
             await salvar({acao:'registrar',...sub.toJSON(),preferencias:mapear(preferencias)});
+            const raiz = await navigator.serviceWorker.getRegistration('/');
+            if (raiz && new URL(raiz.scope).pathname === '/') {
+                const anterior = await raiz.pushManager.getSubscription();
+                if (anterior && anterior.endpoint !== sub.endpoint) {
+                    await anterior.unsubscribe();
+                    await salvar({acao:'remover',endpoint:anterior.endpoint}).catch(() => {});
+                }
+            }
             const legado = await navigator.serviceWorker.getRegistration('/push-aluno/');
             if (legado && new URL(legado.scope).pathname === '/push-aluno/') {
                 const anterior = await legado.pushManager.getSubscription();

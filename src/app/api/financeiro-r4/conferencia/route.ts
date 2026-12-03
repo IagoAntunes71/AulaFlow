@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { despacharPushAluno } from '@/lib/push-aluno-fila';
 import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
@@ -52,6 +54,7 @@ export async function POST(req: Request) {
                 AND pago_em IS NOT NULL AND confirmado_por IS NULL`,
         ]);
         if (!pagamento?.ok) return Response.json({ error: 'Cobrança indisponível, já confirmada ou com valor divergente.' }, { status: 409 });
+        after(() => despacharPushAluno(`pix:${id}`));
         return Response.json({ ok: true });
     } catch (erro) {
         if ((erro as { code?: string })?.code === '23505') return Response.json({ error: 'Este Pix já está vinculado a outra cobrança.' }, { status: 409 });

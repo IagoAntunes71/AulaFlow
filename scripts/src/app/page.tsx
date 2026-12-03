@@ -2,7 +2,6 @@
 import { useCoresR4, variaveisCoresR4 } from '@/components/CoresInterfaceR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
-
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,

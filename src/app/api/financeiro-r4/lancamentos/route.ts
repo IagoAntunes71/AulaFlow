@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { despacharPushAluno } from '@/lib/push-aluno-fila';
 import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
@@ -64,6 +66,7 @@ export async function POST(req: Request) {
                 WHERE id=${d.id}::uuid AND responsavel_id=${d.conta} AND competencia=${d.mes + '-01'}::date
                 AND aulas=${aulas} AND pago_centavos=${pago} AND forma=${d.forma} AND operador=${operador}) AS ok`,
         ]);
+        if (lancamento?.ok) after(() => despacharPushAluno(`pacote:${d.id}`));
         return lancamento?.ok ? resposta({ ok: true }) : resposta({ error: 'Família indisponível ou lançamento divergente.' }, 409);
     } catch { return resposta({ error: 'Falha ao lançar o pacote.' }, 503); }
 }

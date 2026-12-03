@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { despacharPushAluno } from '@/lib/push-aluno-fila';
 import { randomUUID } from 'node:crypto';
 import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
@@ -11,7 +13,9 @@ export async function POST(req: Request) {
     const titulo = typeof dados?.titulo === 'string' ? dados.titulo.trim() : '';
     const mensagem = typeof dados?.mensagem === 'string' ? dados.mensagem.trim() : '';
     if (!titulo || titulo.length>80 || !mensagem || mensagem.length>1500) return Response.json({error:'Confira o título e a mensagem.'},{status:400});
+    const id = randomUUID();
     await sql`INSERT INTO r4_avisos_coordenacao(id,titulo,mensagem,operador) VALUES
-        (${randomUUID()},${titulo},${mensagem},${sessao.nome + ' · Conta ' + sessao.id})`;
+        (${id},${titulo},${mensagem},${sessao.nome + ' · Conta ' + sessao.id})`;
+    after(() => despacharPushAluno(`coordenacao:${id}`));
     return Response.json({ok:true});
 }

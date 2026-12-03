@@ -1,3 +1,4 @@
+import { despacharPushAluno } from '@/lib/push-aluno-fila';
 import { datasRecorrenciaMapa, type ConflitoMapa } from '@/lib/recorrencia-mapa';
 import { randomUUID } from 'node:crypto';
 import { dadosEvolucao, enviarEvolucao } from '@/lib/evolucao-whatsapp';
@@ -687,6 +688,9 @@ export async function PATCH(req: NextRequest) {
             SELECT status, evolucao_versao FROM aulas
         `]);
         if (!linhas.length) return erro('A aula foi alterada. Reabra e tente novamente.', 409);
+        if (typeof body.feedback_professor === 'string' && body.feedback_professor.trim()) {
+            after(() => despacharPushAluno(`feedback:${id}:`));
+        }
         if (novaEvolucao) {
             await enviarEvolucao(id, sessao.id, Number(linhas[0].evolucao_versao)).catch(() => undefined);
         }

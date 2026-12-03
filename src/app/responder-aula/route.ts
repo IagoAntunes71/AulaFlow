@@ -1,3 +1,5 @@
+import { after } from 'next/server';
+import { despacharPushAluno } from '@/lib/push-aluno-fila';
 import { cancelamentoAula } from '@/lib/cancelamento-aula';
 import { garantirHistoricoAgendamento } from '@/lib/agendamento-historico';
 import { garantirStatusAgendamentoR4 } from '@/lib/agendamento-status-schema';
@@ -77,7 +79,7 @@ export async function POST(req: Request) {
                     AND (status = 'agendado' OR (NOT ${confirmar} AND status = 'confirmado'))
                     AND ${regra.futuro}
                     AND (${confirmar} OR (${regra.foraDoLimiteExato} AND (${aceitarCobranca} OR ${regra.gratuito})))
-                RETURNING aluno_telefone, status`,
+                RETURNING id, aluno_telefone, status`,
         ]);
         if (!aulas.length) return responder(confirmar
             ? 'A aula já foi respondida ou este link não está mais disponível.'
@@ -87,6 +89,7 @@ export async function POST(req: Request) {
                 'Sua aula na R4 Ensina foi confirmada. ' + lembreteCancelamento(antecedencia), 'aula_confirmada').catch(() => undefined);
         }
         const estado = aulas[0].status;
+        if (confirmar) after(() => despacharPushAluno(`confirmacao:${aulas[0].id}:`));
         if (confirmar) return responder('Aula confirmada. ' + lembreteCancelamento(antecedencia), 200, estado);
         const mensagem = estado === 'desmarcado_com_cobranca' ? 'Aula cancelada com cobrança.' : 'Aula cancelada sem cobrança.';
         return responder(mensagem, 200, estado);
