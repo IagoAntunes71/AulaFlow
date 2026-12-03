@@ -9,8 +9,17 @@ import { acaoPortal } from './NavegacaoPortal';
 const rota = '/api/cliente/push';
 type Aviso = {id:string; titulo:string; mensagem:string};
 
+async function comPrazo<T>(operacao: Promise<T>, etapa: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([operacao, new Promise<never>((_, rejeitar) => {
+            timer = setTimeout(() => rejeitar(new Error(etapa + ' demorou demais. Tente novamente.')), 12000);
+        })]);
+    } finally { clearTimeout(timer); }
+}
+
 async function salvar(dados: object) {
-    const resposta = await fetch(rota,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)});
+    const resposta = await comPrazo(fetch(rota,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)}), 'A resposta do servidor');
     if (!resposta.ok) {
         const dados = await resposta.json().catch(() => null);
         throw new Error(dados?.erro || 'Não foi possível atualizar as notificações.');
@@ -24,10 +33,10 @@ async function assinatura() {
 }
 
 export async function desligarPushAluno() {
-    const sub = await assinatura();
+    const sub = await comPrazo(assinatura(), 'A consulta da inscrição');
     if (!sub) return;
     try { await salvar({acao:'remover',endpoint:sub.endpoint}); }
-    finally { await sub.unsubscribe(); }
+    finally { await comPrazo(sub.unsubscribe(), 'A desativação da inscrição'); }
 }
 
 const mapear = (preferencias: Record<string,boolean>) => ({
@@ -70,7 +79,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         let vigente = true;
         void (async () => {
             try {
-                const sub = await assinatura();
+                const sub = await comPrazo(assinatura(), 'A consulta da inscrição');
                 if (!vigente) return;
                 if (!sub) ativar(false);
                 if (sub) await salvar({acao:'registrar',...sub.toJSON(),preferencias:mapear(preferencias)});
@@ -87,15 +96,15 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
             if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
                 throw new Error('Abra o Portal do Aluno instalado em um aparelho compatível com notificações.');
             }
-            if (await Notification.requestPermission() !== 'granted') throw new Error('Permita notificações deste aplicativo nas configurações do aparelho.');
-            const res = await fetch(rota,{cache:'no-store'});
-            const {chave} = await res.json();
+            if (await comPrazo(Notification.requestPermission(), 'A permissão do iPhone') !== 'granted') throw new Error('Permita notificações deste aplicativo nas configurações do aparelho.');
+            const res = await comPrazo(fetch(rota,{cache:'no-store'}), 'A consulta ao servidor');
+            const {chave} = await comPrazo(res.json(), 'A leitura da configuração');
             if (!res.ok || !chave) throw new Error('A secretaria ainda não configurou o envio de notificações.');
             if (!/^\/portal(?:\/|$)/.test(location.pathname)) {
                 location.assign('/portal');
                 return;
             }
-            const registro = await navigator.serviceWorker.register('/r4-sw.js', { scope: '/portal', updateViaCache: 'none' });
+            const registro = await comPrazo(navigator.serviceWorker.register('/r4-sw.js', { scope: '/portal', updateViaCache: 'none' }), 'O registro do aplicativo');
             if (!registro || new URL(registro.scope).pathname.replace(/\/$/, '') !== '/portal') {
                 throw new Error('O aplicativo ainda está iniciando. Tente novamente em instantes.');
             }
@@ -108,27 +117,29 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
                 });
             });
             const chaveBinaria = Uint8Array.from(atob(chave.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-            const sub = await registro.pushManager.getSubscription() ??
-                await registro.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:chaveBinaria});
+            const sub = await comPrazo(registro.pushManager.getSubscription(), 'A consulta da inscrição') ??
+                await comPrazo(registro.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:chaveBinaria}), 'A inscrição no serviço de push');
             await salvar({acao:'registrar',...sub.toJSON(),preferencias:mapear(preferencias)});
-            const raiz = await navigator.serviceWorker.getRegistration('/');
-            if (raiz && new URL(raiz.scope).pathname === '/') {
-                const anterior = await raiz.pushManager.getSubscription();
-                if (anterior && anterior.endpoint !== sub.endpoint) {
-                    await anterior.unsubscribe();
-                    await salvar({acao:'remover',endpoint:anterior.endpoint}).catch(() => {});
-                }
-            }
-            const legado = await navigator.serviceWorker.getRegistration('/push-aluno/');
-            if (legado && new URL(legado.scope).pathname === '/push-aluno/') {
-                const anterior = await legado.pushManager.getSubscription();
-                if (anterior) {
-                    await anterior.unsubscribe();
-                    await salvar({acao:'remover',endpoint:anterior.endpoint}).catch(() => {});
-                }
-                await legado.unregister();
-            }
             ativar(true);
+            void (async () => {
+                const raiz = await navigator.serviceWorker.getRegistration('/');
+                if (raiz && new URL(raiz.scope).pathname === '/') {
+                    const anterior = await raiz.pushManager.getSubscription();
+                    if (anterior && anterior.endpoint !== sub.endpoint) {
+                        await anterior.unsubscribe();
+                        await salvar({acao:'remover',endpoint:anterior.endpoint}).catch(() => {});
+                    }
+                }
+                const legado = await navigator.serviceWorker.getRegistration('/push-aluno/');
+                if (legado && new URL(legado.scope).pathname === '/push-aluno/') {
+                    const anterior = await legado.pushManager.getSubscription();
+                    if (anterior) {
+                        await anterior.unsubscribe();
+                        await salvar({acao:'remover',endpoint:anterior.endpoint}).catch(() => {});
+                    }
+                    await legado.unregister();
+                }
+            })().catch(() => {});
         } catch (falha) { avisar(falha instanceof Error ? falha.message : 'Não foi possível configurar o push.'); }
         finally { ocupar(false); }
     }
@@ -137,7 +148,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         ocupar(true);
         avisar('');
         try {
-            const sub = await assinatura();
+            const sub = await comPrazo(assinatura(), 'A consulta da inscrição');
             if (!sub) throw new Error('Ative as notificações neste aparelho antes de testar.');
             await salvar({ acao: 'teste', endpoint: sub.endpoint });
             avisar('O serviço aceitou o teste. Confira as notificações deste aparelho.');
@@ -174,4 +185,5 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         </ModalCarteira>}
     </>;
 }
+
 
