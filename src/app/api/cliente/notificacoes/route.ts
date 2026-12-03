@@ -20,6 +20,11 @@ export async function GET() {
             UNION ALL
             SELECT replace(id::text,'-',''), aulas, 'Pacote creditado pelo Atendimento · Válido em ' || to_char(competencia,'MM/YYYY'), 'credito', criado_em, lida_em IS NOT NULL
             FROM r4_pacotes_atendimento WHERE responsavel_id=${id} AND excluida_em IS NULL
+            UNION ALL
+            SELECT a.id::text, NULL::integer, concat_ws(' · ', f.nome_aluno, a.materia), 'feedback', n.criado_em, n.lido_em IS NOT NULL
+            FROM r4_avisos_feedback n JOIN agendamentos a ON a.id=n.aula_id JOIN alunos f ON f.id=a.aluno_id
+            WHERE f.responsavel_id=${id} AND n.excluido_em IS NULL AND a.excluido_em IS NULL
+              AND nullif(btrim(a.feedback_professor),'') IS NOT NULL
             ORDER BY data DESC, id DESC`;
         return Response.json({ notificacoes }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
@@ -35,8 +40,18 @@ async function atualizar(req: Request, excluir: boolean) {
         const ids = (campo: unknown): campo is string[] => Array.isArray(campo) &&
             campo.every((item) => typeof item === 'string' && /^[a-zA-Z0-9]{1,32}$/.test(item));
         if (!ids(dados?.creditos) || !ids(dados?.aulas)) return Response.json({ error: 'Avisos inválidos.' }, { status: 400 });
+        const feedbacks = dados.feedbacks ?? [];
+        if (!ids(feedbacks)) return Response.json({ error: 'Avisos inválidos.' }, { status: 400 });
+        const avisosFeedback = excluir
+            ? sql`UPDATE r4_avisos_feedback SET excluido_em=now() WHERE lido_em IS NOT NULL AND excluido_em IS NULL
+                AND aula_id::text=ANY(${feedbacks}::text[]) AND EXISTS (SELECT 1 FROM agendamentos a
+                    JOIN alunos f ON f.id=a.aluno_id WHERE a.id=aula_id AND f.responsavel_id=${id})`
+            : sql`UPDATE r4_avisos_feedback SET lido_em=now() WHERE lido_em IS NULL AND excluido_em IS NULL
+                AND aula_id::text=ANY(${feedbacks}::text[]) AND EXISTS (SELECT 1 FROM agendamentos a
+                    JOIN alunos f ON f.id=a.aluno_id WHERE a.id=aula_id AND f.responsavel_id=${id})`;
         if (excluir) {
             await sql.transaction([
+                avisosFeedback,
                 sql`UPDATE r4_pix_pacotes SET notificacao_excluida_em=now()
                     WHERE txid=ANY(${dados.creditos}::text[]) AND responsavel_id=${id}
                     AND notificacao_lida_em IS NOT NULL AND notificacao_excluida_em IS NULL`,
@@ -48,6 +63,7 @@ async function atualizar(req: Request, excluir: boolean) {
             return Response.json({ ok: true });
         }
         await sql.transaction([
+                avisosFeedback,
             sql`UPDATE r4_pix_pacotes SET notificacao_lida_em=now()
                 WHERE txid=ANY(${dados.creditos}::text[]) AND responsavel_id=${id}
                 AND pago_em IS NOT NULL AND notificacao_excluida_em IS NULL AND notificacao_lida_em IS NULL`,

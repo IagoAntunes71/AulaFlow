@@ -6,10 +6,10 @@ import { Bell, Calendar, CalendarCheck, CalendarX, Wallet, X } from 'lucide-reac
 import { acaoPortal } from './NavegacaoPortal';
 import { eventoNotificacoesPortal, exibirPushCredito, type AvisoPortal } from '@/services/pushNotificationService';
 
-type Aviso = Omit<AvisoPortal, 'tipo'> & { tipo: AvisoPortal['tipo'] | 'confirmada' | 'desmarcada' | 'marcada' | 'chegada' };
+type Aviso = Omit<AvisoPortal, 'tipo'> & { tipo: AvisoPortal['tipo'] | 'confirmada' | 'desmarcada' | 'marcada' | 'chegada' | 'feedback' };
 const formatar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bahia' });
 
-export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = false, professor = false, configuracao, refSino }: { escuro?: boolean; conta?: string; pushAtivo?: boolean; professor?: boolean; configuracao?: ReactNode; refSino?: RefObject<HTMLButtonElement | null> }) {
+export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = false, professor = false, configuracao, refSino, abrirFeedback }: { escuro?: boolean; conta?: string; pushAtivo?: boolean; professor?: boolean; configuracao?: ReactNode; refSino?: RefObject<HTMLButtonElement | null>; abrirFeedback?: (id: string) => void }) {
     const rota = professor ? '/api/admin/notificacoes-professor' : '/api/cliente/notificacoes';
     const [cardAtivo, setCardAtivo] = useState<string | null>(null);
     const [aberta, abrir] = useState(false);
@@ -109,6 +109,7 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                 const res = await fetch(rota, { method: excluir ? 'DELETE' : 'PATCH', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(professor ? { ids: persistentes.map((item) => item.id) } : {
                         creditos: persistentes.filter((item) => item.tipo === 'credito').map((item) => item.id),
+                        feedbacks: persistentes.filter((item) => item.tipo === 'feedback').map((item) => item.id),
                         aulas: persistentes.filter((item) => item.tipo === 'aula').map((item) => item.id),
                     }) });
                 if (!res.ok) throw new Error();
@@ -172,7 +173,7 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                             const cancelado = item.tipo === 'desmarcada';
                             const Icone = credito ? Wallet : confirmado ? CalendarCheck : cancelado ? CalendarX : Calendar;
                             const chave = item.tipo + ':' + item.id;
-                            const titulo = credito ? 'Crédito aprovado' : confirmado ? 'Aula confirmada' : cancelado ? 'Aula desmarcada' : item.tipo === 'chegada' ? 'Sua aula começa em breve' : 'Nova aula agendada';
+                            const titulo = item.tipo === 'feedback' ? 'Feedback da aula disponível' : credito ? 'Crédito aprovado' : confirmado ? 'Aula confirmada' : cancelado ? 'Aula desmarcada' : item.tipo === 'chegada' ? 'Sua aula começa em breve' : 'Nova aula agendada';
                             const cor = credito || confirmado ? 'bg-emerald-500/15 text-emerald-500' : cancelado ? 'bg-red-500/15 text-red-500' : 'bg-sky-500/15 text-sky-500';
                             return <SwipeableNotificationItem key={chave + String(item.lida)} lida={item.lida} escuro={escuroAtual}
                                 ativa={cardAtivo === chave} selecionar={() => setCardAtivo(chave)}
@@ -182,6 +183,12 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                                     <span className="grid min-w-0 gap-1 text-sm">
                                         <strong>{titulo}</strong>
                                         <span>{item.descricao || (credito ? `A R4 liberou o equivalente a ${item.aulas} ${item.aulas === 1 ? 'aula' : 'aulas'} na carteira da família.` : '')}</span>
+                                        {item.tipo === 'feedback' && abrirFeedback && <button type="button"
+                                            className={acaoPortal + ' justify-self-start text-xs'} onClick={async () => {
+                                                if (!item.lida && !await marcar([item])) return;
+                                                fechar();
+                                                abrirFeedback(item.id);
+                                            }}>Ver feedback da aula</button>}
                                         <time className="text-xs opacity-75" dateTime={item.data}>{formatar.format(new Date(item.data))}</time>
                                     </span>
                                 </div>

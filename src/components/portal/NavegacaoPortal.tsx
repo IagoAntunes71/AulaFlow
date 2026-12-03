@@ -1,16 +1,16 @@
 'use client';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Home, UserRound, Wallet } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Home, MessageSquareText, UserRound, Wallet } from 'lucide-react';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 
-export type AbaPortal = 'inicio' | 'agenda' | 'carteira' | 'perfil';
+export type AbaPortal = 'inicio' | 'agenda' | 'carteira' | 'feedbacks' | 'perfil';
 export const acaoPortal = 'min-h-11 rounded-xl border border-slate-500/30 px-3 py-2 text-sm font-semibold cursor-pointer transition-all duration-150 ease-out active:scale-[0.98] hover:border-sky-500/60 hover:shadow-md';
 
 export function NavegacaoPortal({ aba, mudar, escuro }: { aba: AbaPortal; mudar: (aba: AbaPortal) => void; escuro: boolean }) {
-    const abas = [['inicio', 'Início', Home], ['agenda', 'Agenda', CalendarDays], ['carteira', 'Carteira', Wallet], ['perfil', 'Perfil', UserRound]] as const;
+    const abas = [['inicio', 'Início', Home], ['agenda', 'Agenda', CalendarDays], ['carteira', 'Carteira', Wallet], ['feedbacks', 'Feedbacks', MessageSquareText], ['perfil', 'Perfil', UserRound]] as const;
     return <nav aria-label="Navegação do Portal do Aluno" className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-500/30 shadow-lg ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}
         style={{ paddingBottom: 'var(--r4-portal-area-inferior, env(safe-area-inset-bottom, 0px))' }}>
-        <ul className="mx-auto grid max-w-lg grid-cols-4 gap-1 px-2 py-1.5">
+        <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 py-1.5">
             {abas.map(([id, rotulo, Icone]) => <li key={id}><button type="button" aria-current={aba === id ? 'page' : undefined}
                 onClick={() => mudar(id)} className={`flex min-h-12 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-xs font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${aba === id ? escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white' : 'hover:bg-sky-500/10'}`}>
                 <Icone size={19} aria-hidden="true" />{rotulo}

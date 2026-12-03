@@ -2,6 +2,7 @@
 import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
 import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
 import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
+import FeedbacksPortal from '@/components/portal/FeedbacksPortal';
 import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import BloqueioAgendamentoPortal, { type CodigoBloqueio } from '@/components/portal/BloqueioAgendamentoPortal';
 import { ModalCarteira } from '@/components/portal/ModalCarteira';
@@ -177,6 +178,7 @@ export default function PaginaAgendamentoReforco() {
   const [seletorFilhosAberto, setSeletorFilhosAberto] = useState(false);
   const [agendaAluno, setAgendaAluno] = useState(0);
   const [agendaDia, setAgendaDia] = useState(() => obterAgoraBahia().dataISO);
+  const [feedbackAlvo, setFeedbackAlvo] = useState<string | null>(null);
   const [aulaDetalhes, setAulaDetalhes] = useState<ProximaAula | null>(null);
   const [agendaSoDia, setAgendaSoDia] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
@@ -954,6 +956,7 @@ export default function PaginaAgendamentoReforco() {
     await fetch('/api/cliente/sessao', { method: 'DELETE' });
     setTelefoneConfirmado('');
     setAbaPortal('inicio');
+    setFeedbackAlvo(null);
     setAgendaAluno(0);
     setAgendaSoDia(false);
     setHistoricoAgenda([]);
@@ -2107,7 +2110,8 @@ export default function PaginaAgendamentoReforco() {
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
                 {escuro ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <CentralNotificacoes key={telefoneConfirmado} conta={telefoneConfirmado} escuro={escuro} pushAtivo={preferencias[preferenciaPushPix] ?? true} />
+              <CentralNotificacoes key={telefoneConfirmado} conta={telefoneConfirmado} escuro={escuro} pushAtivo={preferencias[preferenciaPushPix] ?? true}
+                abrirFeedback={(id) => { setFeedbackAlvo(id); navegarPortal('feedbacks'); }} />
             </div>
           </div>
         </header>
@@ -2379,6 +2383,9 @@ export default function PaginaAgendamentoReforco() {
                   )}
                                   </section>}
                 </>}
+
+                {abaPortal === 'feedbacks' && <FeedbacksPortal key={telefoneConfirmado} alvo={feedbackAlvo} escuro={escuro}
+                    voltar={() => setFeedbackAlvo(null)} selecionar={setFeedbackAlvo} />}
 
                 {abaPortal === 'agenda' && (
                     <section className="grid gap-3">
