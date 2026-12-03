@@ -11,7 +11,10 @@ type Aviso = {id:string; titulo:string; mensagem:string};
 
 async function salvar(dados: object) {
     const resposta = await fetch(rota,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dados)});
-    if (!resposta.ok) throw new Error('Não foi possível atualizar as notificações.');
+    if (!resposta.ok) {
+        const dados = await resposta.json().catch(() => null);
+        throw new Error(dados?.erro || 'Não foi possível atualizar as notificações.');
+    }
 }
 
 async function assinatura() {
@@ -69,8 +72,9 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
             try {
                 const sub = await assinatura();
                 if (!vigente) return;
-                ativar(!!sub);
+                if (!sub) ativar(false);
                 if (sub) await salvar({acao:'registrar',...sub.toJSON(),preferencias:mapear(preferencias)});
+                if (vigente && sub) ativar(true);
             } catch { if (vigente) avisar('Não foi possível sincronizar os alertas deste aparelho.'); }
         })();
         return () => { vigente = false; };
@@ -91,7 +95,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
                 location.assign('/portal');
                 return;
             }
-            const registro = await navigator.serviceWorker.getRegistration('/portal');
+            const registro = await navigator.serviceWorker.register('/r4-sw.js', { scope: '/portal', updateViaCache: 'none' });
             if (!registro || new URL(registro.scope).pathname.replace(/\/$/, '') !== '/portal') {
                 throw new Error('O aplicativo ainda está iniciando. Tente novamente em instantes.');
             }
@@ -129,6 +133,21 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         finally { ocupar(false); }
     }
 
+    async function testar() {
+        ocupar(true);
+        avisar('');
+        try {
+            const sub = await assinatura();
+            if (!sub) throw new Error('Ative as notificações neste aparelho antes de testar.');
+            await salvar({ acao: 'teste', endpoint: sub.endpoint });
+            avisar('O serviço aceitou o teste. Confira as notificações deste aparelho.');
+        } catch (falha) {
+            avisar(falha instanceof Error ? falha.message : 'Não foi possível enviar o teste.');
+        } finally {
+            ocupar(false);
+        }
+    }
+
     async function fecharAviso() {
         if (!aviso) return;
         try { await salvar({acao:'ler',id:aviso.id}); atualizar(null); avisar(''); revisar(v=>v+1); }
@@ -139,6 +158,10 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
     const controle = mostrarControle && <div className="grid gap-2">
             <button type="button" className={acaoPortal + ' flex items-center gap-2'} disabled={ocupado} onClick={()=>void configurar()}>
                 <Bell size={17} aria-hidden="true" />{ocupado ? 'Configurando…' : ativo ? 'Desativar alertas neste aparelho' : 'Ativar notificações neste aparelho'}
+            </button>
+            <button type="button" className={acaoPortal + ' transition-all duration-150 ease-out active:scale-[0.98] disabled:opacity-50'}
+                disabled={ocupado || !ativo} onClick={() => void testar()}>
+                Enviar notificação de teste
             </button>
             {erro && !aviso && <p role="status" className="text-sm">{erro}</p>}
         </div>;
@@ -151,3 +174,4 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         </ModalCarteira>}
     </>;
 }
+

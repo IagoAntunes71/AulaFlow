@@ -1,3 +1,4 @@
+import { sendNotification } from 'web-push';
 import { sql } from '@/lib/db';
 import { configuracaoPush } from '@/lib/push-equipe';
 import { avisoCoordenacaoPendente, contaPushAluno, endpointPushAlunoValido } from '@/lib/pushAluno';
@@ -20,6 +21,27 @@ export async function POST(req: Request) {
         return json({ok:true});
     }
     if (!endpointPushAlunoValido(d?.endpoint)) return json({},400);
+    if (d.acao === 'teste') {
+        const vapidDetails = configuracaoPush();
+        if (!vapidDetails) return json({ erro: 'O serviço de push ainda não foi configurado.' }, 503);
+        const [dispositivo] = await sql`SELECT endpoint, p256dh, auth FROM r4_push_aluno_dispositivos
+            WHERE responsavel_id = ${conta} AND endpoint = ${d.endpoint}`;
+        if (!dispositivo) return json({ erro: 'Ative as notificações neste aparelho antes de testar.' }, 404);
+        try {
+            await sendNotification(
+                { endpoint: dispositivo.endpoint, keys: { p256dh: dispositivo.p256dh, auth: dispositivo.auth } },
+                JSON.stringify({ title: 'Teste do Portal do Aluno', body: 'Toque para abrir o portal.', tag: 'r4-aluno-teste' }),
+                { vapidDetails, TTL: 60, timeout: 4000 },
+            );
+            return json({ ok: true });
+        } catch (falha) {
+            const status = (falha as { statusCode?: number }).statusCode;
+            if (status === 404 || status === 410) {
+                return json({ erro: 'A inscrição expirou. Desative e ative as notificações novamente.' }, 410);
+            }
+            return json({ erro: 'O serviço de push recusou o teste. Tente novamente.' }, 502);
+        }
+    }
     if (d.acao === 'remover') {
         await sql`DELETE FROM r4_push_aluno_dispositivos WHERE endpoint=${d.endpoint} AND responsavel_id=${conta}`;
         return json({ok:true});
@@ -31,3 +53,4 @@ export async function POST(req: Request) {
         ON CONFLICT(endpoint) DO UPDATE SET responsavel_id=excluded.responsavel_id,p256dh=excluded.p256dh,auth=excluded.auth,preferencias=excluded.preferencias`;
     return json({ok:true});
 }
+
