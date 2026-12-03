@@ -124,7 +124,7 @@ export default function PainelAdmin({
 
     const [tema, setTema] = useState<'escuro' | 'claro'>('escuro');
     const [menuMobileAberto, setMenuMobileAberto] = useState(false);
-    const [sidebarRecolhida, setSidebarRecolhida] = useState(false);
+    const [preferenciaSidebar, setPreferenciaSidebar] = useState<{ aba: typeof pagina; recolhida: boolean }>();
 
     const [resumoSemana, setResumoSemana] = useState<ResumoSemana | null>(null);
     const [carregandoDados, setCarregandoDados] = useState(false);
@@ -143,6 +143,17 @@ export default function PainelAdmin({
     const aba = podeAcessarModulo(perfilAtual.role, pagina) ? pagina : 'inicio';
     const inicio = aba === 'inicio';
     const mapa = aba === 'mapa';
+    const sidebarRecolhida = preferenciaSidebar?.aba === aba ? preferenciaSidebar.recolhida : !inicio;
+    if (preferenciaSidebar && preferenciaSidebar.aba !== aba) setPreferenciaSidebar(undefined);
+    const [dicaSidebar, setDicaSidebar] = useState<{ texto: string; x: number; y: number }>();
+    function dicaMenu(texto: string, visivel: boolean) {
+        const mostrar = (evento: { currentTarget: HTMLElement }) => {
+            const caixa = evento.currentTarget.getBoundingClientRect();
+            setDicaSidebar({ texto, x: caixa.right + 12, y: caixa.top + caixa.height / 2 });
+        };
+        return visivel ? { 'aria-label': texto, onPointerEnter: mostrar, onFocus: mostrar,
+            onPointerLeave: () => setDicaSidebar(undefined), onBlur: () => setDicaSidebar(undefined) } : {};
+    }
     const admin = perfilAtual.role === 'admin';
     const editorLayout = useEditorLayoutR4(autenticado && perfilAtual.role !== 'professor', admin, tema, inicio ? undefined : aba);
     const [painelLayout, setPainelLayout] = useState<HTMLDivElement | null>(null);
@@ -814,8 +825,8 @@ export default function PainelAdmin({
 
     function renderItemMenu(item: (typeof itensVisiveis)[number], recolhida: boolean) {
         return <Link key={item.id} href={enderecoAdmin(item.id)} aria-current={aba === item.id ? 'page' : undefined}
-            title={recolhida ? textoR4(item.rotulo) : undefined} onClick={() => setMenuMobileAberto(false)}
-            className="r4-sidebar-item" data-recolhido={recolhida}
+            {...dicaMenu(textoR4(item.rotulo) + (typeof item.badge === 'number' ? ' · ' + item.badge : ''), recolhida)} onClick={() => { setMenuMobileAberto(false); setDicaSidebar(undefined); }}
+            className="r4-sidebar-item transition-colors duration-200 aria-[current=page]:border-[#38BDF8]/40 aria-[current=page]:bg-[#38BDF8]/15" data-recolhido={recolhida}
             {...editorLayout.item("menu_" + item.id, "menu", item.rotulo)} >
             <span className="r4-sidebar-icone">{item.icone}</span>
             {!recolhida && <>
@@ -828,7 +839,7 @@ export default function PainelAdmin({
     function renderConteudoSidebar(recolhida = false) {
         return (
             <div
-                className={`flex flex-col justify-between h-full overflow-y-auto ${
+                onScroll={() => setDicaSidebar(undefined)} className={`flex flex-col justify-between h-full overflow-y-auto ${
                     recolhida ? 'p-2.5 items-center' : 'p-5'
                 }`}
             >
@@ -838,11 +849,14 @@ export default function PainelAdmin({
                             <button
                                 type="button"
                                 onClick={() => {
-                                    setSidebarRecolhida(false);
+                                    setDicaSidebar(undefined); setPreferenciaSidebar({ aba, recolhida: false });
                                 }}
                                 title={textoR4("Expandir menu lateral")}
                                 className="w-10 h-10 mx-auto rounded-xl r4-acao font-extrabold text-xs flex items-center justify-center shadow-sm cursor-pointer"
-                            >{textoR4("R4")}</button>
+                            >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src="/logo-r4.png" alt="R4 Ensina" className="h-full w-full rounded-xl object-contain" />
+                            </button>
                         ) : (
                             <Link href="/admin" aria-label={textoR4("Voltar ao painel R4")}>
                                 <LogoR4 temaEscuro subtitulo={textoR4("Painel Administrativo")} />
@@ -935,6 +949,7 @@ export default function PainelAdmin({
                         )}
 
                         {itensPrincipais.map((item) => renderItemMenu(item, recolhida))}
+                        {itensPortal.filter((item) => item.id !== 'portal').map((item) => renderItemMenu(item, recolhida))}
                         {itensGestao.length > 0 && (recolhida ? itensGestao.map((item) => renderItemMenu(item, true)) :
                             <details className="border-t mt-3 pt-2 order-last">
                                 <summary className="cursor-pointer rounded-lg px-2 py-2 text-xs font-bold">Gestão da agenda</summary>
@@ -950,7 +965,7 @@ export default function PainelAdmin({
                 >
                     <Link
                         href="/"
-                        title={textoR4("Link dos Pais")}
+                        {...dicaMenu(textoR4("Link dos Pais"), recolhida)}
                         className={`w-full flex items-center ${
                             recolhida ? 'justify-center p-2' : 'gap-3 px-3 py-2'
                         } rounded-xl text-xs font-semibold transition ${
@@ -973,7 +988,7 @@ export default function PainelAdmin({
 
                     <button
                         type="button"
-                        title={textoR4("Sair do Painel")}
+                        {...dicaMenu(textoR4("Sair do Painel"), recolhida)}
                         onClick={() => void handleLogout()}
                         className={`w-full flex items-center ${
                             recolhida ? 'justify-center p-2' : 'gap-3 px-3 py-2'
@@ -1030,21 +1045,19 @@ export default function PainelAdmin({
                 className="hidden"
             />
 
-            {inicio && <aside
-                className={`hidden lg:block shrink-0 border-r sticky top-0 h-screen relative transition-all duration-200 r4-admin-sidebar ${
+            {!mapa && <aside
+                className={`hidden lg:block shrink-0 border-r sticky top-0 h-dvh transition-all duration-300 ease-in-out motion-reduce:transition-none r4-admin-sidebar ${
                     sidebarRecolhida ? 'w-[74px]' : 'w-72'
                 }`}
             >
                 <button
                     type="button"
                     onClick={() => {
-                        setSidebarRecolhida((prev) => {
-                            const proximo = !prev;
-                            return proximo;
-                        });
+                        setDicaSidebar(undefined); setPreferenciaSidebar({ aba, recolhida: !sidebarRecolhida });
                     }}
                     title={sidebarRecolhida ? textoR4("Expandir barra lateral") : textoR4("Recolher barra lateral")}
-                    className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-20 z-40 transition cursor-pointer ${
+                    aria-expanded={!sidebarRecolhida}
+                    className={hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-20 z-40 transition cursor-pointer ${
                         escuro
                             ? 'bg-[#151E32] border-[#334155] text-slate-200 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
                             : 'bg-white border-slate-300 text-slate-700 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
@@ -1058,9 +1071,12 @@ export default function PainelAdmin({
                 </button>
 
                 {renderConteudoSidebar(sidebarRecolhida)}
+                {sidebarRecolhida && dicaSidebar && <span role="tooltip"
+                    className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-slate-500/40 bg-[#151E32] px-2.5 py-1.5 text-xs font-medium text-white shadow-md"
+                    style={{ left: dicaSidebar.x, top: dicaSidebar.y }}>{dicaSidebar.texto}</span>}
             </aside>}
 
-            {inicio && menuMobileAberto && (
+            {!mapa && menuMobileAberto && (
                 <div className="fixed inset-0 z-50 lg:hidden flex">
                     <div
                         onClick={() => setMenuMobileAberto(false)}
@@ -1087,7 +1103,7 @@ export default function PainelAdmin({
                         } mx-auto flex flex-wrap items-center justify-between gap-4`}
                     >
                         <div className="flex items-center gap-3 sm:gap-5">
-                            {inicio && <button
+                            {!mapa && <button
                                 type="button"
                                 onClick={() => setMenuMobileAberto(true)}
                                 className={`lg:hidden p-2.5 rounded-xl border ${
