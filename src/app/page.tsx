@@ -2179,6 +2179,7 @@ export default function PaginaAgendamentoReforco() {
                     {statusPerfil && <p role="status">{statusPerfil}</p>}
                     <button disabled={salvandoPerfil} className={acaoPortal + ' r4-acao'}>Salvar dados</button>
                   </form>}
+                  <div id="controle-push-perfil" />
                   {perfilTela === 'avisos' && <section className={`grid gap-2 rounded-2xl border p-4 ${clsCard}`}>
                     <p className="text-xs">Escolha quais notificações push receber neste aparelho. Os avisos da coordenação continuam disponíveis ao abrir o portal.</p>
                     {['Lembrete 2h antes da aula', 'Confirmação de agendamento', 'Feedback do professor disponível', 'Aprovação de créditos Pix', 'Avisos da coordenação'].map((aviso) =>

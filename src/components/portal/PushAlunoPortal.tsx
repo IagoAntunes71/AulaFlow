@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bell, Megaphone } from 'lucide-react';
 import { ModalCarteira } from './ModalCarteira';
 import { acaoPortal } from './NavegacaoPortal';
+import { createPortal } from 'react-dom';
 
 const rota = '/api/cliente/push';
 type Aviso = {id:string; titulo:string; mensagem:string};
@@ -108,13 +109,19 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         catch { avisar('Não foi possível registrar a leitura. Tente fechar novamente.'); incrementarReabertura(v=>v+1); }
     }
 
+    const [localControle, setLocalControle] = useState<HTMLElement | null>(null);
+
+    useEffect(() => {
+        setLocalControle(mostrarControle ? document.getElementById('controle-push-perfil') : null);
+    }, [mostrarControle]);
+
     return <>
-        {mostrarControle && <div className="grid gap-2">
+        {mostrarControle && localControle && createPortal(<div className="grid gap-2">
             <button type="button" className={acaoPortal + ' flex items-center gap-2'} disabled={ocupado} onClick={()=>void configurar()}>
                 <Bell size={17} aria-hidden="true" />{ocupado ? 'Configurando…' : ativo ? 'Desativar alertas neste aparelho' : 'Ativar notificações neste aparelho'}
             </button>
             {erro && !aviso && <p role="status" className="text-sm">{erro}</p>}
-        </div>}
+        </div>, localControle)}
         {aviso && <ModalCarteira key={aviso.id + ':' + reabrir} titulo={aviso.titulo} subtitulo="Aviso da coordenação" escuro={escuro} fechar={()=>void fecharAviso()} rotuloFechar="Entendi">
             <span className="grid size-12 place-items-center rounded-full bg-sky-500/15 text-sky-500"><Megaphone size={22} aria-hidden="true" /></span>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{aviso.mensagem}</p>
