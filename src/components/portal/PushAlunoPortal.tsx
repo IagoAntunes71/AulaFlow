@@ -1,10 +1,10 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { Bell, Megaphone } from 'lucide-react';
 import { ModalCarteira } from './ModalCarteira';
 import { acaoPortal } from './NavegacaoPortal';
-import { createPortal } from 'react-dom';
 
 const rota = '/api/cliente/push';
 type Aviso = {id:string; titulo:string; mensagem:string};
@@ -15,8 +15,8 @@ async function salvar(dados: object) {
 }
 
 async function assinatura() {
-    const registro = await navigator.serviceWorker?.getRegistration('/push-aluno/');
-    if (!registro || new URL(registro.scope).pathname !== '/push-aluno/') return null;
+    const registro = await navigator.serviceWorker?.getRegistration('/');
+    if (!registro || new URL(registro.scope).pathname !== '/') return null;
     return registro.pushManager?.getSubscription();
 }
 
@@ -85,7 +85,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
             const res = await fetch(rota,{cache:'no-store'});
             const {chave} = await res.json();
             if (!res.ok || !chave) throw new Error('A secretaria ainda não configurou o envio de notificações.');
-            const registro = await navigator.serviceWorker.register('/push-aluno/sw.js',{scope:'/push-aluno/'});
+            const registro = await navigator.serviceWorker.register('/r4-sw.js',{scope:'/'});
             const worker = registro.installing ?? registro.waiting;
             if (!registro.active && worker) await new Promise<void>((resolve,reject) => {
                 const timer = setTimeout(()=>reject(new Error('Abra o perfil e tente ativar novamente.')),8000);
@@ -98,6 +98,15 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
             const sub = await registro.pushManager.getSubscription() ??
                 await registro.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:chaveBinaria});
             await salvar({acao:'registrar',...sub.toJSON(),preferencias:mapear(preferencias)});
+            const legado = await navigator.serviceWorker.getRegistration('/push-aluno/');
+            if (legado && new URL(legado.scope).pathname === '/push-aluno/') {
+                const anterior = await legado.pushManager.getSubscription();
+                if (anterior) {
+                    await anterior.unsubscribe();
+                    await salvar({acao:'remover',endpoint:anterior.endpoint}).catch(() => {});
+                }
+                await legado.unregister();
+            }
             ativar(true);
         } catch (falha) { avisar(falha instanceof Error ? falha.message : 'Não foi possível configurar o push.'); }
         finally { ocupar(false); }
@@ -109,19 +118,15 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         catch { avisar('Não foi possível registrar a leitura. Tente fechar novamente.'); incrementarReabertura(v=>v+1); }
     }
 
-    const [localControle, setLocalControle] = useState<HTMLElement | null>(null);
-
-    useEffect(() => {
-        setLocalControle(mostrarControle ? document.getElementById('controle-push-perfil') : null);
-    }, [mostrarControle]);
-
-    return <>
-        {mostrarControle && localControle && createPortal(<div className="grid gap-2">
+    const localControle = mostrarControle ? document.getElementById('controle-push-perfil') : null;
+    const controle = mostrarControle && <div className="grid gap-2">
             <button type="button" className={acaoPortal + ' flex items-center gap-2'} disabled={ocupado} onClick={()=>void configurar()}>
                 <Bell size={17} aria-hidden="true" />{ocupado ? 'Configurando…' : ativo ? 'Desativar alertas neste aparelho' : 'Ativar notificações neste aparelho'}
             </button>
             {erro && !aviso && <p role="status" className="text-sm">{erro}</p>}
-        </div>, localControle)}
+        </div>;
+    return <>
+        {controle && localControle ? createPortal(controle, localControle) : controle}
         {aviso && <ModalCarteira key={aviso.id + ':' + reabrir} titulo={aviso.titulo} subtitulo="Aviso da coordenação" escuro={escuro} fechar={()=>void fecharAviso()} rotuloFechar="Entendi">
             <span className="grid size-12 place-items-center rounded-full bg-sky-500/15 text-sky-500"><Megaphone size={22} aria-hidden="true" /></span>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{aviso.mensagem}</p>
