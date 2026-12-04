@@ -724,7 +724,8 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
                 <time dateTime={hojeLocal()}>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' }).format(new Date())}</time>
             </nav>
             {erro ? <p role="alert">{erro} <button onClick={atualizar}>Atualizar</button></p> : !aluno ? <p role="status">Carregando ficha…</p> : <>
-                <header style={{ borderTopColor: corAgendaAluno(aluno.cor_agenda), borderTopWidth: 4 }} className={css.cabecalho} data-compacto={secao === 'calendario'} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
+                <div className="grid min-w-0 gap-4 [&>[data-ficha-banner]]:order-first! [&>[data-ficha-atalhos]]:order-last!">
+                <header data-ficha-banner style={{ borderTopColor: corAgendaAluno(aluno.cor_agenda), borderTopWidth: 4 }} className={css.cabecalho} data-compacto={secao === 'calendario'} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
                     <span className={css.avatar}>{aluno.foto_ficha ?
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={aluno.foto_ficha} alt="" /> : obterIniciais(aluno.nome_aluno)}</span>
@@ -737,9 +738,10 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
                     </div>
                     <div className={css.contato}><small>Responsável principal</small><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p><Phone size={12} aria-hidden="true" />{formatarTelefone(aluno.telefone) || "Telefone não cadastrado"}</p><p><Mail size={12} aria-hidden="true" />{aluno.email || "E-mail não cadastrado"}</p><small>{aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
                 </header>
-                {!secao && <div className={css.atalhos}>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} className="transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98]" {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
+                {!secao && <div className={css.atalhos} data-ficha-atalhos>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} className="transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98]" {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
                     <span className={css.atalhoIcones}><Icone size={21} aria-hidden="true" /><ArrowUpRight size={14} aria-hidden="true" /></span><strong>{destino === "situacao" ? (aluno.ativo ? "Inativar" : "Reativar") : <TextoLayoutR4 id={"ficha_aba_" + destino} campo="titulo" texto={nome} />}</strong><small>{descricao}</small>
                 </Link>)}</div>}
+                </div>
                 {secao === 'perfil' && <section className={css.painel} {...layout?.item("secao_perfil", "ficha", "Perfil do aluno")}>
                     <h2><TextoLayoutR4 id="secao_perfil" campo="titulo" texto="Editar perfil" /></h2>
                     <Formulario voltar={caminho(id)} acao="perfil" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'SALVAR' : ''}>

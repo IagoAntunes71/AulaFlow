@@ -5,7 +5,7 @@ import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Building2, Cake, CalendarDays, Download, GraduationCap, KeyRound, Mail, Phone, Search, UserRound } from 'lucide-react';
+import { Building2, Cake, CalendarDays, Download, GraduationCap, KeyRound, Phone, Search, UserRound } from 'lucide-react';
 import { formatarTelefone } from '@/lib/cliente-helpers';
 import { formatarDataBR, obterIniciais } from './types';
 import css from './ListaAlunosR4.module.css';
@@ -82,18 +82,16 @@ function CartaoAluno({ aluno, foto }: { aluno: Aluno; foto?: string }) {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={foto} alt="" onError={() => setFotoFalhou(foto)} /> : obterIniciais(nome)}
             </span>
-            <Link className={css.agenda + " transition-all duration-150 ease-out active:scale-[0.98]"} href={caminho(aluno.id) + '&secao=calendario'} title="Ver agenda do aluno"
+            <Link className={css.agenda + " relative z-20 transition-all duration-150 ease-out active:scale-[0.98]"} href={caminho(aluno.id) + '&secao=calendario'} title="Ver agenda do aluno"
                 aria-label={'Ver agenda do aluno: ' + nome}><CalendarDays size={17} /></Link>
         </div>
-        <Link className={css.titulo} href={caminho(aluno.id)} title={nome}>{nome}</Link>
+        <Link className={css.titulo + ' after:absolute after:inset-0 after:z-10 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-sky-500'} href={caminho(aluno.id)} title={nome}>{nome}</Link>
         <ul className={css.dados}>
             {aluno.colegio_nome && <Dado icone={<Building2 />} texto={aluno.colegio_nome} />}
             {aluno.serie && <Dado icone={<GraduationCap />} texto={aluno.serie} />}
             <Dado icone={<Phone />} texto={formatarTelefone(aluno.telefone) || 'Telefone não cadastrado'} ausente={!aluno.telefone} />
             <Dado icone={<UserRound />} texto={aluno.responsavel_nome || 'Responsável não cadastrado'} ausente={!aluno.responsavel_nome} />
             <Dado icone={<Cake />} texto={nascimento} ausente={!aluno.nascimento} />
-            <Dado icone={<Mail />} texto={aluno.email || 'E-mail não disponível'} ausente={!aluno.email} />
-            <Dado icone={<Building2 />} texto={aluno.unidade_nome || 'Unidade não identificada'} ausente={!aluno.unidade_nome} />
         </ul>
         <div className={css.portal}><KeyRound size={12} aria-hidden="true" />{portal(aluno)}</div>
     </article>;
