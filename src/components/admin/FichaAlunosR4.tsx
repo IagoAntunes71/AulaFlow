@@ -1,5 +1,6 @@
 'use client';
 
+import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -10,7 +11,7 @@ import { formatarTelefone, normalizarTelefone, SERIES_ESCOLARES } from '@/lib/cl
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { comprimirImagemAvatar, formatarDataBR, obterIniciais } from './types';
-import ListaAlunosR4, { hojeLocal, idadeExibida, type Aluno } from './ListaAlunosR4';
+import ListaAlunosR4, { hojeLocal, idadeExibida, nomeParaExibicao, type Aluno } from './ListaAlunosR4';
 import { lerEvolucao, montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
 import NovoAlunoR4 from './NovoAlunoR4';
 import css from './FichaAlunosR4.module.css';
@@ -65,23 +66,25 @@ function Campo({ nome, name, valor, tipo = 'text', bloqueado = false }: { nome: 
 }
 
 function DadosEscolares({ aluno, bloqueado }: { aluno?: Aluno; bloqueado?: boolean }) {
-    const [usarCor, setUsarCor] = useState(Boolean(aluno?.cor_agenda));
     const [previaCor, setPreviaCor] = useState<string>();
+    const cor = previaCor ?? corAgendaAluno(aluno?.cor_agenda);
     return <>
         <Campo nome="Nome completo" name="nome_aluno" valor={aluno?.nome_aluno} bloqueado={bloqueado} />
         <Campo nome="Colégio" name="colegio_nome" valor={aluno?.colegio_nome} bloqueado={bloqueado} />
         <label>Série<input name="serie" list="series-ficha-r4" defaultValue={aluno?.serie || ''} disabled={bloqueado} /></label>
         {aluno && <div className={css.linhaCor}>
-            <span className="text-sm font-medium">Cor na agenda</span>
+            <label htmlFor="cor-agenda-aluno">Cor na agenda</label>
             <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={usarCor} disabled={bloqueado}
-                className="transition-colors duration-200 ease-in-out" onChange={(e) => { setUsarCor(e.target.checked); setPreviaCor(undefined); }} /> Usar cor no Mapa do Dia</label>
-            {usarCor ? <><span className="size-6 rounded border border-[var(--linha)]" aria-hidden="true"
-                style={{ backgroundColor: previaCor ?? (aluno.cor_agenda || '#38bda9') }} />
-                <input type="color" aria-label="Cor do aluno na agenda" name="cor_agenda" defaultValue={aluno.cor_agenda || '#38bda9'} onInput={e => setPreviaCor(e.currentTarget.value)}
-                disabled={bloqueado} className="h-9 w-24 rounded-lg transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" />
-                <span className="text-xs text-[var(--muted)]">{previaCor ?? (aluno.cor_agenda || '#38bda9')}</span></>
-                : <input type="hidden" name="cor_agenda" value="" />}
+                <span className="rounded border border-[var(--linha)] p-0.5" aria-hidden="true">
+                    <span className="block size-6 rounded-sm" style={{ backgroundColor: cor }} />
+                </span>
+                <label className="relative block h-7 w-16 rounded focus-within:ring-2 focus-within:ring-sky-500 focus-within:ring-offset-2 motion-safe:transition-shadow duration-150 hover:shadow-md"
+                    style={{ backgroundColor: cor }}>
+                    <input id="cor-agenda-aluno" type="color" name="cor_agenda"
+                        aria-label="Cor na agenda" value={cor} onChange={e => setPreviaCor(e.target.value.toUpperCase())}
+                        disabled={bloqueado} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default" />
+                </label>
+                <span className="text-xs text-[var(--muted)]">{cor}</span>
             </div>
         </div>}
         <datalist id="series-ficha-r4">{SERIES_ESCOLARES.map((serie) => <option key={serie} value={serie} />)}</datalist>
@@ -326,7 +329,7 @@ function GradeHoraria({ dias, hoje, aulas, abrir, cor }: {
     const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
     const inicioGrade = 480;
     const fimGrade = 1320;
-    const corValida = cor && /^#[0-9a-f]{6}$/i.test(cor) ? cor : '#38BDF8';
+    const corValida = corAgendaAluno(cor);
     return <div className="overflow-x-auto rounded-xl border border-[var(--linha)]">
         <div className="grid" style={{ minWidth: dias.length * 124 + 64, gridTemplateColumns: '64px repeat(' + dias.length + ', minmax(0,1fr))' }}>
             <div aria-hidden="true" />
@@ -547,16 +550,17 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                 <time dateTime={hojeLocal()}>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' }).format(new Date())}</time>
             </nav>
             {erro ? <p role="alert">{erro} <button onClick={atualizar}>Atualizar</button></p> : !aluno ? <p role="status">Carregando ficha…</p> : <>
-                <header style={{ borderTop: "4px solid " + (/^#[0-9a-f]{6}$/i.test(aluno.cor_agenda || "") ? aluno.cor_agenda : "var(--acento)") }} className={css.cabecalho} data-compacto={secao === 'calendario'} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
+                <header style={{ borderTopColor: corAgendaAluno(aluno.cor_agenda), borderTopWidth: 4 }} className={css.cabecalho} data-compacto={secao === 'calendario'} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
                     <span className={css.avatar}>{aluno.foto_ficha ?
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={aluno.foto_ficha} alt="" /> : obterIniciais(aluno.nome_aluno)}</span>
-                    <div className={css.identidade}><h2>{[aluno.nome_aluno, aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ')}</h2>{!aluno.ativo && <span className="inline-flex rounded-full bg-slate-500/20 px-3 py-1 text-xs font-semibold">Inativo</span>}{aluno.nascimento && <>
+                    <div className={css.identidade}><h2>{nomeParaExibicao(aluno)}</h2>{!aluno.ativo && <span className="inline-flex rounded-full bg-slate-500/20 px-3 py-1 text-xs font-semibold">Inativo</span>}{aluno.nascimento && <>
                         <p><UserRound size={13} aria-hidden="true" />{idadeExibida(aluno.nascimento, hojeLocal())}</p>
                         <p><Cake size={13} aria-hidden="true" />{formatarDataBR(aluno.nascimento)}</p>
                     </>}
-                    {aluno.cadastro && <p><Clock3 size={13} aria-hidden="true" />Na R4 desde {formatarDataBR(aluno.cadastro.slice(0,10))}</p>}
-                    <p><GraduationCap size={13} aria-hidden="true" />Aulas</p></div>
+                    {aluno.colegio_nome && <p><Building2 size={13} aria-hidden="true" />{aluno.colegio_nome}</p>}
+                    {aluno.serie && <p><GraduationCap size={13} aria-hidden="true" />{aluno.serie}</p>}
+                    </div>
                     <div className={css.contato}><small>Responsável principal</small><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p><Phone size={12} aria-hidden="true" />{formatarTelefone(aluno.telefone) || "Telefone não cadastrado"}</p><p><Mail size={12} aria-hidden="true" />{aluno.email || "E-mail não cadastrado"}</p><small>{aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
                 </header>
                 {!secao && <div className={css.atalhos}>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} className="transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98]" {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
@@ -574,8 +578,6 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                             {dados?.dados?.unidades.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
                         </select><small>A preferência permite agendar normalmente em outras unidades.</small></label>
                         <Campo nome="Nascimento" name="nascimento" valor={aluno.nascimento} tipo="date" bloqueado={!base?.dados?.podeEditar} />
-                        <label>Sexo<select name="sexo" defaultValue={aluno.sexo} disabled={!base?.dados?.podeEditar}><option value="">Não informado</option><option>Feminino</option><option>Masculino</option><option>Outro</option></select></label>
-                        <Campo nome="CPF" name="cpf" valor={aluno.cpf} bloqueado={!base?.dados?.podeEditar} />
                     </Formulario>
                 </section>}
                 {secao === 'contatos' && <section className={css.painel} {...layout?.item("secao_contatos", "ficha", "Contatos")}>

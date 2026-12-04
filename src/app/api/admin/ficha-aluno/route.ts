@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
                 WHERE ag.aluno_id IS NOT NULL AND ag.excluido_em IS NULL
                     AND coalesce(ag.status,'confirmado') NOT IN ('cancelado','desmarcado_com_cobranca','desmarcado_sem_cobranca')
                 ORDER BY ag.aluno_id, ag.data DESC, ag.id DESC
-            ) SELECT a.id, nullif(a.foto_ficha,'') IS NOT NULL AS tem_foto, unidade.nome AS unidade_nome, a.nome_aluno, a.colegio_nome, a.serie, coalesce(a.ativo,true) AS ativo,
+            ) SELECT a.id, nullif(a.foto_ficha,'') IS NOT NULL AS tem_foto, unidade.nome AS unidade_nome, a.nome_aluno, a.colegio_nome, a.serie, a.cor_agenda, coalesce(a.ativo,true) AS ativo,
                 a.responsavel_id, coalesce(r.nome,a.responsavel_nome,'') AS responsavel_nome,
                 coalesce(nullif(r.telefone,''),nullif(a.telefone,''),a.contato_importado) AS telefone,
                 coalesce(nullif(trim(r.pin_hash),''),nullif(trim(a.pin_hash),'')) IS NOT NULL AS tem_pin,
@@ -178,7 +178,8 @@ export async function POST(req: NextRequest) {
                     (SELECT id FROM colegios WHERE lower(nome) = lower(${colegio}) ORDER BY id LIMIT 1) END,
                 cor_agenda = CASE WHEN ${cor !== undefined} THEN nullif(${cor ?? null}, '') ELSE cor_agenda END,
                 unidade_preferencial_id = CASE WHEN ${dados.unidade_preferencial_id !== undefined} THEN (SELECT id FROM unidades WHERE id::text = ${texto(dados.unidade_preferencial_id, 20)}) ELSE unidade_preferencial_id END,
-                foto_ficha = coalesce(${foto},foto_ficha), nascimento = nullif(${nascimento},'')::date, sexo = ${texto(dados.sexo, 30)}, cpf = ${texto(dados.cpf, 20)}
+                foto_ficha = coalesce(${foto},foto_ficha), nascimento = nullif(${nascimento},'')::date, sexo = CASE WHEN ${dados.sexo !== undefined} THEN ${texto(dados.sexo, 30)} ELSE sexo END,
+                cpf = CASE WHEN ${dados.cpf !== undefined} THEN ${texto(dados.cpf, 20)} ELSE cpf END
                 WHERE id = ${id} RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);
         }

@@ -1,4 +1,5 @@
 'use client';
+import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import type { CSSProperties } from 'react';
 import SeletorStatusAulaR4, { STATUS_USADOS_MAPA } from './SeletorStatusAulaR4';
 import LogoR4 from '@/components/LogoR4';
@@ -215,7 +216,7 @@ export default function AbaMapaDia({
     const [apresentacao, setApresentacao] = useState(false);
     const [somenteComAula, setSomenteComAula] = useState(false);
     const [nomeCompleto, setNomeCompleto] = useState(false);
-    const [corAluno, setCorAluno] = useState(false);
+    const [corAluno, setCorAluno] = useState(true);
     const [copiando, setCopiando] = useState(false);
     const [mensagemCopia, setMensagemCopia] = useState('');
     const [manuais, setManuais] = useState<number[] | null>(null);
@@ -997,7 +998,7 @@ export default function AbaMapaDia({
                                     ))}
                                     {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
                                         const meta = obterMetaStatusR4(aula.status);
-                                        const cor = (corAluno && aula.cor_agenda) || cfg.status[meta.valor]?.cor;
+                                        const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
                                         const fundo = cor || FUNDOS_STATUS_MAPA_R4[meta.valor] || '#dadee5';
                                         return (
                                             <button type="button" key={aula.id} className={styles.aula + ' transition-colors duration-150 ease-out'}
