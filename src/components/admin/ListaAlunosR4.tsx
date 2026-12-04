@@ -148,7 +148,7 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
                     onChange={(e) => { alterar(e.target.value); setLimite(porPagina); }}>
                     <option value="">{rotulo}</option>{opcoes(campo).map((v) => <option key={v}>{v}</option>)}
                 </select>)}
-            </div>}
+            </div>}</div>
             <div className={css.acoes}>
                 {modo === 'alunos' && <>
                     <label className={css.inativos}><input type="checkbox" checked={inativos}
@@ -164,14 +164,15 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
         {modo === 'alunos' && (carregando ? <p role="status">Carregando alunos…</p> : <>
             <p className={css.contagem} aria-live="polite">{quantidade.format(resultado.length)} {resultado.length === 1 ? 'aluno' : 'alunos'}</p>
             {!resultado.length && <p className={css.vazio}>Nenhum aluno encontrado.</p>}
-            <div className={css.grade} {...layout?.item("lista_grade", "listagem", "Grade de alunos")}>{visiveis.map((a) => <CartaoAluno key={a.id} aluno={a}
+            <div {...layout?.item("lista_grade", "listagem", "Grade de alunos")}><div className={css.grade}>{visiveis.map((a) => <CartaoAluno key={a.id} aluno={a}
                 foto={fotos?.chave === chaveFotos ? fotos.dados[a.id] : undefined} />)}</div>{modo === 'alunos' && limite < resultado.length && <div ref={sentinela} className="py-3 text-center">
                 <button type="button" className="rounded-lg border px-3 py-2 transition-colors hover:border-sky-500"
                     onClick={() => setLimite(atual => atual + porPagina)}>Carregar mais alunos</button>
-            </div>}
+            </div>}</div>
             
         </>)}
     </>;
 }
+
 
 

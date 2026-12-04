@@ -295,15 +295,15 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                 {secao && <span>{secoes.find((s) => s.id === secao)?.nome}</span>}
             </nav>
             {erro ? <p role="alert">{erro} <button onClick={atualizar}>Atualizar</button></p> : !aluno ? <p role="status">Carregando ficha…</p> : <>
-                <header className={css.cabecalho} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
+                <header style={{ borderTop: "4px solid " + (/^#[0-9a-f]{6}$/i.test(aluno.cor_agenda || "") ? aluno.cor_agenda : "#38BDF8") }} className={css.cabecalho} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
                     <span className={css.avatar}>{aluno.foto_ficha ?
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={aluno.foto_ficha} alt="" /> : obterIniciais(aluno.nome_aluno)}</span>
-                    <div><h2>{aluno.nome_aluno}</h2><p>{[aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ') || 'Dados escolares pendentes'}</p></div>
+                    <div><h2>{aluno.nome_aluno}</h2><p>{[aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ') || 'Dados escolares pendentes'}</p><p>{aluno.nascimento && formatarDataBR(aluno.nascimento)} · Aulas</p></div>
                     <div className={css.contato}><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p>{formatarTelefone(aluno.telefone)}</p><small>{!aluno.ativo ? 'Inativo' : aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
                 </header>
                 {!secao && <div className={css.atalhos}>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
-                    <Icone size={20} /><strong><TextoLayoutR4 id={"ficha_aba_" + destino} campo="titulo" texto={nome} /></strong><small>{descricao}</small>
+                    <Icone size={20} /><strong><TextoLayoutR4 id={"ficha_aba_" + destino} campo="titulo" texto={destino === "situacao" ? aluno.ativo ? "Inativar" : "Reativar" : nome} /></strong><small>{descricao}</small>
                 </Link>)}</div>}
                 {secao === 'perfil' && <section className={css.painel} {...layout?.item("secao_perfil", "ficha", "Perfil do aluno")}>
                     <h2><TextoLayoutR4 id="secao_perfil" campo="titulo" texto="Perfil do aluno" /></h2>
@@ -364,4 +364,5 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
 
