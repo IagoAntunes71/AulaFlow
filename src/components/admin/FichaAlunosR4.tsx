@@ -15,13 +15,14 @@ import css from './FichaAlunosR4.module.css';
 
 type Contato = { id: number; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
 type Ficha = Aluno & { foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
-type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null };
+type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null; observacoes?: string };
 type Base = { alunos: Aluno[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
 const secoes = [
     { id: 'perfil', nome: 'Perfil', descricao: 'Dados pessoais e escolares', Icone: UserRound },
     { id: 'contatos', nome: 'Responsável', descricao: 'Responsável e acesso ao portal', Icone: Contact },
     { id: 'calendario', nome: 'Calendário', descricao: 'Aulas do aluno', Icone: CalendarDays },
     { id: 'controle', nome: 'Controle', descricao: 'Feedbacks e orientações', Icone: ClipboardList },
+    { id: 'historico', nome: 'Histórico', descricao: 'Alterações registradas na agenda', Icone: ClipboardList },
     { id: 'situacao', nome: 'Situação', descricao: 'Inativar ou reativar', Icone: UserRoundX },
 ];
 const caminho = (id?: number, secao?: string) => '/admin/alunos' + (id ? '?aluno=' + id + (secao ? '&secao=' + secao : '') : '');
@@ -110,6 +111,7 @@ function Formulario({ acao, id, children, atualizado, texto = 'Salvar' }: {
 function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; controle: boolean; ficha: Ficha; podeEditarControle: boolean }) {
     const hoje = obterAgoraBahia().dataISO;
     const [data, setData] = useState(hoje);
+    const [detalheAula, abrirAula] = useState<Aula>();
     const [visao, setVisao] = useState('semana');
     const [de, setDe] = useState(adicionarDiasISO(hoje,-30));
     const [ate, setAte] = useState(hoje);
@@ -159,17 +161,30 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
     }
     function aulaLinha(aula: Aula) {
         return <article className={css.aula} key={aula.id}>
-            <strong>{aula.materia}</strong>
+            <button type="button" className="text-left font-semibold hover:underline" onClick={() => abrirAula(aula)}>{aula.materia}</button>
             <small>{[formatarDataBR(aula.data), aula.inicio && [aula.inicio,aula.fim].filter(Boolean).join('–'), aula.professor, aula.unidade].filter(Boolean).join(' · ')}</small>
             <span>{obterMetaStatusR4(aula.status).rotulo}</span>
             {controle && <p>{aula.feedback?.trim() || 'Sem feedback registrado.'}</p>}
         </article>;
     }
     return <section className={css.painel}>
+        {detalheAula && <dialog ref={el => { if (el && !el.open) el.showModal(); }}
+            onCancel={() => abrirAula(undefined)} className="m-auto w-[min(92vw,32rem)] rounded-2xl border bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
+            <h3 className="font-bold">{ficha.nome_aluno}</h3>
+            <p>{detalheAula.professor} · {obterMetaStatusR4(detalheAula.status).rotulo}</p>
+            <dl className="my-4 grid grid-cols-2 gap-3">{[
+                ['Data', formatarDataBR(detalheAula.data)], ['Horário', detalheAula.inicio + ' – ' + detalheAula.fim],
+                ['Matéria', detalheAula.materia], ['Unidade', detalheAula.unidade],
+            ].map(([rotulo, valor]) => <div key={rotulo}><dt className="text-xs opacity-75">{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
+            <p className="whitespace-pre-wrap">{detalheAula.observacoes || 'Sem observações.'}</p>
+            <p className="my-3 whitespace-pre-wrap">{detalheAula.feedback || 'Sem feedback cadastrado.'}</p>
+            <div className="flex gap-3"><Link href={caminho(id, 'historico')}>Histórico da agenda</Link>
+            <button type="button" onClick={() => abrirAula(undefined)}>Fechar</button></div>
+        </dialog>}
         <h2>{controle ? 'Controle pedagógico' : 'Calendário de aulas'}</h2>
         {controle ? <>
             <div className={css.acoes}>
-                <label>De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
+                <button type="button" className="r4-acao print:hidden" onClick={() => window.print()}>Gerar PDF</button><label>De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
                 <label>Até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
                 <label>Matéria<select value={materia} onChange={(e) => setMateria(e.target.value)}><option value="">Todas</option>
                     {[...new Set(aulas.map((a) => a.materia))].map((item) => <option key={item}>{item}</option>)}
@@ -329,7 +344,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
     const [revisao, setRevisao] = useState(0);
     const [modo, setModo] = useState('alunos');
     const base = useConsulta<Base>('/api/admin/ficha-aluno', revisao);
-    const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : '') : '', revisao);
+    const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; historico: { id: number; criado_em: string; acao: string; responsavel: string }[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
     const alunos = base?.dados?.alunos || [];
     const aluno = dados?.dados?.aluno;
     const atualizar = () => { setRevisao((r) => r + 1); void atualizarPainel(); };
@@ -384,6 +399,14 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
                     <ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
                 </section>}
+                {secao === 'historico' && <section className={css.painel}>
+                    <h2>Histórico da agenda</h2>
+                    {dados?.dados?.historico.length ? dados.dados.historico.map(item => <article key={item.id} className={css.aula}>
+                        <strong>{item.acao}</strong>
+                        <small>{new Date(item.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Bahia' })} · Agenda</small>
+                        <p>{item.responsavel}</p>
+                    </article>) : <p>Nenhuma alteração registrada na agenda.</p>}
+                </section>}
                 {secao === 'situacao' && <section {...layout?.item("secao_situacao", "ficha", "Situação")}>
                     <Situacao key={aluno.id + ":" + aluno.ativo} aluno={aluno} atualizar={atualizar} pode={Boolean(base?.dados?.podeAdministrar)} />
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
@@ -413,6 +436,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
 
 
 

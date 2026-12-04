@@ -82,14 +82,21 @@ export async function GET(req: NextRequest) {
         const aulas = inicio && fim ? await sql`
             SELECT a.id, to_char(a.data,'YYYY-MM-DD') AS data, to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS inicio,
                 to_char(a.hora_fim,'HH24:MI') AS fim, a.materia, a.status, a.feedback_professor AS feedback,
-                p.nome AS professor, u.nome AS unidade
+                p.nome AS professor, u.nome AS unidade, a.observacoes
             FROM agendamentos a LEFT JOIN professores p ON p.id = a.professor_id LEFT JOIN unidades u ON u.id = a.unidade_id
             WHERE a.aluno_id = ${id} AND a.excluido_em IS NULL AND a.data BETWEEN ${inicio}::date AND ${fim}::date
             ORDER BY a.data, coalesce(a.hora_inicio,a.horario), a.id` : [];
         const contatos = req.nextUrl.searchParams.get('contatos') === '1' ? await sql`
             SELECT id, nome, parentesco, telefone, email, cpf, observacoes FROM r4_contatos_aluno
             WHERE aluno_id = ${id} ORDER BY id` : [];
-        return NextResponse.json({ aluno, aulas, contatos, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
+        let historico: Record<string, unknown>[] = [];
+        if (req.nextUrl.searchParams.get('historico') === '1') {
+            await garantirHistoricoAgendamento();
+            historico = await sql`SELECT h.id, h.criado_em, h.acao, h.responsavel, h.campos
+                FROM r4_agendamento_historico h JOIN agendamentos a ON a.id = h.agendamento_id
+                WHERE a.aluno_id = ${id} ORDER BY h.criado_em DESC, h.id DESC LIMIT 200`;
+        }
+        return NextResponse.json({ aluno, aulas, contatos, historico, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
     } catch (e) {
         console.error('Ficha do aluno:', e);
         return erro('Não foi possível carregar os alunos.', 500);
@@ -239,5 +246,6 @@ export async function POST(req: NextRequest) {
         return erro('Não foi possível salvar a ficha.',500);
     }
 }
+
 
 
