@@ -82,8 +82,13 @@ export async function GET(req: NextRequest) {
         const aulas = inicio && fim ? await sql`
             SELECT a.id, to_char(a.data,'YYYY-MM-DD') AS data, to_char(coalesce(a.hora_inicio,a.horario),'HH24:MI') AS inicio,
                 to_char(a.hora_fim,'HH24:MI') AS fim, a.materia, a.status, a.feedback_professor AS feedback,
-                p.nome AS professor, u.nome AS unidade, a.observacoes
+                p.nome AS professor, foto.foto_url AS professor_foto, u.nome AS unidade, a.observacoes
             FROM agendamentos a LEFT JOIN professores p ON p.id = a.professor_id LEFT JOIN unidades u ON u.id = a.unidade_id
+            LEFT JOIN LATERAL (SELECT conta.foto_url FROM admins_sistema conta
+                JOIN professores vinculo ON vinculo.id=conta.professor_id
+                WHERE conta.ativo AND nullif(trim(conta.foto_url),'') IS NOT NULL
+                AND (vinculo.id=p.id OR nullif(vinculo.grupo_professor,'')=nullif(p.grupo_professor,''))
+                ORDER BY conta.id LIMIT 1) foto ON true
             WHERE a.aluno_id = ${id} AND a.excluido_em IS NULL AND a.data BETWEEN ${inicio}::date AND ${fim}::date
             ORDER BY a.data, coalesce(a.hora_inicio,a.horario), a.id` : [];
         const contatos = req.nextUrl.searchParams.get('contatos') === '1' ? await sql`
@@ -250,6 +255,7 @@ export async function POST(req: NextRequest) {
         return erro('Não foi possível salvar a ficha.',500);
     }
 }
+
 
 
 

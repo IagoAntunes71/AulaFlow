@@ -11,11 +11,12 @@ import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { comprimirImagemAvatar, formatarDataBR, obterIniciais } from './types';
 import ListaAlunosR4, { type Aluno } from './ListaAlunosR4';
+import { lerEvolucao, montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
 import css from './FichaAlunosR4.module.css';
 
 type Contato = { id: number; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
 type Ficha = Aluno & { unidade_preferencial_id?: number; cadastro?: string; responsavel_cpf?: string; responsavel_parentesco?: string; foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
-type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null; observacoes?: string };
+type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null; observacoes?: string; professor_foto?: string };
 type Base = { alunos: Aluno[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
 const secoes = [
     { id: 'perfil', nome: 'Perfil', descricao: 'Dados pessoais e escolares', Icone: UserRound },
@@ -163,27 +164,19 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
         finally { setSalvandoPlano(false); }
     }
     function aulaLinha(aula: Aula) {
-        return <article className={css.aula} key={aula.id}>
-            <button type="button" className="text-left font-semibold hover:underline" onClick={() => abrirAula(aula)}>{aula.materia}</button>
-            <small>{[formatarDataBR(aula.data), aula.inicio && [aula.inicio,aula.fim].filter(Boolean).join('–'), aula.professor, aula.unidade].filter(Boolean).join(' · ')}</small>
-            <span>{obterMetaStatusR4(aula.status).rotulo}</span>
-            {controle && <p>{aula.feedback?.trim() || 'Sem feedback registrado.'}</p>}
-        </article>;
+        return <button type="button" className={css.aula + ' my-2 grid w-full gap-3 rounded-xl border p-3 text-left transition-colors duration-200 hover:border-sky-500 md:grid-cols-[minmax(12rem,1fr)_2fr]'}
+            key={aula.id} onClick={() => abrirAula(aula)}>
+            <span className="flex items-start gap-3"><AvatarProfessor aula={aula} />
+                <span><strong className="block">{aula.materia}</strong><span className="block text-sm">{aula.professor}</span>
+                    <span className="block text-xs">{formatarDataBR(aula.data)} · {aula.inicio} – {aula.fim}</span>
+                    <span className="block text-xs">Status: {obterMetaStatusR4(aula.status).rotulo}</span></span>
+            </span>
+            {controle && <span><strong className="block text-sm">Feedback</strong><FeedbackAula texto={aula.feedback} /></span>}
+        </button>;
     }
     return <section className={css.painel}>
-        {detalheAula && <dialog ref={el => { if (el && !el.open) el.showModal(); }}
-            onCancel={() => abrirAula(undefined)} className="m-auto w-[min(92vw,32rem)] rounded-2xl border bg-white p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
-            <h3 className="font-bold">{ficha.nome_aluno}</h3>
-            <p>{detalheAula.professor} · {obterMetaStatusR4(detalheAula.status).rotulo}</p>
-            <dl className="my-4 grid grid-cols-2 gap-3">{[
-                ['Data', formatarDataBR(detalheAula.data)], ['Horário', detalheAula.inicio + ' – ' + detalheAula.fim],
-                ['Matéria', detalheAula.materia], ['Unidade', detalheAula.unidade],
-            ].map(([rotulo, valor]) => <div key={rotulo}><dt className="text-xs opacity-75">{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
-            <p className="whitespace-pre-wrap">{detalheAula.observacoes || 'Sem observações.'}</p>
-            <p className="my-3 whitespace-pre-wrap">{detalheAula.feedback || 'Sem feedback cadastrado.'}</p>
-            <div className="flex gap-3"><Link href={caminho(id, 'historico')}>Histórico da agenda</Link>
-            <button type="button" onClick={() => abrirAula(undefined)}>Fechar</button></div>
-        </dialog>}
+        {detalheAula && <DetalheDaFicha key={detalheAula.id} aula={detalheAula} ficha={ficha}
+            fechar={() => abrirAula(undefined)} atualizar={() => setRevisao(r => r + 1)} />}
         <h2>{controle ? 'Controle pedagógico' : 'Calendário de aulas'}</h2>
         {controle ? <>
             <div className={css.acoes}>
@@ -197,7 +190,7 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
                 </select></label>
                 <label>Feedback<select value={feedback} onChange={(e) => setFeedback(e.target.value)}><option value="">Todos</option><option value="sim">Com feedback</option><option value="nao">Sem feedback</option></select></label>
             </div>
-            <div className={css.numeros}><span><strong>{filtradas.filter(a => ["agendado", "confirmado", "reservado", "pendente"].includes(obterMetaStatusR4(a.status).valor)).length}</strong> Agendadas</span><span><strong>{filtradas.filter((a) => obterMetaStatusR4(a.status).valor === 'realizado').length}</strong> Realizadas</span><span><strong>{filtradas.filter((a) => /^(cancelado|desmarcado)/.test(obterMetaStatusR4(a.status).valor)).length}</strong> Canceladas ou desmarcadas</span></div>
+            <div className={css.numeros}><span className="rounded-xl bg-sky-500/10"><strong>{filtradas.filter(a => ["agendado", "confirmado", "reservado", "pendente"].includes(obterMetaStatusR4(a.status).valor)).length}</strong> Aulas agendadas</span><span className="rounded-xl bg-emerald-500/10"><strong>{filtradas.filter((a) => obterMetaStatusR4(a.status).valor === 'realizado').length}</strong> Aulas realizadas</span><span className="rounded-xl bg-rose-500/10"><strong>{filtradas.filter((a) => /^(cancelado|desmarcado)/.test(obterMetaStatusR4(a.status).valor)).length}</strong> Aulas desmarcadas</span></div>
             <form className={css.formulario} onSubmit={salvarPlano}>
                 <label>Plano de trabalho<textarea name="plano" defaultValue={ficha.plano} maxLength={5000} readOnly={!podeEditarControle} /></label>
                 <label>Orientações pedagógicas<textarea name="orientacoes" defaultValue={ficha.orientacoes} maxLength={5000} readOnly={!podeEditarControle} /></label>
@@ -209,11 +202,11 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
             <input type="date" aria-label="Data do calendário" value={data} onChange={(e) => /^20\d{2}-\d{2}-\d{2}$/.test(e.target.value) && setData(e.target.value)} />
             <button type="button" onClick={() => mover(1)} aria-label="Próximo período">→</button>
             <button type="button" onClick={() => setData(hoje)}>Hoje</button>
-            <select aria-label="Visualização" value={visao} onChange={(e) => setVisao(e.target.value)}><option value="dia">Dia</option><option value="semana">Semana</option><option value="mes">Mês</option><option value="lista">Lista do mês</option></select>
+            <span className="text-sm">{formatarDataBR(inicio)}{inicio !== fim && " – " + formatarDataBR(fim)}</span><select className="ml-auto" aria-label="Visualização" value={visao} onChange={(e) => setVisao(e.target.value)}><option value="dia">Calendário diário</option><option value="semana">Calendário semanal</option><option value="mes">Calendário mensal</option><option value="lista">Lista do mês</option></select>
         </div>}
         {!inicio || !fim ? <p>Selecione o período.</p> : !retorno ? <p role="status">Carregando aulas…</p> : retorno.erro ?
             <p role="alert">{retorno.erro} <button type="button" onClick={() => setRevisao(revisao + 1)}>Atualizar</button></p> :
-            controle || visao === 'lista' ? (filtradas.length ? [...filtradas].reverse().map(aulaLinha) : <p>Nenhuma aula neste período.</p>) :
+            controle || visao === 'lista' ? (filtradas.length ? <div>{controle && <h3 className="font-semibold">Histórico de feedbacks</h3>}{[...filtradas].reverse().map(aulaLinha)}</div> : <p>Nenhuma aula neste período.</p>) :
             visao === 'dia' || visao === 'semana' ? <GradeHoraria dias={dias} hoje={hoje} aulas={aulas} abrir={abrirAula} cor={ficha.cor_agenda} /> :
             <div className={css.calendario} data-dia={false}>
                 {visao === 'mes' && Array.from({ length: new Date(mes + 'T12:00:00Z').getUTCDay() }, (_, indice) => <div key={'vazio' + indice} />)}
@@ -224,6 +217,75 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
     </section>;
 }
 
+function AvatarProfessor({ aula }: { aula: Aula }) {
+    return <span className={css.avatar} aria-hidden="true">{aula.professor_foto ?
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={aula.professor_foto} alt="" /> : obterIniciais(aula.professor || 'Professor')}</span>;
+}
+
+function FeedbackAula({ texto }: { texto: string | null }) {
+    if (!texto?.trim()) return <span className="block text-sm opacity-75">Sem feedback cadastrado.</span>;
+    return <span className="block text-sm">{lerEvolucao(texto).slice(0, 4).map((valor, indice) =>
+        <span key={TOPICOS_EVOLUCAO[indice]} className="block whitespace-pre-wrap">
+            <strong>{TOPICOS_EVOLUCAO[indice].slice(TOPICOS_EVOLUCAO[indice].indexOf(' ') + 1)}: </strong>{valor || '—'}
+        </span>)}</span>;
+}
+
+function DetalheDaFicha({ aula, ficha, fechar, atualizar }: {
+    aula: Aula; ficha: Ficha; fechar: () => void; atualizar: () => void;
+}) {
+    const [modo, editar] = useState<'agenda' | 'feedback'>();
+    const [ocupado, ocupar] = useState(false);
+    const [erro, definirErro] = useState('');
+    async function gravar(evento: FormEvent<HTMLFormElement>) {
+        evento.preventDefault();
+        if (ocupado) return;
+        const campos = new FormData(evento.currentTarget);
+        const dados = modo === 'feedback'
+            ? { feedback_professor: montarEvolucao(TOPICOS_EVOLUCAO.map((_, i) => String(campos.get('topico' + i) ?? ''))) }
+            : Object.fromEntries(campos);
+        ocupar(true);
+        definirErro('');
+        try {
+            await ler('/api/admin/agendamentos?id=' + aula.id, {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
+            });
+            atualizar();
+            fechar();
+        } catch (falha) { definirErro(falha instanceof Error ? falha.message : 'Não foi possível salvar a aula.'); }
+        finally { ocupar(false); }
+    }
+
+    return <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-labelledby="detalhes-aula-ficha"
+        onCancel={e => { e.preventDefault(); if (!ocupado) fechar(); }}
+        className="m-auto max-h-[90dvh] w-[min(92vw,34rem)] rounded-2xl border bg-white p-5 text-slate-900 shadow-xl transition-all duration-300 starting:scale-95 starting:opacity-0 motion-reduce:transition-none backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
+        <h3 id="detalhes-aula-ficha" className="text-lg font-bold">{ficha.nome_aluno}</h3>
+        <p className="text-sm opacity-75">{[ficha.serie, ficha.colegio_nome].filter(Boolean).join(' · ')}</p>
+        <div className="my-3 flex flex-wrap items-center gap-3"><AvatarProfessor aula={aula} /><strong>{aula.professor}</strong>
+            <span className="ml-auto rounded-full bg-sky-500/15 px-3 py-1 text-xs">{obterMetaStatusR4(aula.status).rotulo}</span></div>
+        <dl className="grid grid-cols-2 gap-2">{[
+            ['DATA', formatarDataBR(aula.data)], ['HORÁRIO', aula.inicio + ' – ' + aula.fim],
+            ['MATÉRIA', aula.materia], ['UNIDADE', aula.unidade],
+        ].map(([rotulo, valor]) => <div key={rotulo} className="rounded-lg border p-2"><dt className="text-xs opacity-75">{rotulo}</dt><dd>{valor}</dd></div>)}</dl>
+        <h4 className="mt-4 font-semibold">Observações</h4><p className="whitespace-pre-wrap text-sm">{aula.observacoes || 'Sem observações.'}</p>
+        <div className="my-4 flex flex-wrap gap-2">
+            <button type="button" disabled={ocupado} className="r4-acao rounded-lg p-2" onClick={() => editar('agenda')}>Editar agendamento</button>
+            <button type="button" disabled={ocupado} className="rounded-lg border p-2 hover:border-sky-500" onClick={() => editar('feedback')}>Ver / Editar feedback</button>
+            <button type="button" disabled={ocupado} className="rounded-lg border p-2" onClick={fechar}>Fechar</button>
+        </div>
+        {modo && <form key={modo} onSubmit={gravar} className={css.formulario}>
+            {modo === 'agenda' ? <>
+                <Campo nome="Data" name="data" tipo="date" valor={aula.data} />
+                <label>Horário<input required name="hora_inicio" type="time" defaultValue={aula.inicio} /></label>
+                <label>Observações<textarea name="observacoes" maxLength={10000} defaultValue={aula.observacoes} /></label>
+            </> : lerEvolucao(aula.feedback || '').map((valor, indice) =>
+                <label key={TOPICOS_EVOLUCAO[indice]}>{TOPICOS_EVOLUCAO[indice]}
+                    <textarea name={'topico' + indice} defaultValue={valor} maxLength={1800} /></label>)}
+            <button type="submit" disabled={ocupado} className="r4-acao rounded-lg p-2">{ocupado ? 'Salvando…' : 'Salvar alterações'}</button>
+        </form>}
+        {erro && <p role="alert" className="mt-2 text-sm">{erro}</p>}
+    </dialog>;
+}
 function GradeHoraria({ dias, hoje, aulas, abrir, cor }: {
     dias: string[]; hoje: string; aulas: Aula[]; abrir: (aula: Aula) => void; cor?: string | null;
 }) {
@@ -486,6 +548,8 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
+
 
 
 
