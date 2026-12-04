@@ -12,12 +12,15 @@ export function prepararCadastroAlunoR4() {
             ADD COLUMN IF NOT EXISTS cpf text NOT NULL DEFAULT '',
             ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '',
             ADD COLUMN IF NOT EXISTS endereco text NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS responsavel_consolidado boolean NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS responsavel_observacoes text NOT NULL DEFAULT '',
             ADD COLUMN IF NOT EXISTS foto_ficha text NOT NULL DEFAULT ''`,
         sql`CREATE TABLE IF NOT EXISTS r4_contatos_aluno (
             id serial PRIMARY KEY, aluno_id integer NOT NULL REFERENCES alunos(id) ON DELETE CASCADE,
             nome text NOT NULL, parentesco text NOT NULL DEFAULT '', telefone text NOT NULL DEFAULT '',
             email text NOT NULL DEFAULT '', cpf text NOT NULL DEFAULT '', observacoes text NOT NULL DEFAULT ''
         )`,
+        sql`ALTER TABLE r4_contatos_aluno ADD COLUMN IF NOT EXISTS endereco text NOT NULL DEFAULT ''`,
         sql`CREATE INDEX IF NOT EXISTS r4_contatos_aluno_por_aluno ON r4_contatos_aluno(aluno_id)`,
     ]).catch((erro) => { preparo = undefined; throw erro; });
     return preparo;

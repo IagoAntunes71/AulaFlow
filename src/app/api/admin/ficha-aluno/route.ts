@@ -22,6 +22,36 @@ function aulasDaInativacao(id: number) {
         AND NOT EXISTS (SELECT 1 FROM r4_cobranca_aulas i JOIN r4_cobrancas c ON c.id=i.cobranca_id
             WHERE i.aula_id=a.id AND c.estado='pago')`;
 }
+function consolidarResponsavel(id: number) {
+    return sql`WITH ficha AS MATERIALIZED (
+        SELECT a.*, r.nome AS nome_conta
+        FROM alunos a LEFT JOIN responsaveis r ON r.id = a.responsavel_id
+        WHERE a.id = ${id} AND NOT a.responsavel_consolidado FOR UPDATE OF a
+    ), primeiro AS MATERIALIZED (
+        SELECT c.* FROM r4_contatos_aluno c JOIN ficha a ON a.id = c.aluno_id
+        WHERE lower(trim(c.nome)) = lower(trim(coalesce(nullif(a.nome_conta,''), a.responsavel_nome,'')))
+           OR a.responsavel_id IS NULL
+        ORDER BY c.id LIMIT 1 FOR UPDATE OF c
+    ), anterior AS (
+        INSERT INTO r4_contatos_aluno (aluno_id,nome,telefone,parentesco,email,cpf,endereco,observacoes)
+        SELECT a.id,a.responsavel_nome,coalesce(nullif(a.telefone,''),a.contato_importado,''),
+            a.responsavel_parentesco,a.email,a.responsavel_cpf,a.endereco,a.responsavel_observacoes
+        FROM ficha a JOIN primeiro p ON p.aluno_id=a.id
+        WHERE a.responsavel_id IS NULL AND nullif(trim(a.responsavel_nome),'') IS NOT NULL
+            AND lower(trim(a.responsavel_nome)) <> lower(trim(p.nome))
+    ), incorporado AS (
+        UPDATE alunos a SET responsavel_consolidado = true,
+            responsavel_nome = coalesce(nullif(p.nome,''), a.responsavel_nome,''),
+            contato_importado = coalesce(nullif(p.telefone,''),a.contato_importado,''),
+            telefone = CASE WHEN a.responsavel_id IS NULL THEN coalesce(nullif(p.telefone,''),a.telefone,'') ELSE a.telefone END,
+            email = coalesce(nullif(p.email,''), CASE WHEN nullif(trim(a.responsavel_nome),'') IS NULL OR lower(trim(a.responsavel_nome)) = lower(trim(p.nome)) OR a.responsavel_id IS NOT NULL THEN a.email END,''),
+            responsavel_cpf = coalesce(nullif(p.cpf,''), CASE WHEN nullif(trim(a.responsavel_nome),'') IS NULL OR lower(trim(a.responsavel_nome)) = lower(trim(p.nome)) OR a.responsavel_id IS NOT NULL THEN a.responsavel_cpf END,''),
+            responsavel_parentesco = coalesce(nullif(p.parentesco,''), CASE WHEN nullif(trim(a.responsavel_nome),'') IS NULL OR lower(trim(a.responsavel_nome)) = lower(trim(p.nome)) OR a.responsavel_id IS NOT NULL THEN a.responsavel_parentesco END,''),
+            endereco = coalesce(nullif(p.endereco,''), CASE WHEN nullif(trim(a.responsavel_nome),'') IS NULL OR lower(trim(a.responsavel_nome)) = lower(trim(p.nome)) OR a.responsavel_id IS NOT NULL THEN a.endereco END,''),
+            responsavel_observacoes = coalesce(p.observacoes,a.responsavel_observacoes)
+        FROM primeiro p WHERE a.id = p.aluno_id RETURNING p.id
+    ) DELETE FROM r4_contatos_aluno c USING incorporado i WHERE c.id = i.id`;
+}
 export async function GET(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return erro('Não autorizado.', 401);
@@ -62,9 +92,10 @@ export async function GET(req: NextRequest) {
                 podeAdministrar: sessao.role === 'admin' });
         }
         if (!idValido(id)) return erro('Aluno inválido.', 400);
+        await consolidarResponsavel(id);
         const [aluno] = await sql`SELECT a.id, a.nome_aluno, a.colegio_nome, a.serie, coalesce(a.ativo,true) AS ativo,
             a.cor_agenda, a.unidade_preferencial_id, a.responsavel_cpf, a.responsavel_parentesco, (to_jsonb(a)->>'criado_em') AS cadastro, a.responsavel_id, to_char(a.nascimento,'YYYY-MM-DD') AS nascimento,
-            a.sexo, a.cpf, a.email, a.endereco, a.foto_ficha, coalesce(r.nome,a.responsavel_nome,'') AS responsavel_nome,
+            a.sexo, a.cpf, a.email, a.endereco, a.responsavel_observacoes, a.foto_ficha, coalesce(r.nome,a.responsavel_nome,'') AS responsavel_nome,
             coalesce(nullif(r.telefone,''),nullif(a.telefone,''),a.contato_importado) AS telefone,
             coalesce(nullif(trim(r.pin_hash),''),nullif(trim(a.pin_hash),'')) IS NOT NULL AS tem_pin,
             coalesce(p.plano,'') AS plano, coalesce(p.orientacoes,'') AS orientacoes
@@ -95,7 +126,7 @@ export async function GET(req: NextRequest) {
             WHERE a.aluno_id = ${id} AND a.excluido_em IS NULL AND a.data BETWEEN ${inicio}::date AND ${fim}::date
             ORDER BY a.data, coalesce(a.hora_inicio,a.horario), a.id` : [];
         const contatos = req.nextUrl.searchParams.get('contatos') === '1' ? await sql`
-            SELECT id, nome, parentesco, telefone, email, cpf, observacoes FROM r4_contatos_aluno
+            SELECT id, nome, parentesco, telefone, email, cpf, observacoes, endereco FROM r4_contatos_aluno
             WHERE aluno_id = ${id} ORDER BY id` : [];
         let historico: Record<string, unknown>[] = [];
         if (req.nextUrl.searchParams.get('historico') === '1') {
@@ -185,10 +216,12 @@ export async function POST(req: NextRequest) {
         }
         if (acao === 'contatos') {
             if (dados.telefone && !variantes.length) return erro('Informe um WhatsApp válido com DDD.',400);
-            const linhas = await gravar(sql`UPDATE alunos SET email = ${texto(dados.email,254)}, endereco = ${texto(dados.endereco,1000)},
+            const linhas = await gravar(sql`UPDATE alunos SET responsavel_consolidado = true, email = ${texto(dados.email,254)}, endereco = ${texto(dados.endereco,1000)},
+                responsavel_observacoes = CASE WHEN ${dados.observacoes !== undefined} THEN ${texto(dados.observacoes,1000)} ELSE responsavel_observacoes END,
                 responsavel_cpf = CASE WHEN ${dados.responsavel_cpf !== undefined} THEN ${texto(dados.responsavel_cpf,20)} ELSE responsavel_cpf END,
                 responsavel_parentesco = CASE WHEN ${dados.responsavel_parentesco !== undefined} THEN ${texto(dados.responsavel_parentesco,80)} ELSE responsavel_parentesco END,
                 contato_importado = CASE WHEN responsavel_id IS NULL THEN ${telefone} ELSE contato_importado END,
+                telefone = CASE WHEN responsavel_id IS NULL THEN ${telefone} ELSE telefone END,
                 responsavel_nome = CASE WHEN responsavel_id IS NULL THEN ${responsavel} ELSE responsavel_nome END
                 WHERE id = ${id} RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);
@@ -202,12 +235,47 @@ export async function POST(req: NextRequest) {
             const cpf = texto(dados.cpf,20);
             const observacoes = texto(dados.observacoes,1000);
             const linhas = idValido(contato) ? await gravar(sql`UPDATE r4_contatos_aluno SET nome = ${nomeContato},
-                telefone = ${telefone}, parentesco = ${parentesco}, email = ${email}, cpf = ${cpf}, observacoes = ${observacoes}
+                telefone = ${telefone}, parentesco = ${parentesco}, email = ${email}, cpf = ${cpf}, observacoes = ${observacoes}, endereco = ${texto(dados.endereco,1000)}
                 WHERE id = ${contato} AND aluno_id = ${id} RETURNING id`) : await gravar(sql`
-                INSERT INTO r4_contatos_aluno (aluno_id,nome,telefone,parentesco,email,cpf,observacoes)
-                SELECT id,${nomeContato},${telefone},${parentesco},${email},${cpf},${observacoes} FROM alunos WHERE id = ${id}
+                INSERT INTO r4_contatos_aluno (aluno_id,nome,telefone,parentesco,email,cpf,observacoes,endereco)
+                SELECT id,${nomeContato},${telefone},${parentesco},${email},${cpf},${observacoes},${texto(dados.endereco,1000)} FROM alunos WHERE id = ${id}
                 RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Contato ou aluno não encontrado.',404);
+        }
+        if (acao === 'promover_contato' || acao === 'remover_principal') {
+            const remover = acao === 'remover_principal';
+            const contato = Number(dados.contato_id);
+            if (dados.confirmado !== 'on' || (!remover && !idValido(contato))) return erro('Confirme a alteração.',400);
+            const desvincular = sessao.role === 'admin' && dados.desvincular === 'on';
+            await consolidarResponsavel(id);
+            const linhas = await gravar(sql`WITH ficha AS MATERIALIZED (
+                SELECT a.*, coalesce(r.nome,a.responsavel_nome,'') AS nome_anterior,
+                    coalesce(nullif(r.telefone,''),nullif(a.telefone,''),a.contato_importado,'') AS telefone_anterior
+                FROM alunos a LEFT JOIN responsaveis r ON r.id=a.responsavel_id
+                WHERE a.id=${id} AND (a.responsavel_id IS NULL OR ${desvincular}) FOR UPDATE OF a
+            ), escolhido AS MATERIALIZED (
+                SELECT c.* FROM r4_contatos_aluno c JOIN ficha a ON a.id=c.aluno_id
+                WHERE ${remover} OR c.id=${Number.isSafeInteger(contato) ? contato : 0}
+                ORDER BY c.id LIMIT 1 FOR UPDATE OF c
+            ), atualizado AS (
+                UPDATE alunos a SET responsavel_consolidado=true, responsavel_id=NULL,
+                    pin_hash=DEFAULT,
+                    responsavel_nome=coalesce(c.nome,''), contato_importado=coalesce(c.telefone,''),
+                    telefone=coalesce(c.telefone,''), telefone_formatado=coalesce(c.telefone,''),
+                    email=coalesce(c.email,''), responsavel_cpf=coalesce(c.cpf,''),
+                    responsavel_parentesco=coalesce(c.parentesco,''), endereco=coalesce(c.endereco,''),
+                    responsavel_observacoes=coalesce(c.observacoes,'')
+                FROM ficha f LEFT JOIN escolhido c ON c.aluno_id=f.id
+                WHERE a.id=f.id AND (${remover} OR c.id IS NOT NULL) RETURNING a.id, c.id AS escolhido
+            ), anterior AS (
+                INSERT INTO r4_contatos_aluno (aluno_id,nome,telefone,parentesco,email,cpf,endereco,observacoes)
+                SELECT f.id,f.nome_anterior,f.telefone_anterior,f.responsavel_parentesco,f.email,f.responsavel_cpf,f.endereco,f.responsavel_observacoes
+                FROM ficha f JOIN atualizado a ON a.id=f.id WHERE NOT ${remover}
+                    AND coalesce(nullif(f.nome_anterior,''),nullif(f.telefone_anterior,''),nullif(f.email,''),nullif(f.responsavel_cpf,''),nullif(f.endereco,'')) IS NOT NULL
+            ), consumido AS (
+                DELETE FROM r4_contatos_aluno c USING atualizado a WHERE c.id=a.escolhido
+            ) SELECT id FROM atualizado`);
+            return linhas.length ? NextResponse.json({ id }) : erro('Contato indisponível ou conta do Portal vinculada. A desvinculação exige confirmação de um administrador.',409);
         }
         if (acao === 'remover_contato') {
             if (dados.confirmado !== 'on' || !idValido(Number(dados.contato_id))) return erro('Confirme a remoção.',400);

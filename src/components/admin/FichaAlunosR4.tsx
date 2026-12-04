@@ -6,7 +6,7 @@ import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Copy, KeyRound, Trash2, UserPlus, X, ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
+import { Info, Pencil, Star, Copy, KeyRound, Trash2, UserPlus, X, ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
 import { formatarTelefone, normalizarTelefone, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -22,8 +22,8 @@ type ContextoModalAgenda = Pick<ComponentProps<typeof ModalDetalhesAulaR4>, 'rol
 
 import css from './FichaAlunosR4.module.css';
 
-type Contato = { id: number; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
-type Ficha = Aluno & { unidade_preferencial_id?: number; cadastro?: string; responsavel_cpf?: string; responsavel_parentesco?: string; foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
+type Contato = { id: number; endereco?: string; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
+type Ficha = Aluno & { responsavel_observacoes?: string; unidade_preferencial_id?: number; cadastro?: string; responsavel_cpf?: string; responsavel_parentesco?: string; foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
 type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null; observacoes?: string; professor_foto?: string };
 type Base = { alunos: Aluno[]; colegios?: string[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
 const secoes = [
@@ -435,49 +435,119 @@ function GradeHoraria({ dias, hoje, aulas, abrir, cor }: {
         </div>
     </div>;
 }
-function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; contatos: Contato[]; atualizar: () => void; pode: boolean }) {
-    const [novo, abrirNovo] = useState(false);
-    function campos(contato?: Contato) {
-        return <>
-            {contato && <input type="hidden" name="contato_id" value={contato.id} />}
-            <label>Nome completo<input name="nome" required maxLength={180} defaultValue={contato?.nome} /></label>
-            <Parentesco name="parentesco" valor={contato?.parentesco} />
-            <Campo nome="Telefone" name="telefone" tipo="tel" valor={formatarTelefone(contato?.telefone || '')} />
-            <Campo nome="E-mail" name="email" tipo="email" valor={contato?.email} />
-            <Campo nome="CPF" name="cpf" valor={contato?.cpf} />
-            {contato && <label>Observações<textarea name="observacoes" maxLength={1000} defaultValue={contato.observacoes} /></label>}
-        </>;
+function ResponsaveisFicha({ aluno, contatos, atualizar, pode, podeAdministrar }: {
+    aluno: Ficha; contatos: Contato[]; atualizar: () => void; pode: boolean; podeAdministrar: boolean;
+}) {
+    const [modal, setModal] = useState<{ tipo: 'novo' | 'editar' | 'excluir' | 'promover'; contato?: Contato }>();
+    const [ocupado, setOcupado] = useState(false);
+    const [erro, setErro] = useState('');
+    const nome = aluno.responsavel_nome || '';
+    const principal: Contato = {
+        id: 0, nome, telefone: aluno.telefone || '', email: aluno.email || '', cpf: aluno.responsavel_cpf || '',
+        parentesco: aluno.responsavel_parentesco || '', endereco: aluno.endereco, observacoes: aluno.responsavel_observacoes || '',
+    };
+    const possuiPrincipal = Boolean(aluno.responsavel_id || Object.values(principal).some(Boolean));
+    const registros = possuiPrincipal ? [principal, ...contatos] : contatos;
+    const escolhido = modal?.contato;
+    const alterarVinculo = Boolean(aluno.responsavel_id && (modal?.tipo === 'promover' || escolhido?.id === 0));
+    const fechar = () => { setModal(undefined); setErro(''); };
+    const acaoBotao = 'inline-grid size-9 place-items-center rounded-lg border border-[var(--linha)] p-0! transition-all duration-150 hover:bg-sky-500/10 motion-safe:active:scale-[0.96]';
+
+    async function confirmar() {
+        if (!modal || !escolhido || ocupado) return;
+        setOcupado(true);
+        setErro('');
+        try {
+            await salvar({
+                id: aluno.id, contato_id: escolhido.id, confirmado: 'on',
+                desvincular: alterarVinculo ? 'on' : undefined,
+                acao: modal.tipo === 'promover' ? 'promover_contato' : escolhido.id ? 'remover_contato' : 'remover_principal',
+            });
+            fechar();
+            atualizar();
+        } catch (falha) {
+            setErro(falha instanceof Error ? falha.message : 'Não foi possível atualizar o responsável.');
+        } finally {
+            setOcupado(false);
+        }
     }
-    return <div className={css.painel}>
-            <header className="flex flex-wrap items-center justify-between gap-3"><h3>Responsáveis e contatos da ficha</h3>
-                {pode && <button type="button" className="r4-acao rounded-lg px-3 py-2 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]" onClick={() => abrirNovo(true)}>+ Novo responsável</button>}
+
+    return <section className={css.painel} aria-labelledby="responsaveis-ficha">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--linha)] pb-3">
+            <div><h3 id="responsaveis-ficha" className="text-[var(--acento)]">Responsáveis</h3>
+                <p>Cadastre todas as pessoas responsáveis pelo aluno.</p></div>
+            {pode && <button type="button" className={'r4-acao ' + botaoModal} onClick={() => setModal({ tipo: 'novo' })}>+ Novo responsável</button>}
+        </header>
+        {!registros.length && <p>Nenhum responsável cadastrado.</p>}
+        <ul className="grid gap-2">
+            {registros.map(item => <li key={item.id} className="grid items-center gap-3 rounded-lg border border-[var(--linha)] p-3 transition-shadow duration-200 hover:shadow-sm lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-500/10 text-[11px] font-bold text-[var(--acento)]">
+                        {item.parentesco && item.parentesco.length <= 3 ? item.parentesco.toUpperCase() : obterIniciais(item.nome)}
+                    </span>
+                    <div className="min-w-0 break-words">
+                        <strong className="text-sm text-[var(--acento)]">{item.nome || 'Responsável sem nome'}</strong>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+                            {item.parentesco && <span className="rounded-full bg-sky-500/10 px-2 py-0.5">{item.parentesco}</span>}
+                            {item.id === 0 && <span>• Responsável principal</span>}
+                        </div>
+                    </div>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted)]">
+                    {item.telefone && <span className="inline-flex items-center gap-1.5"><Phone size={14} />{formatarTelefone(item.telefone)}</span>}
+                    {item.email && <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} className="shrink-0" /><span className="break-all">{item.email}</span></span>}
+                </div>
+                <div className="flex gap-1.5">
+                    <button type="button" className={acaoBotao} disabled={!item.id || !pode} aria-label={item.id ? 'Tornar responsável principal' : 'Responsável principal'}
+                        onClick={() => setModal({ tipo: 'promover', contato: item })}>
+                        <Star size={16} className={item.id ? 'text-[var(--muted)]' : 'fill-amber-400 text-amber-400'} />
+                    </button>
+                    <button type="button" className={acaoBotao} disabled={!pode} aria-label="Editar responsável"
+                        onClick={() => setModal({ tipo: 'editar', contato: item })}><Pencil size={15} /></button>
+                    <button type="button" className={acaoBotao + ' text-rose-600'} disabled={!pode} aria-label="Excluir responsável"
+                        onClick={() => setModal({ tipo: 'excluir', contato: item })}><Trash2 size={15} /></button>
+                </div>
+            </li>)}
+        </ul>
+        <div className="flex items-start gap-2 rounded-lg bg-sky-500/10 px-4 py-2.5 text-xs text-[var(--muted)]">
+            <Info size={15} className="shrink-0" aria-hidden="true" />
+            Cadastre quantos responsáveis precisar — o acesso ao Portal do Aluno é vinculado ao responsável principal.
+        </div>
+        {modal && <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-labelledby="titulo-responsavel-ficha"
+            className={modalResponsavel + ' max-w-lg'} onCancel={e => { e.preventDefault(); if (!ocupado) fechar(); }}>
+            <header className="mb-4 flex items-center justify-between gap-3 border-b border-[var(--linha)] pb-3">
+                <h3 id="titulo-responsavel-ficha" className="font-semibold">
+                    {{ novo: 'Novo responsável', editar: 'Editar responsável', excluir: 'Excluir responsável', promover: 'Definir responsável principal' }[modal.tipo]}
+                </h3>
+                <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar} className={acaoBotao}><X size={16} /></button>
             </header>
-        <p>Contatos adicionais para a equipe. O acesso ao Portal é gerenciado pelo vínculo principal.</p>
-        {contatos.map((item) => <details key={item.id}>
-            <summary>{item.nome}{item.parentesco && ' · ' + item.parentesco}</summary>
-            <p>{[formatarTelefone(item.telefone),item.email,item.cpf,item.observacoes].filter(Boolean).join(' · ')}</p>
-            {pode && <>
-                <Formulario acao="contato_extra" id={id} atualizado={atualizar}>{campos(item)}</Formulario>
-                <Formulario acao="remover_contato" id={id} atualizado={atualizar} texto="Remover contato">
-                    <input type="hidden" name="contato_id" value={item.id} />
-                    <label className={css.confirmar}><input name="confirmado" type="checkbox" required /> Confirmar remoção</label>
-                </Formulario>
-            </>}
-        </details>)}
-        
-        {novo && <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-labelledby="novo-responsavel"
-            onCancel={() => abrirNovo(false)}
-            className="font-sans antialiased m-auto max-h-[90dvh] w-[min(92vw,30rem)] rounded-2xl border border-[var(--linha)] bg-white p-6 text-slate-900 shadow-2xl transition-all duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
-            <header className="mb-4 flex items-center gap-3 border-b border-[var(--linha)] pb-3">
-                <span className="grid size-9 place-items-center rounded-xl bg-sky-500/10 text-[var(--acento)]"><UserPlus size={19} /></span>
-                <h3 id="novo-responsavel" className="flex-1 font-semibold">Novo responsável</h3>
-                <button type="button" aria-label="Fechar" className="transition-colors hover:bg-sky-500/10" onClick={() => abrirNovo(false)}><X size={18} /></button>
-            </header>
-            <Formulario acao="contato_extra" id={id} atualizado={() => { abrirNovo(false); atualizar(); }} texto="Salvar responsável" cancelar={() => abrirNovo(false)}>
-                {campos()}
-            </Formulario>
+            {modal.tipo === 'novo' || modal.tipo === 'editar' ?
+                <Formulario acao={escolhido?.id === 0 ? 'contatos' : 'contato_extra'} id={aluno.id}
+                    atualizado={() => { fechar(); atualizar(); }} texto="Salvar responsável" cancelar={fechar}>
+                    {escolhido?.id ? <input type="hidden" name="contato_id" value={escolhido.id} /> : null}
+                    <label>Nome completo<input name={escolhido?.id === 0 ? 'responsavel_nome' : 'nome'} required maxLength={180}
+                        disabled={escolhido?.id === 0 && Boolean(aluno.responsavel_id)} defaultValue={escolhido?.nome} /></label>
+                    <Parentesco name={escolhido?.id === 0 ? 'responsavel_parentesco' : 'parentesco'} valor={escolhido?.parentesco} />
+                    <Campo nome="Telefone (WhatsApp)" name="telefone" tipo="tel" valor={formatarTelefone(escolhido?.telefone || '')}
+                        bloqueado={escolhido?.id === 0 && Boolean(aluno.responsavel_id)} />
+                    <Campo nome="E-mail" name="email" tipo="email" valor={escolhido?.email} />
+                    <Campo nome="CPF" name={escolhido?.id === 0 ? 'responsavel_cpf' : 'cpf'} valor={escolhido?.cpf} />
+                    <label>Endereço<textarea name="endereco" maxLength={1000} defaultValue={escolhido?.endereco} /></label>
+                    {escolhido && <label>Observações<textarea name="observacoes" maxLength={1000} defaultValue={escolhido.observacoes} /></label>}
+                </Formulario> : <div className="grid gap-4">
+                    <p>{modal.tipo === 'excluir' ? 'Excluir o contato de' : 'Definir como responsável principal'} <strong>{escolhido?.nome}</strong>?</p>
+                    {alterarVinculo && <p>{podeAdministrar
+                        ? 'Ao confirmar, este aluno será desvinculado da conta atual do Portal. O novo responsável poderá ser vinculado na ficha.'
+                        : 'Um administrador deve confirmar a desvinculação da conta atual do Portal.'}</p>}
+                    {erro && <p role="alert">{erro}</p>}
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button type="button" disabled={ocupado} onClick={fechar} className={botaoModal}>Cancelar</button>
+                        <button type="button" disabled={ocupado || (alterarVinculo && !podeAdministrar)}
+                            onClick={() => void confirmar()} className={'r4-acao ' + botaoModal}>{ocupado ? 'Salvando…' : 'Confirmar'}</button>
+                    </div>
+                </div>}
         </dialog>}
-    </div>;
+    </section>;
 }
 
 function ExcluirAluno({ aluno, aoExcluir, lateral = false }: { aluno: Ficha; aoExcluir: () => void; lateral?: boolean }) {
@@ -714,7 +784,8 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
                             <label className={css.confirmar}><input required name="confirmado" type="checkbox" /> Confirmei o WhatsApp e que o responsável pode acessar este aluno</label>
                         </Formulario>
                     </details>}
-                    <div className={css.painel}><strong>Responsável principal</strong><p>{aluno.responsavel_nome || "Sem responsável"}</p><small>{[aluno.responsavel_parentesco, formatarTelefone(aluno.telefone), aluno.email].filter(Boolean).join(" · ")}</small></div><ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
+                    <ResponsaveisFicha aluno={aluno} contatos={dados?.dados?.contatos || []} atualizar={atualizar}
+                        pode={Boolean(base?.dados?.podeEditar)} podeAdministrar={Boolean(base?.dados?.podeAdministrar)} />
                 </section>}
                 {secao === 'historico' && <HistoricoFicha key={aluno.id} nome={aluno.nome_aluno}
                     eventos={dados?.dados?.historico} erro={dados?.erro} />}
