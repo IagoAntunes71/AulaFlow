@@ -294,6 +294,7 @@ export async function DELETE(req: NextRequest) {
         }
         await prepararCadastroAlunoR4();
 
+        await garantirEstruturaContasResponsaveis();
         const desvincular = searchParams.get('desvincular') === '1';
         if (searchParams.has('responsavelId') || desvincular) {
             if (!Number.isSafeInteger(responsavelId) || responsavelId < 1 ||
@@ -304,11 +305,14 @@ export async function DELETE(req: NextRequest) {
                 sql`SELECT id FROM responsaveis WHERE id = ${responsavelId} FOR UPDATE`,
                 sql`UPDATE alunos a SET responsavel_id = NULL, pin_hash = NULL,
                     responsavel_nome = coalesce(nullif(trim(a.responsavel_nome),''), r.nome),
-                    contato_importado = coalesce(nullif(trim(a.contato_importado),''), nullif(trim(a.telefone),''), r.telefone)
+                    contato_importado = coalesce(nullif(trim(a.contato_importado),''), nullif(trim(a.telefone),''), r.telefone),
+                    pin_tentativas = 0, pin_bloqueado_ate = NULL
                     FROM responsaveis r WHERE r.id = ${responsavelId} AND a.responsavel_id = r.id
                     AND (NOT ${desvincular} OR a.id = ${id}) RETURNING a.id`,
             ];
-            if (!desvincular) consultas.push(sql`DELETE FROM responsaveis WHERE id = ${responsavelId} RETURNING id`);
+            if (!desvincular) consultas.push(sql`UPDATE responsaveis SET portal_encerrado = true, portal_versao = portal_versao + 1,
+                pin_hash = NULL, pin_tentativas = 0, pin_bloqueado_ate = NULL
+                WHERE id = ${responsavelId} AND NOT portal_encerrado RETURNING id`);
             const [, alunos, conta] = await sql.transaction(consultas);
             if (!(desvincular ? alunos : conta)?.length) {
                 return NextResponse.json({ error: 'Conta ou vínculo não encontrado.' }, { status: 404 });

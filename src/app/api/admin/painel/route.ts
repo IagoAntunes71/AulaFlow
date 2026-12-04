@@ -96,12 +96,12 @@ export async function GET(req: NextRequest) {
           COALESCE(r.conflito_migracao, false) AS conflito_migracao,
           r.conflito_detalhes
         FROM responsaveis r
-        WHERE ${todosAlunos} OR EXISTS (
+        WHERE NOT r.portal_encerrado AND (${todosAlunos} OR EXISTS (
             SELECT 1 FROM alunos alvo JOIN agendamentos a ON a.aluno_id = alvo.id
             JOIN professores p ON p.id = a.professor_id JOIN professores v ON v.id = ${sessao.professor_id}
             WHERE alvo.responsavel_id = r.id AND a.excluido_em IS NULL AND a.status IN ('realizado','concluido')
               AND (v.id = p.id OR nullif(v.grupo_professor,'') = nullif(p.grupo_professor,''))
-        )
+        ))
         ORDER BY r.nome ASC, r.id ASC
       `,
             sql`

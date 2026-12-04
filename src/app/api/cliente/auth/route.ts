@@ -21,7 +21,7 @@ import {
 import { formatarTelefone } from '@/lib/cliente-helpers';
 import { obterConfigWhatsApp } from '@/lib/whatsapp-notificacao';
 
-function responderAutenticado(
+async function responderAutenticado(
     telefoneNorm: string,
     responsavelNome: string,
     alunos: AlunoClienteDTO[],
@@ -36,7 +36,10 @@ function responderAutenticado(
     });
 
     if (!contaId) return NextResponse.json({ error: 'Conta do Portal indisponível.' }, { status: 409 });
-    const token = criarTokenSessaoCliente(telefoneNorm, contaId);
+    const [conta] = await sql`SELECT portal_versao FROM responsaveis WHERE id = ${contaId}
+        AND NOT portal_encerrado AND nullif(trim(pin_hash),'') IS NOT NULL`;
+    if (!conta) return NextResponse.json({ error: 'Conta do Portal indisponível.' }, { status: 409 });
+    const token = criarTokenSessaoCliente(telefoneNorm, contaId, Number(conta.portal_versao));
     resposta.cookies.set(COOKIE_SESSAO_CLIENTE, token, {
         httpOnly: true,
         sameSite: 'lax',
@@ -426,7 +429,7 @@ export async function POST(req: NextRequest) {
             if (!otp.ok) return NextResponse.json({ error: otp.erro }, { status: otp.status || 400 });
             const pinHash = gerarHashPin(pin);
             const contas = familia.responsavelId
-                ? await sql`UPDATE responsaveis SET nome = ${nome}, pin_hash = ${pinHash}, pin_tentativas = 0, pin_bloqueado_ate = NULL
+                ? await sql`UPDATE responsaveis SET nome = ${nome}, portal_encerrado = false, pin_hash = ${pinHash}, pin_tentativas = 0, pin_bloqueado_ate = NULL
                     WHERE id = ${familia.responsavelId} AND nullif(trim(pin_hash), '') IS NULL RETURNING id`
                 : (await sql.transaction([
                     sql`SELECT pg_advisory_xact_lock(840427, hashtext(${telefoneNorm}))`,

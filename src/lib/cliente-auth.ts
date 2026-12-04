@@ -58,11 +58,12 @@ export function verificarHashPin(pin: string, armazenado: string): boolean {
     return crypto.timingSafeEqual(bufOriginal, bufTentativa);
 }
 
-export function criarTokenSessaoCliente(telefoneNorm: string, contaId: number): string {
+export function criarTokenSessaoCliente(telefoneNorm: string, contaId: number, portalVersao: number): string {
     const telefoneCanonico = normalizarTelefone(telefoneNorm);
     const payload = JSON.stringify({
         tel: telefoneCanonico,
         contaId,
+        portalVersao,
         exp: Date.now() + DURACAO_SESSAO_CLIENTE_SEGUNDOS * 1000,
     });
     const payloadB64 = Buffer.from(payload).toString('base64url');
@@ -95,7 +96,7 @@ export async function lerSessaoCliente(): Promise<{ telefone: string } | null> {
 
         const dados = JSON.parse(
             Buffer.from(payloadB64, 'base64url').toString('utf8')
-        ) as { tel?: string; exp?: number; contaId?: number };
+        ) as { tel?: string; exp?: number; contaId?: number; portalVersao?: number };
 
         if (!dados.tel || !dados.exp || Date.now() > dados.exp) {
             return null;
@@ -106,6 +107,7 @@ export async function lerSessaoCliente(): Promise<{ telefone: string } | null> {
         const [conta] = await sql`SELECT id FROM responsaveis WHERE id = ${dados.contaId}
             AND regexp_replace(regexp_replace(telefone, '[^0-9]', '', 'g'), '^55(?=[0-9]{10,11}$)', '')
                 = ANY(${gerarVariantesTelefone(telefone)}::text[])
+            AND NOT portal_encerrado AND portal_versao = ${dados.portalVersao ?? 0}
             AND nullif(trim(pin_hash),'') IS NOT NULL`;
         return conta ? { telefone } : null;
     } catch {
@@ -157,7 +159,9 @@ async function executarMigracaoContasResponsaveis() {
     await Promise.all([
         sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS telefone_formatado TEXT`,
         sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS nome TEXT NOT NULL DEFAULT 'Responsável'`,
-        sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS pin_hash TEXT`,
+        sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS pin_hash TEXT,
+            ADD COLUMN IF NOT EXISTS portal_encerrado boolean NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS portal_versao integer NOT NULL DEFAULT 0`,
         sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS pin_tentativas INTEGER NOT NULL DEFAULT 0`,
         sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS pin_bloqueado_ate TIMESTAMPTZ`,
         sql`ALTER TABLE responsaveis ADD COLUMN IF NOT EXISTS conflito_migracao BOOLEAN NOT NULL DEFAULT false`,
