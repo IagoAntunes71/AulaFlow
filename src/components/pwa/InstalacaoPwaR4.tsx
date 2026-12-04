@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import styles from './InstalacaoPwaR4.module.css';
-import { ArrowRight, Check, Plus, Share, SquarePlus, X } from 'lucide-react';
+import { ArrowUp, Check, Share, SquarePlus, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 interface EventoInstalacao extends Event {
@@ -19,17 +19,19 @@ const passos = [
 export default function InstalacaoPwaR4({ app }: { app: 'equipe' | 'portal' }) {
     const pathname = usePathname();
     const entrada = app === 'equipe' ? '/admin' : '/portal';
-    const [instalado, setInstalado] = useState(false);
+    const [instalado, setInstalado] = useState<boolean | null>(null);
     const [ios, setIos] = useState(false);
     const [evento, setEvento] = useState<EventoInstalacao | null>(null);
-    const [fechado, setFechado] = useState(false);
+    const [solicitando, setSolicitando] = useState(false);
+    const [erro, setErro] = useState('');
+    const solicitacao = useRef(false);
 
     const dialogo = useRef<HTMLDialogElement>(null);
     const tituloId = useId();
     const [aberto, setAberto] = useState(false);
     const [passo, setPasso] = useState(0);
     const [reproduzir, setReproduzir] = useState(false);
-    const mostrar = !instalado && !fechado && (ios || Boolean(evento) || pathname === '/');
+    const mostrar = instalado === false;
 
     useEffect(() => {
         if (!aberto || !mostrar || !reproduzir || passo === passos.length - 1) return;
@@ -53,12 +55,12 @@ export default function InstalacaoPwaR4({ app }: { app: 'equipe' | 'portal' }) {
             e.preventDefault();
             setEvento(e as EventoInstalacao);
         };
-        const aoInstalar = () => { setInstalado(true); setEvento(null); };
+        const aoInstalar = () => { setAberto(false); setEvento(null); };
         modo.addEventListener('change', atualizar);
         window.addEventListener('beforeinstallprompt', capturar);
         window.addEventListener('appinstalled', aoInstalar);
         if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator &&
-            (pathname === entrada || pathname.startsWith(entrada + '/'))) {
+            (pathname === entrada || pathname.startsWith(entrada + '/') || (app === 'portal' && pathname === '/'))) {
             void navigator.serviceWorker.register('/r4-sw.js', {
                 scope: entrada, updateViaCache: 'none',
             }).catch((erro) => console.warn('Falha ao registrar o app R4:', erro));
@@ -68,7 +70,7 @@ export default function InstalacaoPwaR4({ app }: { app: 'equipe' | 'portal' }) {
             window.removeEventListener('beforeinstallprompt', capturar);
             window.removeEventListener('appinstalled', aoInstalar);
         };
-    }, [entrada, pathname]);
+    }, [app, entrada, pathname]);
 
     if (!mostrar) return null;
     const nome = app === 'equipe' ? 'R4 Equipe' : 'R4 Portal do Aluno';
@@ -76,33 +78,50 @@ export default function InstalacaoPwaR4({ app }: { app: 'equipe' | 'portal' }) {
     const etapa = passos[passo];
 
     function abrirTutorial() {
+        setErro('');
         setPasso(0);
         setReproduzir(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
         setAberto(true);
     }
 
+    async function instalar() {
+        if (!evento || solicitacao.current) return;
+        solicitacao.current = true;
+        setSolicitando(true);
+        setErro('');
+        try {
+            await evento.prompt();
+            if ((await evento.userChoice).outcome === 'accepted') dialogo.current?.close();
+        } catch {
+            setErro('O navegador não abriu o instalador automático.');
+        } finally {
+            setEvento(atual => atual === evento ? null : atual);
+            solicitacao.current = false;
+            setSolicitando(false);
+        }
+    }
+
     return <>
         <aside aria-label="Instalação do app"
-            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-1 rounded-xl border border-teal-700/70 bg-slate-950 p-1 text-white shadow-xl">
-            <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-left hover:bg-slate-800"
-                onClick={abrirTutorial}>
+            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center gap-1 rounded-xl border border-teal-700/70 bg-slate-950 p-1 text-white shadow-xl [[data-tema=claro]_&]:border-slate-200 [[data-tema=claro]_&]:bg-white [[data-tema=claro]_&]:text-slate-900">
+            <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-left transition-colors duration-150 hover:bg-slate-800 [[data-tema=claro]_&]:hover:bg-slate-100 motion-safe:active:scale-[0.98]"
+                aria-haspopup="dialog" aria-expanded={aberto} onClick={abrirTutorial}>
                 <img src={icone} alt="" className="size-8 rounded-lg" />
                 <span className="flex-1 text-sm font-semibold">Instalar {nome}</span>
-                <ArrowRight size={16} aria-hidden />
+                <ArrowUp size={16} aria-hidden />
             </button>
-            <button type="button" aria-label="Dispensar convite de instalação" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-slate-800"
-                onClick={() => setFechado(true)}><X size={18} aria-hidden /></button>
         </aside>
-        {aberto && <dialog ref={dialogo} aria-labelledby={tituloId} onClose={() => setAberto(false)}
-            className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-teal-700 bg-slate-950 p-4 text-white shadow-2xl backdrop:bg-slate-950/75 sm:p-6">
+        {aberto && <dialog ref={dialogo} aria-labelledby={tituloId} data-ios={ios} onClose={() => setAberto(false)}
+            className="fixed inset-x-0 bottom-0 top-auto mx-auto mt-auto mb-0 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto rounded-t-2xl motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:translate-y-full motion-safe:starting:opacity-0 border border-teal-700 bg-slate-950 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-white shadow-2xl backdrop:bg-slate-950/75 sm:p-6 [[data-tema=claro]_&]:data-[ios=false]:bg-white [[data-tema=claro]_&]:data-[ios=false]:text-slate-900">
             <header className="flex items-center justify-between gap-3">
-                <h2 id={tituloId} className="text-lg font-bold">Instalar {nome}</h2>
+                <div className="flex items-center gap-3">
+                    {!ios && <img src={icone} alt="" className="size-10 rounded-full" />}
+                    <h2 id={tituloId} className="text-lg font-bold">Instalar {nome}</h2>
+                </div>
                 <button type="button" aria-label="Fechar tutorial" className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-slate-800"
                     onClick={() => dialogo.current?.close()}><X size={20} aria-hidden /></button>
             </header>
-            {pathname === '/' ? <a className="mt-4 inline-block font-semibold text-teal-300 underline" href={entrada}>
-                Abrir a página de instalação do Portal
-            </a> : ios ? <>
+            {ios ? <>
                 <div className="mt-3 grid min-h-40 place-items-center rounded-xl bg-linear-to-br from-teal-950 to-slate-800 p-4" aria-hidden="true">
                     <div key={passo} className={`${styles.etapa} flex w-full max-w-64 flex-col items-center gap-3 text-center`}>
                         {passo === 0 && <>
@@ -142,12 +161,17 @@ export default function InstalacaoPwaR4({ app }: { app: 'equipe' | 'portal' }) {
                         if (reproduzir && passo < passos.length - 1) setReproduzir(false);
                         else { setPasso(0); setReproduzir(true); }
                     }}>{reproduzir && passo < passos.length - 1 ? 'Pausar demonstração' : 'Rever demonstração'}</button>
-            </> : evento && <button type="button" className="mt-4 rounded-lg bg-teal-300 px-4 py-3 font-bold text-teal-950"
-                onClick={async () => {
-                    try { await evento.prompt(); await evento.userChoice; } finally { setEvento(null); }
-                }}><Plus size={16} className="mr-2 inline" aria-hidden />Instalar app</button>}
-            <button type="button" className="mt-3 w-full rounded-lg border border-slate-500 px-4 py-3 text-sm font-semibold hover:bg-slate-800"
-                onClick={() => dialogo.current?.close()}>Fechar</button>
+                <button type="button" className="mt-3 w-full rounded-lg border border-slate-500 px-4 py-3 text-sm font-semibold hover:bg-slate-800"
+                    onClick={() => dialogo.current?.close()}>Fechar</button>
+            </> : <div className="mt-3 grid gap-3">
+                <p className="text-sm opacity-80">Instale o aplicativo na tela inicial para acesso rápido e notificações.</p>
+                {evento ? <button type="button" disabled={solicitando} onClick={() => void instalar()}
+                    className="rounded-full bg-[#38BDF8] px-5 py-3 font-semibold text-[#0B0F19] transition-all duration-150 hover:brightness-110 motion-safe:active:scale-[0.98] disabled:opacity-60">
+                    {solicitando ? 'Abrindo instalador…' : 'Instalar app'}
+                </button> : <p className="rounded-xl bg-sky-500/10 p-3 text-sm">Abra o menu ⋮ do navegador e selecione <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</p>}
+                {erro && <p role="status" className="text-sm opacity-80">{erro}</p>}
+            </div>}
         </dialog>}
     </>;
 }
+
