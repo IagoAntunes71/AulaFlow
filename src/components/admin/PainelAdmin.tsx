@@ -6,7 +6,7 @@ import { intervaloAula } from './mapa-dia-horarios';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { padraoEscolarR4 } from '../padrao-escolar-r4';
@@ -201,8 +201,9 @@ export default function PainelAdmin({
     const [salvandoStatusId, setSalvandoStatusId] = useState<number | null>(null);
     const [retornoStatus, setRetornoStatus] = useState<{ texto: string; erro: boolean } | null>(null);
 
-    useEffect(() => {
-        const salvo = window.localStorage.getItem('r4_admin_tema');
+    useLayoutEffect(() => {
+        let salvo: string | null = null;
+        try { salvo = window.localStorage.getItem('r4_admin_tema'); } catch {}
         if (salvo === 'claro' || salvo === 'escuro') {
             setTema(salvo);
         }
@@ -216,7 +217,7 @@ export default function PainelAdmin({
         }
         setTema((prev) => {
             const proximo = prev === 'escuro' ? 'claro' : 'escuro';
-            window.localStorage.setItem('r4_admin_tema', proximo);
+            try { window.localStorage.setItem('r4_admin_tema', proximo); } catch {}
             return proximo;
         });
     }
@@ -853,14 +854,14 @@ export default function PainelAdmin({
                                     setDicaSidebar(undefined); setPreferenciaSidebar({ aba, recolhida: false });
                                 }}
                                 title={textoR4("Expandir menu lateral")}
-                                className="w-10 h-10 mx-auto rounded-xl r4-acao font-extrabold text-xs flex items-center justify-center shadow-sm cursor-pointer"
+                                className="w-10 h-10 mx-auto rounded-xl bg-transparent flex items-center justify-center cursor-pointer transition-transform duration-150 active:scale-[0.98]"
                             >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img src="/logo-r4.png" alt="R4 Ensina" className="h-full w-full rounded-xl object-contain" />
                             </button>
                         ) : (
                             <Link href="/admin" aria-label={textoR4("Voltar ao painel R4")}>
-                                <LogoR4 temaEscuro subtitulo={textoR4("Painel Administrativo")} />
+                                <LogoR4 temaEscuro={escuro} subtitulo={textoR4("Painel Administrativo")} />
                             </Link>
                         )}
                         <button
@@ -1037,7 +1038,7 @@ export default function PainelAdmin({
     }
 
     return (
-        <div className="r4-admin min-h-screen flex transition-colors" data-tema={escuro ? 'escuro' : 'claro'} data-visao-geral={inicio || undefined} style={variaveisCoresR4(paleta[tema])}>
+        <div className="r4-admin min-h-screen flex data-[tema=claro]:[&_.r4-admin-sidebar]:!text-slate-800 data-[tema=claro]:[&_.r4-sidebar-item]:!text-slate-800 data-[tema=claro]:[&_.r4-sidebar-icone]:!text-slate-600 data-[tema=claro]:[&_.r4-sidebar-rotulo_small]:!text-slate-600 data-[tema=claro]:[&_.r4-sidebar-perfil]:!text-slate-800 data-[tema=claro]:[&_.r4-sidebar-perfil_small]:!text-slate-600 data-[tema=claro]:[&_.r4-admin-sidebar_a]:!text-slate-800 data-[tema=claro]:[&_.r4-admin-sidebar_button]:!text-slate-700" data-tema={escuro ? 'escuro' : 'claro'} data-visao-geral={inicio || undefined} style={variaveisCoresR4(paleta[tema])}>
             <input
                 ref={inputFotoRapidaRef}
                 type="file"
@@ -1688,4 +1689,5 @@ export default function PainelAdmin({
         </div>
     );
 }
+
 

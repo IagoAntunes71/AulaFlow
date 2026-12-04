@@ -194,7 +194,7 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
                 </select></label>
                 <label>Feedback<select value={feedback} onChange={(e) => setFeedback(e.target.value)}><option value="">Todos</option><option value="sim">Com feedback</option><option value="nao">Sem feedback</option></select></label>
             </div>
-            <div className={css.numeros}><span><strong>{filtradas.length}</strong> Aulas</span><span><strong>{filtradas.filter((a) => obterMetaStatusR4(a.status).valor === 'realizado').length}</strong> Realizadas</span><span><strong>{filtradas.filter((a) => /^(cancelado|desmarcado)/.test(obterMetaStatusR4(a.status).valor)).length}</strong> Canceladas ou desmarcadas</span></div>
+            <div className={css.numeros}><span><strong>{filtradas.filter(a => ["agendado", "confirmado", "reservado", "pendente"].includes(obterMetaStatusR4(a.status).valor)).length}</strong> Agendadas</span><span><strong>{filtradas.filter((a) => obterMetaStatusR4(a.status).valor === 'realizado').length}</strong> Realizadas</span><span><strong>{filtradas.filter((a) => /^(cancelado|desmarcado)/.test(obterMetaStatusR4(a.status).valor)).length}</strong> Canceladas ou desmarcadas</span></div>
             <form className={css.formulario} onSubmit={salvarPlano}>
                 <label>Plano de trabalho<textarea name="plano" defaultValue={ficha.plano} maxLength={5000} readOnly={!podeEditarControle} /></label>
                 <label>Orientações pedagógicas<textarea name="orientacoes" defaultValue={ficha.orientacoes} maxLength={5000} readOnly={!podeEditarControle} /></label>
@@ -211,7 +211,8 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
         {!inicio || !fim ? <p>Selecione o período.</p> : !retorno ? <p role="status">Carregando aulas…</p> : retorno.erro ?
             <p role="alert">{retorno.erro} <button type="button" onClick={() => setRevisao(revisao + 1)}>Atualizar</button></p> :
             controle || visao === 'lista' ? (filtradas.length ? [...filtradas].reverse().map(aulaLinha) : <p>Nenhuma aula neste período.</p>) :
-            <div className={css.calendario} data-dia={visao === 'dia'}>
+            visao === 'dia' || visao === 'semana' ? <GradeHoraria dias={dias} hoje={hoje} aulas={aulas} abrir={abrirAula} cor={ficha.cor_agenda} /> :
+            <div className={css.calendario} data-dia={false}>
                 {visao === 'mes' && Array.from({ length: new Date(mes + 'T12:00:00Z').getUTCDay() }, (_, indice) => <div key={'vazio' + indice} />)}
                 {dias.map((dia) => <section key={dia}><h3>{new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(new Date(dia + 'T12:00:00Z'))} · {formatarDataBR(dia).slice(0,5)}</h3>
                     {aulas.filter((a) => a.data === dia).map(aulaLinha)}
@@ -220,7 +221,42 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
     </section>;
 }
 
+function GradeHoraria({ dias, hoje, aulas, abrir, cor }: {
+    dias: string[]; hoje: string; aulas: Aula[]; abrir: (aula: Aula) => void; cor?: string | null;
+}) {
+    const horas = Array.from({ length: 14 }, (_, indice) => indice + 8);
+    const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+    const inicioGrade = 480;
+    const fimGrade = 1320;
+    const corValida = cor && /^#[0-9a-f]{6}$/i.test(cor) ? cor : '#38BDF8';
+    return <div className="overflow-x-auto rounded-xl border border-[var(--r4-borda)]">
+        <div className="grid" style={{ minWidth: dias.length * 124 + 64, gridTemplateColumns: '64px repeat(' + dias.length + ', minmax(0,1fr))' }}>
+            <div aria-hidden="true" />
+            {dias.map(dia => <h3 key={dia} className="border-b p-2 text-center text-sm" aria-current={dia === hoje ? 'date' : undefined}>
+                {new Date(dia + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' })}
+            </h3>)}
+            <div>{horas.map(hora => <div className="h-14 border-b px-2 pt-1 text-xs tabular-nums" key={hora}>{String(hora).padStart(2, '0')}:00</div>)}</div>
+            {dias.map(dia => <div key={dia} className={'relative border-l ' + (dia === hoje ? 'bg-sky-500/10' : '')}>
+                {horas.map(hora => <div className="h-14 border-b opacity-40" key={hora} />)}
+                {aulas.filter(a => a.data === dia && a.inicio).map(aula => {
+                    const inicio = Math.max(inicioGrade, minutos(aula.inicio));
+                    const fim = Math.min(fimGrade, aula.fim ? minutos(aula.fim) : minutos(aula.inicio) + 60);
+                    if (fim <= inicio) return null;
+                    return <button key={aula.id} type="button" onClick={() => abrir(aula)}
+                        className="absolute inset-x-1 overflow-hidden rounded-lg border-l-4 bg-[var(--r4-painel)] p-1.5 text-left text-xs shadow-sm transition-colors duration-200 hover:bg-sky-500/15 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-sky-400"
+                        style={{ top: (inicio - inicioGrade) * 56 / 60, height: (fim - inicio) * 56 / 60, borderLeftColor: corValida }}
+                        title={[aula.inicio, aula.fim, aula.materia, aula.professor, aula.unidade].filter(Boolean).join(' · ')}>
+                        <strong className="block truncate">{aula.inicio} · {aula.materia}</strong>
+                        <span className="block truncate">{aula.professor}</span>
+                        <span className="block truncate">{aula.unidade}</span>
+                    </button>;
+                })}
+            </div>)}
+        </div>
+    </div>;
+}
 function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; contatos: Contato[]; atualizar: () => void; pode: boolean }) {
+    const [novo, abrirNovo] = useState(false);
     function campos(contato?: Contato) {
         return <>
             {contato && <input type="hidden" name="contato_id" value={contato.id} />}
@@ -229,7 +265,7 @@ function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; con
             <Campo nome="Telefone" name="telefone" tipo="tel" valor={formatarTelefone(contato?.telefone || '')} />
             <Campo nome="E-mail" name="email" tipo="email" valor={contato?.email} />
             <Campo nome="CPF" name="cpf" valor={contato?.cpf} />
-            <label>Observações<textarea name="observacoes" maxLength={1000} defaultValue={contato?.observacoes} /></label>
+            {contato && <label>Observações<textarea name="observacoes" maxLength={1000} defaultValue={contato.observacoes} /></label>}
         </>;
     }
     return <div className={css.painel}>
@@ -246,9 +282,16 @@ function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; con
                 </Formulario>
             </>}
         </details>)}
-        {pode && <details><summary>Novo responsável ou contato</summary>
-            <Formulario acao="contato_extra" id={id} atualizado={atualizar}>{campos()}</Formulario>
-        </details>}
+        {pode && <button type="button" className="r4-acao rounded-lg px-3 py-2 transition-all duration-200 active:scale-[0.98]" onClick={() => abrirNovo(true)}>+ Novo responsável</button>}
+        {novo && <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-labelledby="novo-responsavel"
+            onCancel={() => abrirNovo(false)}
+            className="m-auto max-h-[90dvh] w-[min(92vw,30rem)] rounded-2xl border bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
+            <h3 id="novo-responsavel" className="mb-3 font-bold">Novo responsável</h3>
+            <Formulario acao="contato_extra" id={id} atualizado={() => { abrirNovo(false); atualizar(); }} texto="Salvar responsável">
+                {campos()}
+            </Formulario>
+            <button type="button" className="mt-3 rounded-lg border px-3 py-2 transition-colors hover:border-sky-500" onClick={() => abrirNovo(false)}>Cancelar</button>
+        </dialog>}
     </div>;
 }
 
@@ -421,7 +464,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
             {modo === 'portal' ? <section {...layout?.item("contas_portal", "listagem", "Contas do Portal")}>{contas}</section> :
                 modo === 'novo' ? <dialog ref={dialogo => { if (dialogo && !dialogo.open) dialogo.showModal(); }}
                     aria-labelledby="r4-novo-aluno" onCancel={() => setModo('alunos')}
-                    className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-5 text-inherit shadow-xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm">
+                    className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-[var(--r4-borda)] bg-white p-5 text-slate-900 shadow-xl transition-all duration-300 starting:scale-95 starting:opacity-0 motion-reduce:transition-none [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100 backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm">
                     <section className={css.painel}>
                         <h2 id="r4-novo-aluno">Novo aluno</h2>
                         <Formulario acao="criar" texto="SALVAR" atualizado={(novo) => {
@@ -436,6 +479,8 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
+
 
 
 
