@@ -12,12 +12,13 @@ import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { comprimirImagemAvatar, formatarDataBR, obterIniciais } from './types';
 import ListaAlunosR4, { hojeLocal, idadeExibida, type Aluno } from './ListaAlunosR4';
 import { lerEvolucao, montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
+import NovoAlunoR4 from './NovoAlunoR4';
 import css from './FichaAlunosR4.module.css';
 
 type Contato = { id: number; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
 type Ficha = Aluno & { unidade_preferencial_id?: number; cadastro?: string; responsavel_cpf?: string; responsavel_parentesco?: string; foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
 type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null; observacoes?: string; professor_foto?: string };
-type Base = { alunos: Aluno[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
+type Base = { alunos: Aluno[]; colegios?: string[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
 const secoes = [
     { id: 'perfil', nome: 'Perfil', descricao: 'Dados pessoais e escolares', Icone: UserRound },
     { id: 'contatos', nome: 'Responsável', descricao: 'Responsável e acesso ao portal', Icone: Contact },
@@ -611,20 +612,15 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
             <ListaAlunosR4 alunos={alunos} modo={modo} setModo={setModo} podeCriar={Boolean(base?.dados?.podeCriar)}
                 carregando={!base} revisao={revisao} />
             {modo === 'portal' ? <section {...layout?.item("contas_portal", "listagem", "Contas do Portal")}>{contas}</section> :
-                modo === 'novo' ? <dialog ref={dialogo => { if (dialogo && !dialogo.open) dialogo.showModal(); }}
-                    aria-labelledby="r4-novo-aluno" onCancel={() => setModo('alunos')}
-                    className="font-sans antialiased m-auto w-[min(92vw,28rem)] rounded-2xl border border-[var(--linha)] bg-white p-5 text-slate-900 shadow-2xl transition-all duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100 backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm">
-                    <section className={css.painel}>
-                        <h2 id="r4-novo-aluno">Novo aluno</h2>
-                        <Formulario acao="criar" texto="SALVAR" atualizado={(novo) => {
-                            atualizar(); setModo('alunos'); if (novo) router.push(caminho(novo));
-                        }}>
-                            <Campo nome="Nome completo" name="nome_aluno" />
-                            <p>Após salvar você pode completar os dados necessários para o cadastro desse aluno.</p>
-                        </Formulario>
-                        <button type="button" onClick={() => setModo('alunos')} className="mt-3 rounded-lg px-3 py-2 transition hover:bg-sky-500/10 active:scale-[0.98] uppercase">Cancelar</button>
-                    </section>
-                </dialog> : null}
+                modo === 'novo' ? <NovoAlunoR4 colegios={base?.dados?.colegios ?? []}
+                    fechar={() => setModo('alunos')}
+                    cadastrar={async campos => {
+                        const { id: novo } = await salvar({ acao: 'criar', ...campos });
+                        if (!novo) throw new Error('O cadastro não retornou o aluno.');
+                        router.push(caminho(novo));
+                        setModo('alunos');
+                        atualizar();
+                    }} /> : null}
         </>}
     </div>;
 }

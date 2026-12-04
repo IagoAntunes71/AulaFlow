@@ -1,0 +1,118 @@
+.dialogo {
+    --novo-fundo: #fff;
+    --novo-campo: #fff;
+    --novo-texto: #1e293b;
+    --novo-suave: #475569;
+    --novo-linha: #dbe3ed;
+    --novo-hover: #eff6ff;
+    --novo-acao: #133552;
+    --novo-acao-hover: #075985;
+    --novo-acao-texto: #fff;
+    width: min(calc(100% - 2rem), 36rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    border: 1px solid var(--novo-linha);
+    border-radius: 1rem;
+    background: var(--novo-fundo);
+    color: var(--novo-texto);
+    box-shadow: 0 24px 64px rgb(11 15 25 / .21);
+}
+:global(.r4-admin[data-tema='escuro']) .dialogo {
+    --novo-fundo: #151E32;
+    --novo-campo: #0B0F19;
+    --novo-texto: #f1f5f9;
+    --novo-suave: #a7b6cc;
+    --novo-linha: #34435d;
+    --novo-hover: #203351;
+    --novo-acao: #38BDF8;
+    --novo-acao-hover: #7dd3fc;
+    --novo-acao-texto: #0B0F19;
+    color-scheme: dark;
+}
+.dialogo::backdrop {
+    background: rgb(11 15 25 / .54);
+    backdrop-filter: blur(3px);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .dialogo[open]::backdrop { animation: fundo 240ms ease-out both; }
+    @keyframes fundo { from { opacity: 0; } to { opacity: 1; } }
+}
+.cabecalho {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--novo-linha);
+}
+.cabecalho h2 { font-size: 1.125rem; font-weight: 600; }
+.corpo { display: grid; gap: 20px; padding: 20px; }
+.foto { display: grid; justify-items: center; align-content: center; gap: 5px; text-align: center; }
+.avatar {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 80px;
+    height: 80px;
+    margin-bottom: 7px;
+    border-radius: 50%;
+    background: var(--novo-hover);
+    color: var(--novo-suave);
+}
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.avatar span {
+    position: absolute;
+    top: 0;
+    right: -2px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--novo-fundo);
+    border-radius: 50%;
+    background: var(--novo-acao);
+    color: var(--novo-acao-texto);
+}
+.foto strong, .dados label { font-size: .875rem; font-weight: 600; }
+.foto small, .erro { font-size: .75rem; }
+.foto small { color: var(--novo-suave); }
+.foto .outline { margin-top: 8px; }
+.dados { min-width: 0; display: grid; align-content: start; gap: 14px; }
+.dados label { display: block; min-width: 0; }
+.dados :is(input, select) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    margin-top: 5px;
+    border: 1px solid var(--novo-linha);
+    border-radius: 8px;
+    padding: 8px 12px;
+    background: var(--novo-campo);
+    color: var(--novo-texto);
+    font-weight: 400;
+    transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.dialogo :is(button, input, select):focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
+.dialogo button:disabled { opacity: .55; }
+.dialogo button { cursor: pointer; }
+.dialogo .fechar, .dialogo .remover, .dialogo .outline, .dialogo .salvar { border-radius: 8px; font-size: .875rem; font-weight: 500; }
+.dialogo .fechar { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; }
+.dialogo .outline, .dialogo .salvar { padding: 9px 14px; }
+.dialogo .outline { border: 1px solid var(--novo-linha); background: var(--novo-fundo); }
+.dialogo .salvar { border: 1px solid transparent; background: var(--novo-acao); color: var(--novo-acao-texto); padding-inline: 20px; }
+.dialogo .remover { border: 0; color: var(--novo-suave); }
+.dialogo :is(.outline, .fechar, .remover):enabled:hover { background: var(--novo-hover); }
+.dialogo .salvar:enabled:hover { background: var(--novo-acao-hover); }
+.dialogo .erro { color: var(--novo-texto); }
+@media (min-width: 580px) {
+    .corpo { grid-template-columns: 9rem minmax(0,1fr); gap: 24px; padding: 24px; }
+    .foto { border-inline-end: 1px dashed var(--novo-linha); padding-inline-end: 16px; }
+}
+@media (max-width: 579px) {
+    .foto { border-bottom: 1px dashed var(--novo-linha); padding-bottom: 16px; }
+    .dados :is(input, select) { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dialogo :is(button, input, select) { transition: none; }
+}

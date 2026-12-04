@@ -4,7 +4,7 @@ import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Building2, Cake, CalendarDays, Download, KeyRound, Mail, Phone, Plus, Search, UserRound } from 'lucide-react';
+import { Building2, Cake, CalendarDays, Download, KeyRound, Mail, Phone, Search, UserRound } from 'lucide-react';
 import { formatarTelefone } from '@/lib/cliente-helpers';
 import { formatarDataBR, obterIniciais } from './types';
 import css from './ListaAlunosR4.module.css';
@@ -170,8 +170,8 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
                     <button type="button" className={css.icone} aria-label="Exportar alunos filtrados" title="Exportar alunos filtrados"
                         disabled={!resultado.length} onClick={() => exportar(resultado)}><Download size={16} /></button>
                 </>}
-                {podeCriar && <button type="button" className={'r4-acao ' + css.novo} onClick={() => setModo('novo')}>
-                    <Plus size={16} /> Novo aluno
+                {podeCriar && <button type="button" className="inline-flex items-center justify-center whitespace-nowrap rounded-full bg-sky-700 px-5 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-sky-800 motion-safe:active:scale-[0.98] [.r4-admin[data-tema=escuro]_&]:bg-[#38BDF8] [.r4-admin[data-tema=escuro]_&]:text-[#0B0F19]" onClick={() => setModo('novo')}>
+                    Novo aluno
                 </button>}
             </div>
         </div>

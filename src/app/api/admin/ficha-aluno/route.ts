@@ -55,8 +55,10 @@ export async function GET(req: NextRequest) {
                 to_char(a.nascimento,'YYYY-MM-DD') AS nascimento
                 FROM alunos a LEFT JOIN responsaveis r ON r.id = a.responsavel_id
                 LEFT JOIN ultima_unidade unidade ON unidade.aluno_id = a.id ORDER BY a.nome_aluno, a.id`;
-            return NextResponse.json({ alunos, podeEditar: podeOperacao(cfg, sessao.role, 'editarAlunos'),
-                podeCriar: podeOperacao(cfg, sessao.role, 'editarAlunos') && (sessao.role === 'admin' || cfg.recepcaoCadastra),
+            const podeEditar = podeOperacao(cfg, sessao.role, 'editarAlunos');
+            const podeCriar = podeEditar && (sessao.role === 'admin' || cfg.recepcaoCadastra);
+            const colegios = podeCriar ? await sql`SELECT nome FROM colegios WHERE aprovado ORDER BY nome, id` : [];
+            return NextResponse.json({ alunos, podeEditar, podeCriar, colegios: colegios.map(c => String(c.nome)),
                 podeAdministrar: sessao.role === 'admin' });
         }
         if (!idValido(id)) return erro('Aluno inválido.', 400);
@@ -149,8 +151,15 @@ export async function POST(req: NextRequest) {
         if (acao === 'criar') {
             if (sessao.role === 'atendimento' && !cfg.recepcaoCadastra) return erro('Cadastro indisponível para a recepção.',403);
             if (nome.length < 2 || (dados.telefone && !variantes.length)) return erro('Confira nome e WhatsApp.',400);
-            const [aluno] = await gravar(sql`INSERT INTO alunos (nome_aluno, colegio_nome, serie, telefone, responsavel_nome, contato_importado, ativo)
-                VALUES (${nome}, ${colegio}, ${serie}, '', ${responsavel}, ${telefone}, true) RETURNING id`);
+            const foto: unknown = dados.foto_ficha;
+            if (foto != null && (typeof foto !== 'string' || foto.length > 350000 ||
+                !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto))) {
+                return erro('Foto inválida ou muito grande.', 400);
+            }
+            const [aluno] = await gravar(sql`INSERT INTO alunos
+                (nome_aluno, colegio_nome, colegio_id, serie, telefone, responsavel_nome, contato_importado, ativo, foto_ficha)
+                VALUES (${nome}, ${colegio}, (SELECT id FROM colegios WHERE aprovado AND lower(nome) = lower(${colegio}) ORDER BY id LIMIT 1),
+                    ${serie}, '', ${responsavel}, ${telefone}, true, ${foto ?? ''}) RETURNING id`);
             return NextResponse.json({ id: aluno.id });
         }
         if (!idValido(id)) return erro('Aluno inválido.',400);
@@ -273,6 +282,7 @@ export async function POST(req: NextRequest) {
         return erro('Não foi possível salvar a ficha.',500);
     }
 }
+
 
 
 
