@@ -3,7 +3,7 @@
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Copy, KeyRound, Trash2, UserPlus, X, ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
@@ -14,6 +14,12 @@ import { comprimirImagemAvatar, formatarDataBR, obterIniciais } from './types';
 import ListaAlunosR4, { hojeLocal, idadeExibida, nomeParaExibicao, type Aluno } from './ListaAlunosR4';
 import { lerEvolucao, montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
 import NovoAlunoR4 from './NovoAlunoR4';
+import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
+import type { AgendamentoAdmin } from './types';
+import type { ComponentProps } from 'react';
+
+type ContextoModalAgenda = Pick<ComponentProps<typeof ModalDetalhesAulaR4>, 'roleUsuario' | 'unidades' | 'professores' | 'alunos' | 'escuro'>;
+
 import css from './FichaAlunosR4.module.css';
 
 type Contato = { id: number; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
@@ -147,7 +153,9 @@ function Formulario({ acao, id, children, atualizado, texto = 'Salvar', voltar, 
     </form>;
 }
 
-function Calendario({ id, controle, ficha }: { id: number; controle: boolean; ficha: Ficha }) {
+function Calendario({ id, controle, ficha, contextoAgenda, atualizarPainel }: {
+    id: number; controle: boolean; ficha: Ficha; contextoAgenda: ContextoModalAgenda; atualizarPainel: () => Promise<void>;
+}) {
     const hoje = obterAgoraBahia().dataISO;
     const [data, setData] = useState(hoje);
     const [detalheAula, abrirAula] = useState<Aula>();
@@ -164,6 +172,12 @@ function Calendario({ id, controle, ficha }: { id: number; controle: boolean; fi
     const inicio = controle ? de : visao === 'dia' ? data : visao === 'semana' ? semana : mes;
     const fim = controle ? ate : visao === 'dia' ? data : visao === 'semana' ? adicionarDiasISO(semana,6) : fimMes;
     const retorno = useConsulta<{ aulas: Aula[] }>(inicio && fim ? '/api/admin/ficha-aluno?id=' + id + '&inicio=' + inicio + '&fim=' + fim : '', revisao);
+    const consultaDetalhe = useConsulta<{ aula: Omit<AgendamentoAdmin, 'id' | 'horario'> }>(
+        controle && detalheAula ? '/api/admin/agendamentos?id=' + detalheAula.id : '', 0);
+    const detalhes = consultaDetalhe?.dados?.aula;
+    const aulaModal = useMemo(() => detalhes && detalheAula
+        ? { ...detalhes, id: detalheAula.id, horario: detalhes.hora_inicio }
+        : null, [detalhes, detalheAula]);
     const aulas = retorno?.dados?.aulas || [];
     const filtradas = aulas.filter((aula) => {
         const actual = obterMetaStatusR4(aula.status).valor;
@@ -196,8 +210,18 @@ function Calendario({ id, controle, ficha }: { id: number; controle: boolean; fi
         </button>;
     }
     return <section className={css.painel}>
-        {detalheAula && <DetalheDaFicha key={detalheAula.id} aula={detalheAula} ficha={ficha}
-            fechar={() => abrirAula(undefined)} atualizar={() => setRevisao(r => r + 1)} />}
+        {detalheAula && (controle ? aulaModal ? <ModalDetalhesAulaR4
+            {...contextoAgenda} origemControle
+            aula={aulaModal}
+            onFecharAction={() => abrirAula(undefined)}
+            onAtualizadoAction={async () => {
+                setRevisao(r => r + 1);
+                await atualizarPainel();
+            }} /> : <div role={consultaDetalhe?.erro ? 'alert' : 'status'} className="flex items-center gap-3">
+                <p>{consultaDetalhe?.erro || 'Carregando detalhes do agendamento…'}</p>
+                <button type="button" onClick={() => abrirAula(undefined)}>Fechar</button>
+            </div> : <DetalheDaFicha key={detalheAula.id} aula={detalheAula} ficha={ficha}
+                fechar={() => abrirAula(undefined)} atualizar={() => setRevisao(r => r + 1)} />)}
         <h2>{controle ? 'Controle pedagógico' : 'Calendário de aulas'}</h2>
         {controle ? <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label]:text-sm [&_input]:w-full [&_select]:w-full">
@@ -604,7 +628,7 @@ function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => v
     </dialog>;
 }
 
-export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: (id?: number, atualizarFicha?: () => void) => ReactNode; atualizarPainel: () => Promise<void> }) {
+export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda }: { contextoAgenda: ContextoModalAgenda; contas: (id?: number, atualizarFicha?: () => void) => ReactNode; atualizarPainel: () => Promise<void> }) {
     const [contaAberta, setContaAberta] = useState<number>();
     const params = useSearchParams();
     const router = useRouter();
@@ -699,7 +723,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: (id
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
                 </section>}
                 {(secao === 'calendario' || secao === 'controle') && <section
-                    {...layout?.item("secao_" + secao, "ficha", secao === 'calendario' ? "Calendário" : "Controle")}><Calendario key={id + secao} id={id} controle={secao === 'controle'} ficha={aluno} /></section>}
+                    {...layout?.item("secao_" + secao, "ficha", secao === 'calendario' ? "Calendário" : "Controle")}><Calendario key={id + secao} id={id} controle={secao === 'controle'} ficha={aluno} contextoAgenda={contextoAgenda} atualizarPainel={atualizarPainel} /></section>}
             </>}
         </> : <>
             <ListaAlunosR4 alunos={alunos} modo={modo} setModo={setModo} podeCriar={Boolean(base?.dados?.podeCriar)}

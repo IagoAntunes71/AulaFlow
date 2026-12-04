@@ -27,6 +27,7 @@ type Props = {
     professores: ProfessorAdmin[];
     alunos: AlunoAdmin[];
     escuro: boolean;
+    origemControle?: boolean;
     iniciarNoHistorico?: boolean;
     iniciarNoFeedback?: boolean;
     onFecharAction: () => void;
@@ -90,7 +91,7 @@ interface LembreteAula {
     ultimo?: { estado: string; erro?: string | null };
 }
 
-function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro, iniciarNoHistorico, iniciarNoFeedback, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
+function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro, origemControle = false, iniciarNoHistorico, iniciarNoFeedback, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
     const textoR4 = useTextoR4();
     const [aula, setAula] = useState(inicial);
     const [tela, setTela] = useState<Tela>(
@@ -98,7 +99,8 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     );
     const [form, setForm] = useState(() => montarFormulario(inicial));
     const [observacoes, setObservacoes] = useState(inicial.observacoes || '');
-    const [podeEditarFeedback, setPodeEditarFeedback] = useState(false);
+    const [copiaFeedback, setCopiaFeedback] = useState('');
+    const [permissaoFeedback, setPodeEditarFeedback] = useState(false);
     const [acessoAgenda, setAcessoAgenda] = useState(false);
     const [acessoAnexo, setAcessoAnexo] = useState(false);
     const [topicos, setTopicos] = useState(() => lerEvolucao(inicial.feedback_professor || ''));
@@ -122,6 +124,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     const url = '/api/admin/agendamentos?id=' + inicial.id;
     const { cfg } = useOperacaoR4();
     const professor = roleUsuario === 'professor';
+    const podeEditarFeedback = !origemControle && permissaoFeedback;
     const podeEditar = !aula.excluido_em && podeOperacao(cfg, roleUsuario, 'agenda') && (!professor || acessoAgenda);
     const podeAnexar = !aula.excluido_em && podeOperacao(cfg, roleUsuario, 'anexos') && (!professor || acessoAnexo);
     const status = normalizarStatusAulaR4(aula.status);
@@ -199,7 +202,10 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
 
     function abrir(destinoTela: Tela) {
         setErro('');
-        if (destinoTela === 'feedback') setTopicos(lerEvolucao(aula.feedback_professor || ''));
+        if (destinoTela === 'feedback') {
+            setCopiaFeedback('');
+            setTopicos(lerEvolucao(aula.feedback_professor || ''));
+        }
         if (destinoTela === 'agenda') setForm(montarFormulario(aula));
         if (destinoTela === 'observacoes') setObservacoes(aula.observacoes || '');
         setTela(destinoTela);
@@ -345,7 +351,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         {(aula.nome_responsavel || aula.whatsapp_responsavel) && <p className={css.contato}>
                             <strong>{textoR4("Responsável")}</strong> {[aula.nome_responsavel, aula.whatsapp_responsavel].filter(Boolean).join(' · ')}
                         </p>}
-                        {lembrete?.disponivel && ['agendado', 'confirmado'].includes(status) && (
+                        {!origemControle && lembrete?.disponivel && ['agendado', 'confirmado'].includes(status) && (
                             <section className={css.ficha + ' flex flex-wrap items-center justify-between gap-3 p-3'}>
                                 <div className="flex min-w-0 items-center gap-3">
                                     <span className={css.icone} aria-hidden="true"><Bell /></span>
@@ -398,7 +404,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                                 icone={<Wallet />} onClick={() => abrir('financeiro')} />}
                             <Linha titulo={textoR4("Observações")} descricao={textoR4("Assuntos e anotações da aula")} icone={<BookOpen />} onClick={() => abrir('observacoes')} />
                             <Linha titulo={textoR4("Anexos")} descricao={anexos.length ? anexos.length + ' arquivo(s)' : textoR4("Materiais, arquivos e documentos")} icone={<Paperclip />} onClick={() => abrir('anexos')} />
-                            {!professor && lembrete?.disponivel && lembrete.destino && status === 'agendado' && <Linha
+                            {!origemControle && !professor && lembrete?.disponivel && lembrete.destino && status === 'agendado' && <Linha
                                 titulo="Enviar confirmação" descricao="WhatsApp com opções de resposta" icone={<Send />} onClick={() => abrir('confirmacaoWhatsApp')} />}
                             </>}
                             <Linha titulo={textoR4("Feedback da aula")}
@@ -453,7 +459,20 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                         </button>
                     </form>}
                     {tela === 'feedback' && !podeEditarFeedback && <section className={css.nota}>
-                        <strong>Feedback da Aula</strong>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <strong>Feedback da Aula</strong>
+                            {origemControle && aula.feedback_professor?.trim() && <button type="button"
+                                className={css.secundario + ' transition-colors duration-150 hover:brightness-110 motion-safe:active:scale-[0.98]'}
+                                onClick={async () => {
+                                    try {
+                                        await navigator.clipboard.writeText(aula.feedback_professor ?? '');
+                                        setCopiaFeedback('Feedback copiado.');
+                                    } catch {
+                                        setCopiaFeedback('Não foi possível copiar o feedback.');
+                                    }
+                                }}>Copiar feedback</button>}
+                        </div>
+                        {copiaFeedback && <p role="status">{copiaFeedback}</p>}
                         <p className="whitespace-pre-wrap">{aula.feedback_professor || 'O professor ainda não registrou feedback.'}</p>
                     </section>}
 
@@ -576,7 +595,7 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                 {(tela !== 'detalhes' || (!professor && (podeEditar || podeEditarFeedback))) && <footer className={css.rodape}>
                     {tela === 'detalhes' ? <><button type="button" className={css.primario} disabled={desabilitado} onClick={() => abrir('editar')}>
                         <Pencil />{' ' + textoR4("Editar agendamento")}</button>
-                        {podeEditar && !professor && lembrete?.disponivel && status === 'agendado' && (
+                        {!origemControle && podeEditar && !professor && lembrete?.disponivel && status === 'agendado' && (
                             <button type="button" disabled={ocupado || !lembrete.destino}
                                 className={css.secundario + ' transition-all duration-150 ease-out active:scale-[0.98] hover:brightness-110 hover:shadow-md'}
                                 onClick={() => abrir('confirmacaoWhatsApp')}>

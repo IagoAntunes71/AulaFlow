@@ -1606,7 +1606,8 @@ export default function PainelAdmin({
 
                     {aba === 'alunos' && (
                         <div className="space-y-4">
-                            <FichaAlunosR4 atualizarPainel={carregarDados} contas={(contaId, atualizarFicha) =>
+                            <FichaAlunosR4 atualizarPainel={carregarDados}
+                                contextoAgenda={{ roleUsuario: perfilAtual.role, unidades, professores, alunos, escuro }} contas={(contaId, atualizarFicha) =>
                                 <AbaAlunos contaId={contaId} responsaveis={responsaveis} classes={classesCompartilhadas}
                                     onRecarregarDadosAction={async () => { await carregarDados(); atualizarFicha?.(); }} />
                             } />
