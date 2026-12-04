@@ -261,14 +261,63 @@ function ExcluirAluno({ aluno, aoExcluir }: { aluno: Ficha; aoExcluir: () => voi
 }
 
 function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => void; pode: boolean }) {
+    const router = useRouter();
     const [confirmado, setConfirmado] = useState(false);
-    return <section className={css.painel}><h2>{aluno.ativo ? 'Inativar aluno' : 'Reativar aluno'}</h2>
-        <p>{aluno.ativo ? 'O aluno sairá da seleção de novos agendamentos e da lista de filhos ativos do portal. Aulas existentes e histórico serão preservados.' : 'O aluno voltará às listas de alunos ativos.'}</p>
-        {pode && <Formulario acao="situacao" id={aluno.id} atualizado={atualizar} texto={confirmado ? 'Confirmar alteração' : ''}>
-            <input type="hidden" name="ativo" value={String(!aluno.ativo)} />
-            <label className={css.confirmar}><input type="checkbox" name="confirmado" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} /> Confirmo a alteração para {aluno.nome_aluno}</label>
-        </Formulario>}
-    </section>;
+    const [ocupado, setOcupado] = useState(false);
+    const [erro, setErro] = useState('');
+    const fechar = () => router.replace(caminho(aluno.id));
+    const consulta = useConsulta<{ aulas: number; pendencias: number }>(
+        pode && aluno.ativo ? '/api/admin/ficha-aluno?id=' + aluno.id + '&impacto=1' : '', 0);
+    const impacto = consulta?.dados;
+
+    async function confirmar(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        if (!pode || !confirmado || ocupado || (aluno.ativo && !impacto)) return;
+        setOcupado(true);
+        setErro('');
+        try {
+            await salvar({ acao: 'situacao', id: aluno.id, ativo: String(!aluno.ativo), confirmado: 'on', ...impacto });
+            atualizar();
+            fechar();
+        } catch (falha) {
+            setErro(falha instanceof Error ? falha.message : 'Não foi possível alterar a situação.');
+        } finally { setOcupado(false); }
+    }
+
+    return <dialog ref={el => { if (el && !el.open) el.showModal(); }}
+        aria-labelledby="r4-situacao-aluno" onCancel={e => { e.preventDefault(); if (!ocupado) fechar(); }}
+        className="m-auto max-h-[90dvh] w-[min(92vw,29rem)] rounded-2xl border border-[var(--r4-borda)] bg-white p-6 text-slate-900 shadow-2xl [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100 backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm">
+        <form onSubmit={confirmar} className="grid gap-4">
+            <h2 id="r4-situacao-aluno" className="text-lg font-bold">{aluno.ativo ? 'Inativar aluno' : 'Reativar aluno'}</h2>
+            <div className="flex items-center gap-3">
+                <span className={css.avatar}>{aluno.foto_ficha ?
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={aluno.foto_ficha} alt="" /> : obterIniciais(aluno.nome_aluno)}</span>
+                <div><strong>{aluno.nome_aluno}</strong><p className="text-sm">{[aluno.email, formatarTelefone(aluno.telefone)].filter(Boolean).join(' · ')}</p></div>
+            </div>
+            {aluno.ativo ? <>
+                <p className="font-semibold text-rose-600 [.r4-admin[data-tema=escuro]_&]:text-rose-300">O aluno não aparecerá na seleção de novos agendamentos.</p>
+                {impacto ? <ul className="list-disc space-y-1 pl-5 text-sm">
+                    <li>{impacto.aulas} agendamentos futuros removidos da agenda.</li>
+                    <li>{impacto.pendencias} pendências futuras vinculadas saem da cobrança em aberto.</li>
+                    <li>Pendências vencidas e aulas pagas ou isentas são preservadas.</li>
+                </ul> : pode && <p role="status">{consulta?.erro || 'Calculando o impacto…'}</p>}
+                <p className="text-sm">Reativar o aluno não restaura os agendamentos removidos.</p>
+            </> : <p>O aluno volta à lista de ativos e pode receber novos agendamentos.</p>}
+            {!pode && <p>Somente administradores podem alterar a situação do aluno.</p>}
+            {pode && <label className="flex items-center gap-2"><input type="checkbox" checked={confirmado}
+                disabled={ocupado} onChange={e => setConfirmado(e.target.checked)} /> Confirmar</label>}
+            {erro && <p role="alert" className="text-sm">{erro}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+                <button type="button" disabled={ocupado} onClick={fechar}
+                    className="rounded-lg border px-4 py-2 transition-all duration-200 hover:border-sky-500/40 active:scale-[0.98]">Cancelar</button>
+                {pode && <button type="submit" disabled={ocupado || !confirmado || (aluno.ativo && !impacto)}
+                    className="r4-acao rounded-lg px-4 py-2 font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-50">
+                    {ocupado ? 'Salvando…' : aluno.ativo ? 'Confirmar inativação' : 'Confirmar reativação'}
+                </button>}
+            </div>
+        </form>
+    </dialog>;
 }
 
 export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: ReactNode; atualizarPainel: () => Promise<void> }) {
@@ -336,7 +385,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     <ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
                 </section>}
                 {secao === 'situacao' && <section {...layout?.item("secao_situacao", "ficha", "Situação")}>
-                    <Situacao aluno={aluno} atualizar={atualizar} pode={Boolean(base?.dados?.podeAdministrar)} />
+                    <Situacao key={aluno.id + ":" + aluno.ativo} aluno={aluno} atualizar={atualizar} pode={Boolean(base?.dados?.podeAdministrar)} />
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
                 </section>}
                 {(secao === 'calendario' || secao === 'controle') && <section
@@ -364,5 +413,6 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
 
 

@@ -148,7 +148,7 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
                     onChange={(e) => { alterar(e.target.value); setLimite(porPagina); }}>
                     <option value="">{rotulo}</option>{opcoes(campo).map((v) => <option key={v}>{v}</option>)}
                 </select>)}
-            </div>}</div>
+            </div>}
             <div className={css.acoes}>
                 {modo === 'alunos' && <>
                     <label className={css.inativos}><input type="checkbox" checked={inativos}

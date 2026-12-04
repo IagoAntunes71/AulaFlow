@@ -12,6 +12,15 @@ const erro = (error: string, status: number) => NextResponse.json({ error }, { s
 const texto = (v: unknown, max = 180) => typeof v === 'string' ? v.trim().slice(0, max) : '';
 const idValido = (id: number) => Number.isSafeInteger(id) && id > 0;
 
+function aulasDaInativacao(id: number) {
+    return sql`SELECT a.id, a.modelo_cobranca = 'pos_pago' AND NOT coalesce(a.acompanhamento,false) AS pendencia
+        FROM agendamentos a WHERE a.aluno_id = ${id} AND a.excluido_em IS NULL
+        AND (a.data + coalesce(a.hora_inicio,a.horario)) > (now() AT TIME ZONE 'America/Bahia')
+        AND coalesce(a.status,'confirmado') IN ('agendado','confirmado','reservado','pendente')
+        AND NOT EXISTS (SELECT 1 FROM r4_recepcao_registros r WHERE r.agendamento_id=a.id AND r.entrada IN ('baixado','isento'))
+        AND NOT EXISTS (SELECT 1 FROM r4_cobranca_aulas i JOIN r4_cobrancas c ON c.id=i.cobranca_id
+            WHERE i.aula_id=a.id AND c.estado='pago')`;
+}
 export async function GET(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return erro('Não autorizado.', 401);
@@ -59,6 +68,12 @@ export async function GET(req: NextRequest) {
             FROM alunos a LEFT JOIN responsaveis r ON r.id = a.responsavel_id
             LEFT JOIN r4_planos_alunos p ON p.aluno_id = a.id WHERE a.id = ${id}`;
         if (!aluno) return erro('Aluno não encontrado.', 404);
+        if (req.nextUrl.searchParams.get('impacto') === '1') {
+            if (sessao.role !== 'admin') return erro('Acesso restrito.', 403);
+            const aulas = await aulasDaInativacao(id);
+            return NextResponse.json({ aulas: aulas.length, pendencias: aulas.filter(a => a.pendencia).length },
+                { headers: { 'Cache-Control': 'private, no-store' } });
+        }
         const inicio = req.nextUrl.searchParams.get('inicio');
         const fim = req.nextUrl.searchParams.get('fim');
         const dia = (v: string | null) => v && /^20\d{2}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
@@ -185,8 +200,37 @@ export async function POST(req: NextRequest) {
         }
         if (acao === 'situacao' && ['true','false'].includes(dados.ativo)) {
             if (sessao.role !== 'admin' || dados.confirmado !== 'on') return erro('Apenas administradores podem confirmar a alteração de situação.',403);
-            const linhas = await sql`UPDATE alunos SET ativo = ${dados.ativo === 'true'} WHERE id = ${id} RETURNING id`;
-            return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);
+            if (dados.ativo === 'true') {
+                const linhas = await sql`UPDATE alunos SET ativo = true WHERE id = ${id} RETURNING id`;
+                return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.', 404);
+            }
+            if (!Number.isSafeInteger(dados.aulas) || !Number.isSafeInteger(dados.pendencias)) {
+                return erro('Confira a prévia de impacto antes de confirmar.', 400);
+            }
+            await garantirHistoricoAgendamento();
+            // Keep preview validation and the agenda update in one transaction.
+            const [, , [resultado]] = await sql.transaction([
+                sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+                sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`,
+                sql`WITH futuras AS MATERIALIZED (SELECT a.id, a.modelo_cobranca = 'pos_pago' AND NOT coalesce(a.acompanhamento,false) AS pendencia
+        FROM agendamentos a WHERE a.aluno_id = ${id} AND a.excluido_em IS NULL
+        AND (a.data + coalesce(a.hora_inicio,a.horario)) > (now() AT TIME ZONE 'America/Bahia')
+        AND coalesce(a.status,'confirmado') IN ('agendado','confirmado','reservado','pendente')
+        AND NOT EXISTS (SELECT 1 FROM r4_recepcao_registros r WHERE r.agendamento_id=a.id AND r.entrada IN ('baixado','isento'))
+        AND NOT EXISTS (SELECT 1 FROM r4_cobranca_aulas i JOIN r4_cobrancas c ON c.id=i.cobranca_id
+            WHERE i.aula_id=a.id AND c.estado='pago')), aluno AS (
+                    UPDATE alunos SET ativo = false WHERE id = ${id} AND ativo IS DISTINCT FROM false
+                    AND (SELECT count(*) FROM futuras) = ${dados.aulas}
+                    AND (SELECT count(*) FROM futuras WHERE pendencia) = ${dados.pendencias}
+                    RETURNING id
+                ), removidas AS (
+                    UPDATE agendamentos a SET excluido_em = now(), status = 'cancelado'
+                    FROM futuras WHERE a.id = futuras.id AND EXISTS (SELECT 1 FROM aluno)
+                    RETURNING a.id
+                ) SELECT EXISTS (SELECT 1 FROM aluno) AS alterado, (SELECT count(*) FROM removidas)::int AS aulas`,
+            ]);
+            return resultado?.alterado ? NextResponse.json({ id, aulas: resultado.aulas }) :
+                erro('A situação ou o impacto mudou. Feche a confirmação e confira novamente.', 409);
         }
         return erro('Ação inválida.',400);
     } catch (e) {
@@ -195,3 +239,5 @@ export async function POST(req: NextRequest) {
         return erro('Não foi possível salvar a ficha.',500);
     }
 }
+
+
