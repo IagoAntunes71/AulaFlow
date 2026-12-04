@@ -24,7 +24,8 @@ import { obterConfigWhatsApp } from '@/lib/whatsapp-notificacao';
 function responderAutenticado(
     telefoneNorm: string,
     responsavelNome: string,
-    alunos: AlunoClienteDTO[]
+    alunos: AlunoClienteDTO[],
+    contaId: number | null
 ) {
     const resposta = NextResponse.json({
         autenticado: true,
@@ -34,7 +35,8 @@ function responderAutenticado(
         limiteSimultaneo: LIMITE_AGENDAMENTOS_SIMULTANEOS,
     });
 
-    const token = criarTokenSessaoCliente(telefoneNorm);
+    if (!contaId) return NextResponse.json({ error: 'Conta do Portal indisponível.' }, { status: 409 });
+    const token = criarTokenSessaoCliente(telefoneNorm, contaId);
     resposta.cookies.set(COOKIE_SESSAO_CLIENTE, token, {
         httpOnly: true,
         sameSite: 'lax',
@@ -387,7 +389,8 @@ export async function POST(req: NextRequest) {
             return responderAutenticado(
                 telefoneNorm,
                 responsavelNome,
-                familiaAtualizada.alunos
+                familiaAtualizada.alunos,
+                familiaAtualizada.responsavelId
             );
         }
 
@@ -415,7 +418,7 @@ export async function POST(req: NextRequest) {
             const erroPin = validarNovoPinEConfirmacao(pin, confirmarPin);
             if (erroPin) return erroPin;
 
-            const nome = String(body?.responsavelNome || '').trim();
+            const nome = (familia.responsavelNome || String(body?.responsavelNome || '')).trim();
             if (nome.length < 2 || nome.length > 120) return NextResponse.json({ error: 'Informe o nome do responsável.' }, { status: 400 });
 
             const otp = await validarCodigoVerificacaoWhatsApp(telefoneNorm, 'cadastro',
@@ -436,7 +439,7 @@ export async function POST(req: NextRequest) {
                 ]))[1];
             if (!contas.length) return NextResponse.json({ error: 'Este número já tem PIN. Volte e entre na conta.' }, { status: 409 });
 
-            return responderAutenticado(telefoneNorm, nome, familia.alunos);
+            return responderAutenticado(telefoneNorm, nome, familia.alunos, Number(contas[0].id));
         }
 
         if (acao === 'entrar_pin') {
@@ -488,7 +491,7 @@ export async function POST(req: NextRequest) {
 
             await atualizarStatusPin(variantes, { tentativas: 0 });
 
-            return responderAutenticado(telefoneNorm, familia.responsavelNome || 'Responsável', familia.alunos);
+            return responderAutenticado(telefoneNorm, familia.responsavelNome || 'Responsável', familia.alunos, familia.responsavelId);
         }
 
         if (acao === 'solicitar_recuperacao_pin') {
@@ -556,7 +559,7 @@ export async function POST(req: NextRequest) {
 
             await atualizarStatusPin(variantes, { pinHash: gerarHashPin(pin) });
 
-            return responderAutenticado(telefoneNorm, familia.responsavelNome || 'Responsável', familia.alunos);
+            return responderAutenticado(telefoneNorm, familia.responsavelNome || 'Responsável', familia.alunos, familia.responsavelId);
         }
 
         return NextResponse.json({ error: 'Ação inválida.' }, { status: 400 });

@@ -58,10 +58,11 @@ export function verificarHashPin(pin: string, armazenado: string): boolean {
     return crypto.timingSafeEqual(bufOriginal, bufTentativa);
 }
 
-export function criarTokenSessaoCliente(telefoneNorm: string): string {
+export function criarTokenSessaoCliente(telefoneNorm: string, contaId: number): string {
     const telefoneCanonico = normalizarTelefone(telefoneNorm);
     const payload = JSON.stringify({
         tel: telefoneCanonico,
+        contaId,
         exp: Date.now() + DURACAO_SESSAO_CLIENTE_SEGUNDOS * 1000,
     });
     const payloadB64 = Buffer.from(payload).toString('base64url');
@@ -94,13 +95,19 @@ export async function lerSessaoCliente(): Promise<{ telefone: string } | null> {
 
         const dados = JSON.parse(
             Buffer.from(payloadB64, 'base64url').toString('utf8')
-        ) as { tel?: string; exp?: number };
+        ) as { tel?: string; exp?: number; contaId?: number };
 
         if (!dados.tel || !dados.exp || Date.now() > dados.exp) {
             return null;
         }
 
-        return { telefone: normalizarTelefone(dados.tel) };
+        if (!Number.isSafeInteger(dados.contaId)) return null;
+        const telefone = normalizarTelefone(dados.tel);
+        const [conta] = await sql`SELECT id FROM responsaveis WHERE id = ${dados.contaId}
+            AND regexp_replace(regexp_replace(telefone, '[^0-9]', '', 'g'), '^55(?=[0-9]{10,11}$)', '')
+                = ANY(${gerarVariantesTelefone(telefone)}::text[])
+            AND nullif(trim(pin_hash),'') IS NOT NULL`;
+        return conta ? { telefone } : null;
     } catch {
         return null;
     }

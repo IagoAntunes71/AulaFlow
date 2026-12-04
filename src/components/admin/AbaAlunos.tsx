@@ -254,26 +254,25 @@ export default function AbaAlunos({
         }
     }
 
-    async function excluirAlunoAdmin(id: number) {
-        if (!window.confirm('Excluir definitivamente esta ficha do R4 e do Portal? As aulas registradas serão preservadas.')) return;
+    async function excluirAlunoAdmin(id: number, contaId: number) {
         setExcluindoAlunoId(id);
         setFeedbackAluno(null);
         try {
-            const res = await fetch(`/api/admin/alunos?id=${id}`, {
+            const res = await fetch(`/api/admin/alunos?id=${id}&responsavelId=${contaId}&desvincular=1`, {
                 method: 'DELETE',
             });
             const json = await res.json();
             if (!res.ok) {
                 setFeedbackAluno({
                     tipo: 'erro',
-                    texto: json.error || 'Erro ao excluir aluno.',
+                    texto: json.error || 'Erro ao desvincular aluno.',
                 });
                 return;
             }
             setConfirmandoExcluirAlunoId(null);
             setFeedbackAluno({
                 tipo: 'sucesso',
-                texto: json.mensagem || 'Aluno excluído com sucesso.',
+                texto: json.mensagem || 'Aluno desvinculado do Portal.',
             });
             await onRecarregarDadosAction();
         } finally {
@@ -680,7 +679,7 @@ export default function AbaAlunos({
                                                                     type="button"
                                                                     disabled={excluindoAlunoId === al.id}
                                                                     onClick={() =>
-                                                                        void excluirAlunoAdmin(al.id)
+                                                                        void excluirAlunoAdmin(al.id, resp.id)
                                                                     }
                                                                     className="px-2.5 py-1.5 rounded-lg bg-[#BE1E23] hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer"
                                                                 >
@@ -699,7 +698,7 @@ export default function AbaAlunos({
                                                                 }
                                                                 className="px-2.5 py-1.5 rounded-lg bg-[#BE1E23]/15 hover:bg-[#BE1E23]/25 border border-[#BE1E23]/40 text-rose-400 text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
                                                             >
-                                                                <Trash2 className="w-3 h-3" />{"Excluir aluno"}</button>
+                                                                <Trash2 className="w-3 h-3" />{"Desvincular do Portal"}</button>
                                                         )}
                                                     </div>
                                                 </div>
@@ -741,7 +740,8 @@ export default function AbaAlunos({
                                     </div>
 
                                     {pedindoExclusaoConta ? (
-                                        <div className="flex items-center gap-1.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className={`text-xs ${clsSubtexto}`}>O acesso ao Portal será excluído. As fichas e aulas serão preservadas.</span>
                                             <button
                                                 type="button"
                                                 disabled={excluindoContaId === resp.id}

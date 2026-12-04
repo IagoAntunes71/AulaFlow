@@ -289,38 +289,32 @@ export async function DELETE(req: NextRequest) {
         const id = Number(searchParams.get('id') || 0);
 
         const cfg = await lerOperacaoR4();
-        if ((responsavelId && sessao.role !== 'admin') ||
-            !podeOperacao(cfg, sessao.role, 'todosAlunos') || !podeOperacao(cfg, sessao.role, 'editarAlunos')) {
+        if (!podeOperacao(cfg, sessao.role, 'todosAlunos') || !podeOperacao(cfg, sessao.role, 'editarAlunos')) {
             return NextResponse.json({ error: 'Sem permissão para excluir este cadastro.' }, { status: 403 });
         }
         await prepararCadastroAlunoR4();
 
-        // Excluir conta inteira do responsável (preservando histórico de agendamentos)
-        if (responsavelId > 0) {
-            const [integrado] = await sql`SELECT id FROM alunos WHERE responsavel_id = ${responsavelId} AND contato_importado <> '' LIMIT 1`;
-            if (integrado) return NextResponse.json({ error: 'Exclua individualmente as fichas integradas antes de excluir a conta.' }, { status: 409 });
-            await sql`
-        UPDATE agendamentos
-        SET aluno_id = NULL
-        WHERE aluno_id IN (
-          SELECT id FROM alunos WHERE responsavel_id = ${responsavelId}
-        )
-      `;
-
-            await sql`
-        DELETE FROM alunos
-        WHERE responsavel_id = ${responsavelId}
-      `;
-
-            await sql`
-        DELETE FROM responsaveis
-        WHERE id = ${responsavelId}
-      `;
-
-            return NextResponse.json({
-                sucesso: true,
-                mensagem: 'Conta do responsável excluída com sucesso.',
-            });
+        const desvincular = searchParams.get('desvincular') === '1';
+        if (searchParams.has('responsavelId') || desvincular) {
+            if (!Number.isSafeInteger(responsavelId) || responsavelId < 1 ||
+                (desvincular && (!Number.isSafeInteger(id) || id < 1))) {
+                return NextResponse.json({ error: 'Vínculo inválido.' }, { status: 400 });
+            }
+            const consultas = [
+                sql`SELECT id FROM responsaveis WHERE id = ${responsavelId} FOR UPDATE`,
+                sql`UPDATE alunos a SET responsavel_id = NULL, pin_hash = NULL,
+                    responsavel_nome = coalesce(nullif(trim(a.responsavel_nome),''), r.nome),
+                    contato_importado = coalesce(nullif(trim(a.contato_importado),''), nullif(trim(a.telefone),''), r.telefone)
+                    FROM responsaveis r WHERE r.id = ${responsavelId} AND a.responsavel_id = r.id
+                    AND (NOT ${desvincular} OR a.id = ${id}) RETURNING a.id`,
+            ];
+            if (!desvincular) consultas.push(sql`DELETE FROM responsaveis WHERE id = ${responsavelId} RETURNING id`);
+            const [, alunos, conta] = await sql.transaction(consultas);
+            if (!(desvincular ? alunos : conta)?.length) {
+                return NextResponse.json({ error: 'Conta ou vínculo não encontrado.' }, { status: 404 });
+            }
+            return NextResponse.json({ sucesso: true, mensagem: desvincular
+                ? 'Acesso do aluno desvinculado do Portal.' : 'Conta do Portal excluída. As fichas dos alunos foram preservadas.' });
         }
 
         if (!Number.isSafeInteger(id) || id < 1) {

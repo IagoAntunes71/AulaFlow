@@ -66,13 +66,25 @@ export async function vincularFichasPendentes(telefone: string, ids: number[]) {
                 = ANY(${gerarVariantesTelefone(telefone)}::text[])
               AND NOT coalesce(conflito_migracao, false)
         ), conta AS (
-            SELECT * FROM contas WHERE (SELECT count(*) FROM contas) = 1
-        )
-        UPDATE alunos a SET responsavel_id = conta.id, telefone = conta.telefone,
-            telefone_formatado = conta.telefone_formatado,
-            responsavel_nome = conta.nome
-        FROM conta WHERE a.ativo AND a.responsavel_id IS NULL AND a.id = ANY(${ids}::int[])
+            SELECT r.* FROM responsaveis r JOIN contas c ON c.id = r.id
+            WHERE (SELECT count(*) FROM contas) = 1 AND nullif(trim(r.pin_hash),'') IS NOT NULL
+            FOR UPDATE OF r
+        ), selecionados AS MATERIALIZED (
+            SELECT a.id, a.responsavel_nome FROM alunos a
+            WHERE a.ativo AND a.responsavel_id IS NULL AND a.id = ANY(${ids}::int[])
             AND regexp_replace(regexp_replace(coalesce(nullif(a.contato_importado,''), a.telefone, ''), '[^0-9]', '', 'g'),
                 '^55(?=[0-9]{10,11}$)', '') = ANY(${gerarVariantesTelefone(telefone)}::text[])
+            ORDER BY a.id FOR UPDATE OF a
+        ), identidade AS (
+            UPDATE responsaveis r SET nome = coalesce(
+                (SELECT nullif(trim(s.responsavel_nome),'') FROM selecionados s
+                 WHERE nullif(trim(s.responsavel_nome),'') IS NOT NULL
+                 ORDER BY array_position(${ids}::int[], s.id) LIMIT 1), r.nome)
+            FROM conta c WHERE r.id = c.id AND EXISTS (SELECT 1 FROM selecionados)
+                AND NOT EXISTS (SELECT 1 FROM alunos a WHERE a.responsavel_id = c.id)
+            RETURNING r.id
+        )
+        UPDATE alunos a SET responsavel_id = conta.id
+        FROM conta CROSS JOIN selecionados s WHERE a.id = s.id
         RETURNING a.id, a.nome_aluno`;
 }

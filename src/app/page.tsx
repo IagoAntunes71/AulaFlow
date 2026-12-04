@@ -189,9 +189,7 @@ export default function PaginaAgendamentoReforco() {
   const [confirmacaoNome, setConfirmacaoNome] = useState<(() => Promise<void>) | null>(null);
   const { fotos, salvar: salvarFoto } = useFotosPortal(telefoneConfirmado);
   const [emailPerfil, setEmailPerfil] = useState('');
-  const [emailRascunho, setEmailRascunho] = useState('');
   const [statusPerfil, setStatusPerfil] = useState('');
-  const [salvandoPerfil, setSalvandoPerfil] = useState(false);
   const [saindoPortal, setSaindoPortal] = useState(false);
   const [preferencias, setPreferencias] = useState<Record<string, boolean>>({});
   const [historicoAgenda, setHistoricoAgenda] = useState<ProximaAula[]>([]);
@@ -223,26 +221,6 @@ export default function PaginaAgendamentoReforco() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
-  async function salvarDadosPortal(e: React.FormEvent) {
-    e.preventDefault();
-    setSalvandoPerfil(true);
-    setStatusPerfil('');
-    try {
-      const res = await fetch('/api/cliente', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ acao: 'salvarResponsavel', email: emailRascunho }),
-      });
-      const dados = await res.json();
-      if (!res.ok) throw new Error(dados.error || 'Não foi possível salvar os dados.');
-      setResponsavelConfirmado(dados.responsavelNome);
-      setEmailPerfil(dados.email ?? '');
-      setStatusPerfil('Dados atualizados.');
-    } catch (erro) {
-      setStatusPerfil(erro instanceof Error ? erro.message : 'Não foi possível salvar os dados.');
-    } finally {
-      setSalvandoPerfil(false);
-    }
-  }
   const [alunoSelecionadoId, setAlunoSelecionadoId] = useState<number>(0);
   const [alunoEditandoId, setAlunoEditandoId] = useState<number | null>(null);
   const [colegiosOficiais, setColegiosOficiais] = useState<ColegioOficial[]>(
@@ -988,25 +966,6 @@ export default function PaginaAgendamentoReforco() {
     setAvisoProximasAulas(null);
   }
 
-  function iniciarEdicaoAluno(al: AlunoCadastrado) {
-    setAlunoEditandoId(al.id);
-    setNovoAlunoNome(al.nome_aluno);
-    setSerieAluno(al.serie || SERIES_ESCOLARES[0]);
-    const oficial = colegiosOficiais.find(
-        (c) =>
-            c.id === al.colegio_id ||
-            c.nome.toLowerCase() === al.colegio_nome.toLowerCase()
-    );
-    if (oficial) {
-      setColegioOpcao(String(oficial.id));
-      setColegioOutroNome('');
-    } else {
-      setColegioOpcao('outros');
-      setColegioOutroNome(al.colegio_nome);
-    }
-    setErroFormAluno(null);
-    setExibirFormNovoAluno(true);
-  }
 
   async function handleCadastrarAluno(e: React.FormEvent, confirmado = false) {
     e.preventDefault();
@@ -2168,19 +2127,17 @@ export default function PaginaAgendamentoReforco() {
                   </section>}
                   {perfilTela !== 'menu' && perfilTela !== 'regras' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
                   {perfilTela === 'menu' && <OpcoesPerfilPortal escuro={escuro} opcoes={[
-                    { titulo: 'Meus Dados', subtitulo: 'Informações do responsável', Icone: UserRound, acao: () => { setEmailRascunho(emailPerfil); setStatusPerfil(''); setPerfilTela('dados'); } },
+                    { titulo: 'Meus Dados', subtitulo: 'Informações do responsável', Icone: UserRound, acao: () => { setStatusPerfil(''); setPerfilTela('dados'); } },
                     { titulo: 'Alunos / Filhos Cadastrados', subtitulo: 'Fotos e dados dos alunos', Icone: Users, acao: () => setPerfilTela('filhos') },
                     { titulo: 'Notificações', subtitulo: 'Preferências de avisos', Icone: Bell, acao: () => setPerfilTela('avisos') },
                     { titulo: 'Regras e Suporte', subtitulo: 'Orientações e atendimento', Icone: CircleHelp, acao: () => setPerfilTela('regras') },
                     { titulo: 'Sair / Trocar Conta', subtitulo: 'Encerrar a sessão neste dispositivo', Icone: LogOut, sair: true, acao: () => { setStatusPerfil(''); setConfirmarSaida(true); } },
                   ]} />}
-                  {perfilTela === 'dados' && <form onSubmit={salvarDadosPortal} className={`grid gap-3 rounded-2xl border p-4 ${clsCard}`}>
+                  {perfilTela === 'dados' && <section className={`grid gap-3 rounded-2xl border p-4 ${clsCard}`}>
                     <NomeBloqueadoPortal nome={responsavelConfirmado} rotulo="Nome do responsável" classe={clsInput} />
-                    <label className="grid gap-1 text-sm">E-mail<input type="email" maxLength={254} className={`rounded-xl border p-2 ${clsInput}`} value={emailRascunho} onChange={(e) => setEmailRascunho(e.target.value)} /></label>
-                    <p className="text-sm">WhatsApp de acesso: {formatarTelefone(telefoneConfirmado)}</p>
-                    {statusPerfil && <p role="status">{statusPerfil}</p>}
-                    <button disabled={salvandoPerfil} className={acaoPortal + ' r4-acao'}>Salvar dados</button>
-                  </form>}
+                    <p className="text-sm">E-mail: {emailPerfil || 'Não informado'}</p>
+                    <p className="text-xs">Para alterar os dados do responsável ou do aluno, fale com o atendimento.</p>
+                  </section>}
                   <div id="controle-push-perfil" />
                   {perfilTela === 'avisos' && <section className={`grid gap-2 rounded-2xl border p-4 ${clsCard}`}>
                     <p className="text-xs">Escolha quais notificações push receber neste aparelho. Os avisos da coordenação continuam disponíveis ao abrir o portal.</p>
@@ -2253,18 +2210,7 @@ export default function PaginaAgendamentoReforco() {
                                     </p>
                                   </div>
 
-                                  <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        iniciarEdicaoAluno(al);
-                                      }}
-                                      className={`text-[11px] font-semibold px-2 py-1 rounded-lg border cursor-pointer shrink-0 ${
-                                          escuro
-                                              ? 'bg-slate-800 border-slate-700 text-slate-100 hover:border-[#0284c7]'
-                                              : 'bg-white border-slate-200 text-slate-600 hover:border-[#0284c7]'
-                                      }`}
-                                  >{textoR4("Editar")}</button>
+
                                 </div>
                             );
                           })}
