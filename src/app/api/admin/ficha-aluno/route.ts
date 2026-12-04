@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
         }
         if (!idValido(id)) return erro('Aluno inválido.', 400);
         const [aluno] = await sql`SELECT a.id, a.nome_aluno, a.colegio_nome, a.serie, coalesce(a.ativo,true) AS ativo,
-            a.cor_agenda, a.responsavel_id, to_char(a.nascimento,'YYYY-MM-DD') AS nascimento,
+            a.cor_agenda, a.unidade_preferencial_id, a.responsavel_cpf, a.responsavel_parentesco, (to_jsonb(a)->>'criado_em') AS cadastro, a.responsavel_id, to_char(a.nascimento,'YYYY-MM-DD') AS nascimento,
             a.sexo, a.cpf, a.email, a.endereco, a.foto_ficha, coalesce(r.nome,a.responsavel_nome,'') AS responsavel_nome,
             coalesce(nullif(r.telefone,''),nullif(a.telefone,''),a.contato_importado) AS telefone,
             coalesce(nullif(trim(r.pin_hash),''),nullif(trim(a.pin_hash),'')) IS NOT NULL AS tem_pin,
@@ -96,7 +96,8 @@ export async function GET(req: NextRequest) {
                 FROM r4_agendamento_historico h JOIN agendamentos a ON a.id = h.agendamento_id
                 WHERE a.aluno_id = ${id} ORDER BY h.criado_em DESC, h.id DESC LIMIT 200`;
         }
-        return NextResponse.json({ aluno, aulas, contatos, historico, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
+        const unidades = inicio && fim ? [] : await sql`SELECT id, nome FROM unidades ORDER BY nome`;
+        return NextResponse.json({ aluno, aulas, contatos, historico, unidades, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
     } catch (e) {
         console.error('Ficha do aluno:', e);
         return erro('Não foi possível carregar os alunos.', 500);
@@ -144,6 +145,7 @@ export async function POST(req: NextRequest) {
                 colegio_id = CASE WHEN colegio_nome = ${colegio} THEN colegio_id ELSE
                     (SELECT id FROM colegios WHERE lower(nome) = lower(${colegio}) ORDER BY id LIMIT 1) END,
                 cor_agenda = CASE WHEN ${cor !== undefined} THEN nullif(${cor ?? null}, '') ELSE cor_agenda END,
+                unidade_preferencial_id = CASE WHEN ${dados.unidade_preferencial_id !== undefined} THEN (SELECT id FROM unidades WHERE id::text = ${texto(dados.unidade_preferencial_id, 20)}) ELSE unidade_preferencial_id END,
                 foto_ficha = coalesce(${foto},foto_ficha), nascimento = nullif(${nascimento},'')::date, sexo = ${texto(dados.sexo, 30)}, cpf = ${texto(dados.cpf, 20)}
                 WHERE id = ${id} RETURNING id`;
             return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);
@@ -151,6 +153,8 @@ export async function POST(req: NextRequest) {
         if (acao === 'contatos') {
             if (dados.telefone && !variantes.length) return erro('Informe um WhatsApp válido com DDD.',400);
             const linhas = await sql`UPDATE alunos SET email = ${texto(dados.email,254)}, endereco = ${texto(dados.endereco,1000)},
+                responsavel_cpf = CASE WHEN ${dados.responsavel_cpf !== undefined} THEN ${texto(dados.responsavel_cpf,20)} ELSE responsavel_cpf END,
+                responsavel_parentesco = CASE WHEN  THEN  ELSE responsavel_parentesco END,
                 contato_importado = CASE WHEN responsavel_id IS NULL THEN ${telefone} ELSE contato_importado END,
                 responsavel_nome = CASE WHEN responsavel_id IS NULL THEN ${responsavel} ELSE responsavel_nome END
                 WHERE id = ${id} RETURNING id`;
@@ -246,6 +250,8 @@ export async function POST(req: NextRequest) {
         return erro('Não foi possível salvar a ficha.',500);
     }
 }
+
+
 
 
 

@@ -14,7 +14,7 @@ import ListaAlunosR4, { type Aluno } from './ListaAlunosR4';
 import css from './FichaAlunosR4.module.css';
 
 type Contato = { id: number; nome: string; parentesco: string; telefone: string; email: string; cpf: string; observacoes: string };
-type Ficha = Aluno & { foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
+type Ficha = Aluno & { unidade_preferencial_id?: number; cadastro?: string; responsavel_cpf?: string; responsavel_parentesco?: string; foto_ficha: string; cpf: string; sexo: string; email: string; endereco: string; plano: string; orientacoes: string };
 type Aula = { id: number; data: string; inicio: string; fim: string; materia: string; professor: string; unidade: string; status: string; feedback: string | null; observacoes?: string };
 type Base = { alunos: Aluno[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
 const secoes = [
@@ -79,8 +79,8 @@ function DadosEscolares({ aluno, bloqueado }: { aluno?: Aluno; bloqueado?: boole
     </>;
 }
 
-function Formulario({ acao, id, children, atualizado, texto = 'Salvar' }: {
-    acao: string; id?: number; children: ReactNode; atualizado: (id?: number) => void; texto?: string;
+function Formulario({ acao, id, children, atualizado, texto = 'Salvar', voltar }: {
+    acao: string; id?: number; children: ReactNode; atualizado: (id?: number) => void; texto?: string; voltar?: string;
 }) {
     const [ocupado, setOcupado] = useState(false);
     const [erro, setErro] = useState('');
@@ -102,8 +102,11 @@ function Formulario({ acao, id, children, atualizado, texto = 'Salvar' }: {
         catch (e) { setErro((e as Error).message); }
         finally { setOcupado(false); }
     }
-    return <form className={css.formulario} onSubmit={enviar}>{children}
+    return <form className={voltar ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_10rem]" : css.formulario} onSubmit={enviar}><div className={css.formulario}>{children}</div>
+        <div className="grid content-start gap-2">
+            {voltar && <Link href={voltar} className="rounded-xl border px-4 py-3 text-center font-semibold transition-all duration-200 hover:border-sky-500">VOLTAR</Link>}
         {texto && <button className="r4-acao" disabled={ocupado}>{ocupado ? 'Salvando…' : texto}</button>}
+        </div>
         {erro && <p role="alert">{erro}</p>}
     </form>;
 }
@@ -285,7 +288,7 @@ function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; con
         {pode && <button type="button" className="r4-acao rounded-lg px-3 py-2 transition-all duration-200 active:scale-[0.98]" onClick={() => abrirNovo(true)}>+ Novo responsável</button>}
         {novo && <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-labelledby="novo-responsavel"
             onCancel={() => abrirNovo(false)}
-            className="m-auto max-h-[90dvh] w-[min(92vw,30rem)] rounded-2xl border bg-white p-5 text-slate-900 shadow-xl backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
+            className="m-auto max-h-[90dvh] w-[min(92vw,30rem)] rounded-2xl border bg-white p-5 text-slate-900 shadow-xl transition-all duration-300 starting:scale-95 starting:opacity-0 motion-reduce:transition-none backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
             <h3 id="novo-responsavel" className="mb-3 font-bold">Novo responsável</h3>
             <Formulario acao="contato_extra" id={id} atualizado={() => { abrirNovo(false); atualizar(); }} texto="Salvar responsável">
                 {campos()}
@@ -387,7 +390,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
     const [revisao, setRevisao] = useState(0);
     const [modo, setModo] = useState('alunos');
     const base = useConsulta<Base>('/api/admin/ficha-aluno', revisao);
-    const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; historico: { id: number; criado_em: string; acao: string; responsavel: string }[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
+    const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: { id: number; criado_em: string; acao: string; responsavel: string }[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
     const alunos = base?.dados?.alunos || [];
     const aluno = dados?.dados?.aluno;
     const atualizar = () => { setRevisao((r) => r + 1); void atualizarPainel(); };
@@ -406,17 +409,21 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     <span className={css.avatar}>{aluno.foto_ficha ?
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={aluno.foto_ficha} alt="" /> : obterIniciais(aluno.nome_aluno)}</span>
-                    <div><h2>{aluno.nome_aluno}</h2><p>{[aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ') || 'Dados escolares pendentes'}</p><p>{aluno.nascimento && formatarDataBR(aluno.nascimento)} · Aulas</p></div>
-                    <div className={css.contato}><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p>{formatarTelefone(aluno.telefone)}</p><small>{!aluno.ativo ? 'Inativo' : aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
+                    <div><h2>{aluno.nome_aluno}</h2><p>{[aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ') || 'Dados escolares pendentes'}</p><p>{aluno.nascimento && formatarDataBR(aluno.nascimento)} · Aulas</p>{aluno.cadastro && <small>Na R4 desde {formatarDataBR(aluno.cadastro.slice(0,10))}</small>}</div>
+                    <div className={css.contato}><small>Responsável principal</small><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p>{formatarTelefone(aluno.telefone)}</p><p>{aluno.email}</p><small>{!aluno.ativo ? 'Inativo' : aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
                 </header>
                 {!secao && <div className={css.atalhos}>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
                     <Icone size={20} /><strong><TextoLayoutR4 id={"ficha_aba_" + destino} campo="titulo" texto={destino === "situacao" ? aluno.ativo ? "Inativar" : "Reativar" : nome} /></strong><small>{descricao}</small>
                 </Link>)}</div>}
                 {secao === 'perfil' && <section className={css.painel} {...layout?.item("secao_perfil", "ficha", "Perfil do aluno")}>
                     <h2><TextoLayoutR4 id="secao_perfil" campo="titulo" texto="Perfil do aluno" /></h2>
-                    <Formulario acao="perfil" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'Salvar perfil' : ''}>
+                    <Formulario voltar={caminho(id)} acao="perfil" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'SALVAR' : ''}>
                         {base?.dados?.podeEditar && <label>Foto<input type="file" name="foto" accept="image/jpeg,image/png,image/webp" /></label>}
                         <DadosEscolares aluno={aluno} bloqueado={!base?.dados?.podeEditar} />
+                        <label>Unidade preferencial<select name="unidade_preferencial_id" defaultValue={aluno.unidade_preferencial_id ?? ''} disabled={!base?.dados?.podeEditar}>
+                            <option value="">Sem preferência</option>
+                            {dados?.dados?.unidades.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                        </select><small>A preferência permite agendar normalmente em outras unidades.</small></label>
                         <Campo nome="Nascimento" name="nascimento" valor={aluno.nascimento} tipo="date" bloqueado={!base?.dados?.podeEditar} />
                         <label>Sexo<select name="sexo" defaultValue={aluno.sexo} disabled={!base?.dados?.podeEditar}><option value="">Não informado</option><option>Feminino</option><option>Masculino</option><option>Outro</option></select></label>
                         <Campo nome="CPF" name="cpf" valor={aluno.cpf} bloqueado={!base?.dados?.podeEditar} />
@@ -424,10 +431,10 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                 </section>}
                 {secao === 'contatos' && <section className={css.painel} {...layout?.item("secao_contatos", "ficha", "Contatos")}>
                     <h2><TextoLayoutR4 id="secao_contatos" campo="titulo" texto="Responsável" /></h2>
-                    <Formulario acao="contatos" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'Salvar contatos' : ''}>
+                    <Formulario voltar={caminho(id)} acao="contatos" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'SALVAR' : ''}>
                         <Campo nome="E-mail de contato" name="email" valor={aluno.email} tipo="email" bloqueado={!base?.dados?.podeEditar} />
                         <label>Endereço<textarea name="endereco" defaultValue={aluno.endereco} maxLength={1000} disabled={!base?.dados?.podeEditar} /></label>
-                        <h3>Responsável principal</h3>
+                        <h3>Responsável principal</h3><Campo nome="CPF do responsável" name="responsavel_cpf" valor={aluno.responsavel_cpf} bloqueado={!base?.dados?.podeEditar} /><Campo nome="Parentesco" name="responsavel_parentesco" valor={aluno.responsavel_parentesco} bloqueado={!base?.dados?.podeEditar} />
                         <Campo nome="Nome do responsável" name="responsavel_nome" valor={aluno.responsavel_nome} bloqueado={Boolean(aluno.responsavel_id) || !base?.dados?.podeEditar} />
                         <Campo nome="WhatsApp do responsável" name="telefone" tipo="tel" valor={formatarTelefone(aluno.telefone)} bloqueado={Boolean(aluno.responsavel_id) || !base?.dados?.podeEditar} />
                     </Formulario>
@@ -440,7 +447,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                         </Formulario>
                     </details>}
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
-                    <ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
+                    <div className={css.painel}><strong>Responsável principal</strong><p>{aluno.responsavel_nome || "Sem responsável"}</p><small>{[aluno.responsavel_parentesco, formatarTelefone(aluno.telefone), aluno.email].filter(Boolean).join(" · ")}</small></div><ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
                 </section>}
                 {secao === 'historico' && <section className={css.painel}>
                     <h2>Histórico da agenda</h2>
@@ -479,6 +486,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
 
 
 
