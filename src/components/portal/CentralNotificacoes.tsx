@@ -9,7 +9,7 @@ import { eventoNotificacoesPortal, exibirPushCredito, type AvisoPortal } from '@
 type Aviso = Omit<AvisoPortal, 'tipo'> & { tipo: AvisoPortal['tipo'] | 'confirmada' | 'desmarcada' | 'marcada' | 'chegada' | 'feedback' };
 const formatar = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bahia' });
 
-export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = false, professor = false, configuracao, refSino, abrirFeedback }: { escuro?: boolean; conta?: string; pushAtivo?: boolean; professor?: boolean; configuracao?: ReactNode; refSino?: RefObject<HTMLButtonElement | null>; abrirFeedback?: (id: string) => void }) {
+export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = false, professor = false, lembretePush, refSino, abrirFeedback }: { escuro?: boolean; conta?: string; pushAtivo?: boolean; professor?: boolean; lembretePush?: ReactNode; refSino?: RefObject<HTMLButtonElement | null>; abrirFeedback?: (id: string) => void }) {
     const rota = professor ? '/api/admin/notificacoes-professor' : '/api/cliente/notificacoes';
     const [cardAtivo, setCardAtivo] = useState<string | null>(null);
     const [aberta, abrir] = useState(false);
@@ -158,9 +158,9 @@ export default function CentralNotificacoes({ escuro, conta = '', pushAtivo = fa
                 </div>
                 {!!pendentes.length && <button type="button" disabled={salvando} onClick={() => void marcar(pendentes)}
                     className="my-2 self-end rounded-lg px-2 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-sky-500/15 active:scale-[0.98]">Marcar todas como lidas</button>}
-                {configuracao}
                 {erro && <p role="status" className="my-2 text-sm">{erro}</p>}
                 <div className="min-h-0 overflow-y-auto overscroll-contain py-2">
+                    {!lidas && lembretePush}
                     {carregando ? <p role="status">Carregando…</p> : !lista.some((item) => item.lida === lidas) ? <p className="py-2 text-sm">Nenhuma notificação nesta aba.</p> :
                         <ul className="grid gap-2">{lista.filter((item) => item.lida === lidas).map((item) => {
                             const credito = item.tipo === 'credito';

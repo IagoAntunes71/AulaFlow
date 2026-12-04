@@ -107,7 +107,7 @@ function AjudaProfessorR4() {
 
 export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPush, pedirSaida }: {
     perfil: PerfilAdmin; onSalvo: (perfil: PerfilAdmin) => void; trocarFoto: () => void;
-    abrirPush: () => void; pedirSaida: () => void;
+    abrirPush?: () => void; pedirSaida: () => void;
 }) {
     const [tela, setTela] = useState<Tela>('menu');
     const titulo = useRef<HTMLHeadingElement>(null);

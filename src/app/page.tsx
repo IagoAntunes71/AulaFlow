@@ -4,7 +4,6 @@ import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPort
 import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
 import CentralAjudaAluno from '@/components/portal/CentralAjudaAluno';
 import FeedbacksPortal from '@/components/portal/FeedbacksPortal';
-import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import BloqueioAgendamentoPortal, { type CodigoBloqueio } from '@/components/portal/BloqueioAgendamentoPortal';
 import { ModalCarteira } from '@/components/portal/ModalCarteira';
 import Image from 'next/image';
@@ -2074,7 +2073,9 @@ export default function PaginaAgendamentoReforco() {
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
                 {escuro ? <Sun size={17} /> : <Moon size={17} />}
               </button>
-              <CentralNotificacoes key={telefoneConfirmado} conta={telefoneConfirmado} escuro={escuro} pushAtivo={preferencias[preferenciaPushPix] ?? true}
+              <PushAlunoPortal key={telefoneConfirmado} conta={telefoneConfirmado} preferencias={preferencias} escuro={escuro}
+                mostrarControle={abaPortal === 'perfil' && perfilTela === 'avisos'}
+                pushCredito={preferencias[preferenciaPushPix] ?? true}
                 abrirFeedback={(id) => { setFeedbackAlvo(id); navegarPortal('feedbacks'); }} />
             </div>
           </div>
@@ -2749,8 +2750,7 @@ export default function PaginaAgendamentoReforco() {
             }}>+ Cadastrar outro filho</button>
           </div>
         </FolhaPortal>}
-        {telefoneConfirmado && <PushAlunoPortal key={telefoneConfirmado} preferencias={preferencias} escuro={escuro}
-          mostrarControle={abaPortal === 'perfil' && perfilTela === 'avisos'} />}
+
         <NavegacaoPortal aba={abaPortal} mudar={navegarPortal} escuro={escuro} />
         {confirmarSaida && <FolhaPortal titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
           <p className="mb-4 text-sm">Deseja sair desta conta?</p>

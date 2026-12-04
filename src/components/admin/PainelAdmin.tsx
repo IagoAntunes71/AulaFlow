@@ -122,7 +122,8 @@ export default function PainelAdmin({
     const [erroLogin, setErroLogin] = useState<string | null>(null);
     const [entrando, setEntrando] = useState(false);
     const [avisoBiometria, setAvisoBiometria] = useState(false);
-    const [convidarPush, setConvidarPush] = useState(false);
+    const [pushProfessorAtivo, setPushProfessorAtivo] = useState<boolean | null>(null);
+    const ativarPushProfessor = useRef<(() => void) | null>(null);
 
     const [tema, setTema] = useState<'escuro' | 'claro'>('escuro');
     const [menuMobileAberto, setMenuMobileAberto] = useState(false);
@@ -432,7 +433,6 @@ export default function PainelAdmin({
                     professor_id: json.perfil.professor_id ?? null,
                 });
             }
-            setConvidarPush(json.perfil?.role === 'professor');
             setAutenticado(true);
             window.dispatchEvent(new Event('r4-sessao-alterada'));
         } finally {
@@ -444,7 +444,6 @@ export default function PainelAdmin({
         if (perfilAtual.role === 'professor') await desativarPushEquipe().catch(() => {});
         const resposta = await fetch('/api/admin/login', { method: 'DELETE' });
         if (!resposta.ok && perfilAtual.role === 'professor') throw new Error('Não foi possível sair.');
-        setConvidarPush(false);
         setAutenticado(false);
         window.dispatchEvent(new Event('r4-sessao-alterada'));
         if (pagina !== 'inicio') router.replace('/admin');
@@ -1024,12 +1023,12 @@ export default function PainelAdmin({
                 onChange={(e) => void handleTrocaFotoRapida(e)} />
             {perfilAtual.role === 'professor' && <ComunicadosProfessorR4 key={perfilAtual.id} />}
             <PainelProfessorR4
-                notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} convidarNoLogin={convidarPush} refSino={sinoProfessor} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
+                notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} escuro={escuro} atualizarAtivo={setPushProfessorAtivo} refAtivar={ativarPushProfessor} refSino={sinoProfessor} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
                 aulas={consulta && !consulta.erro ? agendamentos : []}
                 bloqueios={consulta && !consulta.erro ? bloqueios : []} carregando={!consulta || carregandoDados}
                 erro={consulta?.erro} atualizar={carregarDados} sair={handleLogout} alternarTema={alternarTema}
                 escuro={escuro} trocarFoto={() => inputFotoRapidaRef.current?.click()}
-                abrirPush={() => sinoProfessor.current?.click()}
+                abrirPush={pushProfessorAtivo === false ? () => ativarPushProfessor.current?.() : undefined}
                 onPerfilAtualizado={setPerfilAtual}
                 unidades={unidades} professores={professores} alunos={alunos} operacao={operacao} />
             <ModalPerfilAdmin aberto={modalPerfilAberto} onFecharAction={() => setModalPerfilAberto(false)}

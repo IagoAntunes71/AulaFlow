@@ -1,7 +1,9 @@
 'use client';
 
 import { createPortal } from 'react-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import OnboardingPushR4 from '../pwa/OnboardingPushR4';
+import CentralNotificacoes from './CentralNotificacoes';
 import { Bell } from 'lucide-react';
 import ComunicadoCoordenacaoR4 from '../ComunicadoCoordenacaoR4';
 import { acaoPortal } from './NavegacaoPortal';
@@ -47,12 +49,14 @@ const mapear = (preferencias: Record<string,boolean>) => ({
     coordenacao: preferencias['Avisos da coordenação'] !== false,
 });
 
-export default function PushAlunoPortal({ preferencias, escuro, mostrarControle }: {
-    preferencias:Record<string,boolean>; escuro:boolean; mostrarControle:boolean;
+export default function PushAlunoPortal({ preferencias, escuro, mostrarControle, conta, pushCredito, abrirFeedback }: {
+    preferencias:Record<string,boolean>; escuro:boolean; mostrarControle:boolean; conta:string; pushCredito:boolean; abrirFeedback:(id:string)=>void;
 }) {
     const [aviso, atualizar] = useState<Aviso|null>(null);
     const [erro, avisar] = useState('');
-    const [ativo, ativar] = useState(false);
+    const [ativo, ativar] = useState<boolean | null>(null);
+    const [adiado, adiar] = useState(false);
+    const emAtivacao = useRef(false);
     const [ocupado, ocupar] = useState(false);
     const [reabrir, incrementarReabertura] = useState(0);
     const [revisao, revisar] = useState(0);
@@ -77,26 +81,32 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
 
     useEffect(() => {
         let vigente = true;
-        void (async () => {
+        async function sincronizar() {
+            if (emAtivacao.current) return;
             try {
-                const sub = await comPrazo(assinatura(), 'A consulta da inscrição');
-                if (!vigente) return;
-                if (!sub) ativar(false);
+                const sub = typeof Notification !== 'undefined' && Notification.permission === 'granted'
+                    ? await comPrazo(assinatura(), 'A consulta da inscrição') : null;
+                if (!vigente || emAtivacao.current) return;
                 if (sub) await salvar({acao:'registrar',...sub.toJSON(),preferencias:mapear(preferencias)});
-                if (vigente && sub) ativar(true);
-            } catch { if (vigente) avisar('Não foi possível sincronizar os alertas deste aparelho.'); }
-        })();
-        return () => { vigente = false; };
+                if (vigente && !emAtivacao.current) ativar(Boolean(sub));
+            } catch {
+                if (vigente && !emAtivacao.current) ativar(false);
+            }
+        }
+        void sincronizar();
+        window.addEventListener('focus', sincronizar);
+        return () => { vigente = false; window.removeEventListener('focus', sincronizar); };
     },[preferencias]);
 
     async function configurar() {
+        if (emAtivacao.current) return;
+        emAtivacao.current = true;
         ocupar(true); avisar('');
         try {
-            if (ativo) { await desligarPushAluno(); ativar(false); return; }
             if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
                 throw new Error('Abra o Portal do Aluno instalado em um aparelho compatível com notificações.');
             }
-            if (await comPrazo(Notification.requestPermission(), 'A permissão do iPhone') !== 'granted') throw new Error('Permita notificações deste aplicativo nas configurações do aparelho.');
+            if (await Notification.requestPermission() !== 'granted') throw new Error('Permita notificações deste aplicativo nas configurações do aparelho.');
             const res = await comPrazo(fetch(rota,{cache:'no-store'}), 'A consulta ao servidor');
             const {chave} = await comPrazo(res.json(), 'A leitura da configuração');
             if (!res.ok || !chave) throw new Error('A secretaria ainda não configurou o envio de notificações.');
@@ -141,7 +151,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
                 }
             })().catch(() => {});
         } catch (falha) { avisar(falha instanceof Error ? falha.message : 'Não foi possível configurar o push.'); }
-        finally { ocupar(false); }
+        finally { emAtivacao.current = false; ocupar(false); }
     }
 
     async function testar() {
@@ -165,20 +175,35 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         catch { avisar('Não foi possível registrar a leitura. Tente fechar novamente.'); incrementarReabertura(v=>v+1); }
     }
 
-    const localControle = mostrarControle ? document.getElementById('controle-push-perfil') : null;
+    const onboarding = ativo === false && !adiado;
+    const ativarNesteAparelho = (central = false) => <button type="button"
+        className={acaoPortal + ' flex w-full items-center gap-2 transition-all duration-150 hover:bg-sky-500/10 motion-safe:active:scale-[0.98]'}
+        disabled={ocupado} onClick={() => void configurar()}>
+        <Bell size={17} aria-hidden="true" />{ocupado ? 'Configurando…' : 'Ativar notificações neste aparelho'}
+        {central && <span className="ml-auto text-xs">Neste dispositivo</span>}
+    </button>;
+    const [localControle, setLocalControle] = useState<HTMLElement | null>(null);
+    useEffect(() => {
+        setLocalControle(mostrarControle ? document.getElementById('controle-push-perfil') : null);
+    }, [mostrarControle]);
     const controle = mostrarControle && <div className="grid gap-2">
-            <button type="button" className={acaoPortal + ' flex items-center gap-2'} disabled={ocupado} onClick={()=>void configurar()}>
-                <Bell size={17} aria-hidden="true" />{ocupado ? 'Configurando…' : ativo ? 'Desativar alertas neste aparelho' : 'Ativar notificações neste aparelho'}
-            </button>
+            {ativo === false && ativarNesteAparelho()}
             <button type="button" className={acaoPortal + ' transition-all duration-150 ease-out active:scale-[0.98] disabled:opacity-50'}
-                disabled={ocupado || !ativo} onClick={() => void testar()}>
+                disabled={ocupado || ativo !== true} onClick={() => void testar()}>
                 Enviar notificação de teste
             </button>
             {erro && !aviso && <p role="status" className="text-sm">{erro}</p>}
         </div>;
     return <>
+        <CentralNotificacoes conta={conta} escuro={escuro} pushAtivo={pushCredito} abrirFeedback={abrirFeedback}
+            lembretePush={ativo === false && <div className="mb-2 grid gap-2 rounded-xl bg-sky-500/10 p-2">
+                {ativarNesteAparelho(true)}
+                {erro && !aviso && <p role="status" className="text-xs">{erro}</p>}
+            </div>} />
+        {onboarding && <OnboardingPushR4 escuro={escuro} ocupado={ocupado} mensagem={erro}
+            ativar={() => void configurar()} adiar={() => adiar(true)} />}
         {controle && localControle ? createPortal(controle, localControle) : controle}
-        {aviso && <ComunicadoCoordenacaoR4 key={aviso.id + ':' + reabrir} aviso={aviso}
+        {aviso && ativo !== null && !onboarding && <ComunicadoCoordenacaoR4 key={aviso.id + ':' + reabrir} aviso={aviso}
             confirmar={fecharAviso} erro={erro} />}
     </>;
 }

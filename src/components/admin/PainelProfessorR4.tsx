@@ -67,7 +67,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     alternarTema, escuro, trocarFoto, abrirPush, onPerfilAtualizado, unidades, professores, alunos, operacao, notificacoes }: {
     perfil: PerfilAdmin; mes: string; onMes: (mes: string) => void; aulas: AgendamentoAdmin[]; bloqueios: BloqueioAdmin[];
     carregando: boolean; erro?: string; atualizar: () => Promise<void>; sair: () => Promise<void>;
-    alternarTema: () => void; escuro: boolean; trocarFoto: () => void; abrirPush: () => void;
+    alternarTema: () => void; escuro: boolean; trocarFoto: () => void; abrirPush?: () => void;
     onPerfilAtualizado: (perfil: PerfilAdmin) => void; unidades: UnidadeAdmin[];
     professores: ProfessorAdmin[]; alunos: AlunoAdmin[]; operacao: OperacaoR4; notificacoes: ReactNode;
 }) {

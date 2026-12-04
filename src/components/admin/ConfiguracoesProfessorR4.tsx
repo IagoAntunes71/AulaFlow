@@ -8,7 +8,7 @@ const rota = '/api/admin/perfis/meu-professor';
 const movimento = 'transition-all duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none';
 const primario = `inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--perfil-acao)] px-4 text-sm font-bold text-[var(--perfil-acao-texto)] hover:brightness-110 hover:shadow-md disabled:opacity-60 ${movimento}`;
 
-export function PreferenciasProfessorR4({ abrirPush }: { abrirPush: () => void }) {
+export function PreferenciasProfessorR4({ abrirPush }: { abrirPush?: () => void }) {
     const [preferencias, setPreferencias] = useState<typeof preferenciasPadrao | null>(null);
     const [pendente, setPendente] = useState<PreferenciaProfessor | null>(null);
     const [aviso, setAviso] = useState('');
@@ -51,10 +51,10 @@ export function PreferenciasProfessorR4({ abrirPush }: { abrirPush: () => void }
 
     return <div className="grid gap-5">
         <p className="text-sm leading-relaxed text-[var(--muted)]">Escolha quais avisos quer receber. Para receber no celular, ative as notificações neste aparelho.</p>
-        <button type="button" onClick={abrirPush}
+        {abrirPush && <button type="button" onClick={abrirPush}
             className={`flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--linha)] bg-[var(--perfil-card)] px-3 text-sm font-semibold text-[var(--perfil-destaque)] hover:brightness-110 ${movimento}`}>
-            <Bell size={16} aria-hidden="true" /> Gerenciar notificações neste aparelho
-        </button>
+            <Bell size={16} aria-hidden="true" /> Ativar notificações neste aparelho
+        </button>}
         {preferencias ? <ul className="divide-y divide-[var(--linha)] overflow-hidden rounded-2xl border border-[var(--linha)] bg-[var(--perfil-card)]">
             {(Object.keys(preferenciasProfessor) as PreferenciaProfessor[]).map((chave) => <li key={chave}>
                 <button type="button" role="switch" aria-checked={preferencias[chave]} aria-label={preferenciasProfessor[chave].rotulo}

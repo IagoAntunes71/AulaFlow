@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
+import OnboardingPushR4 from './OnboardingPushR4';
 import { Bell } from 'lucide-react';
 
 async function inscricaoEquipe() {
     if (!('serviceWorker' in navigator)) return null;
     const registro = await navigator.serviceWorker.getRegistration('/admin');
-    if (registro && new URL(registro.scope).pathname === '/admin') {
+    if (registro && new URL(registro.scope).pathname.replace(/\/$/, '') === '/admin') {
         return await registro.pushManager?.getSubscription();
     }
     return null;
@@ -34,64 +35,46 @@ export async function desativarPushEquipe() {
 
 const botao = 'rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-60';
 
-export default function NotificacoesEquipeR4({ convidarNoLogin, refSino }: {
-    convidarNoLogin: boolean;
+export default function NotificacoesEquipeR4({ escuro, refSino, atualizarAtivo, refAtivar }: {
+    escuro: boolean;
     refSino?: React.RefObject<HTMLButtonElement | null>;
+    atualizarAtivo: (ativo: boolean | null) => void;
+    refAtivar: React.RefObject<(() => void) | null>;
 }) {
-    const [ativo, setAtivo] = useState(false);
+    const [ativo, setAtivo] = useState<boolean | null>(null);
     const [ocupado, setOcupado] = useState(false);
     const [mensagem, setMensagem] = useState('');
-    const [disponivel, setDisponivel] = useState<boolean | null>(null);
-    const dialogo = useRef<HTMLDialogElement>(null);
-    const sino = useRef<HTMLButtonElement>(null);
-    const conviteExibido = useRef(false);
-    const titulo = useId();
-    const descricao = useId();
+    const [adiado, setAdiado] = useState(false);
+    const emAtivacao = useRef(false);
 
-    function abrir() {
-        conviteExibido.current = true;
-        if (dialogo.current && !dialogo.current.open) dialogo.current.showModal();
-    }
-
+    useEffect(() => { atualizarAtivo(ativo); return () => atualizarAtivo(null); }, [ativo, atualizarAtivo]);
     useEffect(() => {
         let vigente = true;
-
         async function consultar() {
-            const suportaPush = 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
-            const sub = suportaPush && Notification.permission === 'granted'
+            if (emAtivacao.current) return;
+            const sub = typeof Notification !== 'undefined' && Notification.permission === 'granted'
                 ? await inscricaoEquipe().catch(() => null) : null;
             const status = sub ? await chamadaPush({ acao: 'status', endpoint: sub.endpoint }).catch(() => null) : null;
-            if (!vigente) return;
-            setDisponivel(suportaPush);
-            setAtivo(status?.ativo === true);
-            if (convidarNoLogin && !status?.ativo && !conviteExibido.current) abrir();
+            if (vigente && !emAtivacao.current) setAtivo(status?.ativo === true);
         }
-
         void consultar();
-        return () => { vigente = false; };
-    }, [convidarNoLogin]);
+        window.addEventListener('focus', consultar);
+        return () => { vigente = false; window.removeEventListener('focus', consultar); };
+    }, []);
 
-    async function executar(acao: 'ativar' | 'desativar' | 'teste') {
+    async function executar() {
+        if (emAtivacao.current) return;
+        emAtivacao.current = true;
         setOcupado(true);
         setMensagem('');
         try {
-            if (acao === 'desativar') {
-                await desativarPushEquipe();
-                setAtivo(false);
-                setMensagem('Notificações desativadas neste aparelho.');
-                return;
-            }
-            if (acao === 'teste') {
-                const sub = await inscricaoEquipe();
-                if (!sub) throw new Error('Ative primeiro as notificações neste aparelho.');
-                await chamadaPush({ acao, endpoint: sub.endpoint });
-                setMensagem('Teste aceito pelo serviço de notificações. Confira o celular.');
-                return;
+            if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+                throw new Error('No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador compatível.');
             }
             const permissao = await Notification.requestPermission();
             if (permissao !== 'granted') throw new Error('Permita as notificações nas configurações do aparelho.');
             const registro = await navigator.serviceWorker.getRegistration('/admin');
-            if (!registro?.active || new URL(registro.scope).pathname !== '/admin') {
+            if (!registro?.active || new URL(registro.scope).pathname.replace(/\/$/, '') !== '/admin') {
                 throw new Error('Feche e reabra o R4 Equipe instalado antes de ativar.');
             }
             const res = await fetch('/api/admin/push', { cache: 'no-store' });
@@ -105,48 +88,31 @@ export default function NotificacoesEquipeR4({ convidarNoLogin, refSino }: {
                 sub = null;
             }
             sub ??= await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBinaria });
-            await chamadaPush({ acao, ...sub.toJSON() });
+            await chamadaPush({ acao: 'ativar', ...sub.toJSON() });
             setAtivo(true);
             setMensagem('Notificações ativadas neste aparelho.');
         } catch (erro) {
-            if (acao === 'teste' && !await inscricaoEquipe().catch(() => null)) setAtivo(false);
             setMensagem(erro instanceof Error ? erro.message : 'Erro ao configurar notificações.');
         } finally {
+            emAtivacao.current = false;
             setOcupado(false);
         }
     }
 
-    return <>
-        <CentralNotificacoes professor refSino={refSino} configuracao={<button type="button" ref={sino}
-            className={botao + ' my-2 self-start hover:bg-sky-500/10'} onClick={abrir}>Configurar alertas no aparelho</button>} />
+    useEffect(() => {
+        refAtivar.current = () => { void executar(); };
+        return () => { refAtivar.current = null; };
+    });
 
-        <dialog ref={dialogo} aria-labelledby={titulo} aria-describedby={descricao}
-            className="r4-painel fixed inset-0 m-auto max-h-[85dvh] w-[min(420px,calc(100%_-_2rem))] overflow-y-auto rounded-2xl border border-[var(--r4-borda)] p-5 shadow-xl backdrop:bg-black/50 motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0"
-            onCancel={(e) => { if (ocupado) e.preventDefault(); }}
-            onClose={() => { setMensagem(''); sino.current?.focus(); }}>
-            <div className="mb-3 flex items-center gap-3">
-                <span className="r4-painel-secundario grid size-10 shrink-0 place-items-center rounded-xl">
-                    <Bell size={20} aria-hidden="true" />
-                </span>
-                <h2 id={titulo} className="text-lg font-bold">{ativo ? 'Notificações da agenda' : 'Ativar notificações da agenda?'}</h2>
-            </div>
-            <p id={descricao} className="mb-4 text-sm">
-                {ativo ? 'Os avisos da agenda estão ativados neste aparelho.' : 'Receba avisos da sua agenda neste aparelho, mesmo quando o R4 Equipe estiver fechado.'}
-            </p>
-            {disponivel === false && <p className="r4-painel-secundario mb-4 rounded-lg p-3 text-sm">
-                No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador com suporte a notificações.
-            </p>}
-            {mensagem && <p role="status" className="mb-4 text-sm">{mensagem}</p>}
-            <div className="flex flex-wrap justify-end gap-2">
-                <button type="button" className={botao + ' border border-[var(--r4-borda)] hover:bg-black/5'} disabled={ocupado}
-                    onClick={() => dialogo.current?.close()}>{ativo ? 'Fechar' : 'Agora não'}</button>
-                {ativo && <button type="button" className={botao + ' border border-[var(--r4-borda)]'} disabled={ocupado}
-                    onClick={() => void executar('desativar')}>Desativar neste aparelho</button>}
-                {disponivel && <button type="button" className={botao + ' r4-acao hover:brightness-110 hover:shadow-md'} disabled={ocupado}
-                    onClick={() => void executar(ativo ? 'teste' : 'ativar')}>
-                    {ocupado ? 'Aguarde…' : ativo ? 'Enviar teste' : 'Ativar notificações'}
-                </button>}
-            </div>
-        </dialog>
+    const onboarding = ativo === false && !adiado;
+    return <>
+        <CentralNotificacoes professor escuro={escuro} refSino={refSino}
+            lembretePush={ativo === false && <div className="mb-2 grid gap-2 rounded-xl bg-sky-500/10 p-2">
+                <button type="button" disabled={ocupado} className={botao + ' flex items-center gap-2 hover:bg-sky-500/10'}
+                    onClick={() => void executar()}><Bell size={16} aria-hidden="true" /> Ativar notificações neste aparelho</button>
+            </div>} />
+        {onboarding && <OnboardingPushR4 escuro={escuro} ocupado={ocupado} mensagem={mensagem}
+            ativar={() => void executar()} adiar={() => setAdiado(true)} />}
+        {!onboarding && mensagem && !ativo && <p role="status" className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm rounded-xl border border-sky-500/40 bg-[#151E32] p-3 text-sm text-white shadow-lg">{mensagem}</p>}
     </>;
 }
