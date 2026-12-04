@@ -4,6 +4,7 @@ import { garantirHistoricoAgendamento } from "@/lib/agendamento-historico";
 import { garantirEstruturaContasResponsaveis } from '@/lib/cliente-auth';
 import { formatarTelefone, gerarVariantesTelefone, normalizarTelefone } from '@/lib/cliente-helpers';
 import { prepararCadastroAlunoR4 } from '@/lib/cadastro-aluno-r4';
+import { garantirHistoricoAluno } from '@/lib/aluno-historico';
 import { sql } from '@/lib/db';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { podeOperacao } from '@/lib/operacao-r4';
@@ -97,9 +98,16 @@ export async function GET(req: NextRequest) {
         let historico: Record<string, unknown>[] = [];
         if (req.nextUrl.searchParams.get('historico') === '1') {
             await garantirHistoricoAgendamento();
-            historico = await sql`SELECT h.id, h.criado_em, h.acao, h.responsavel, h.campos
+            await garantirHistoricoAluno();
+            historico = await sql`SELECT * FROM (
+                SELECT h.id, h.criado_em, h.acao, h.responsavel, h.campos, 'Agenda' AS categoria,
+                    h.agendamento_id AS aula_id
                 FROM r4_agendamento_historico h JOIN agendamentos a ON a.id = h.agendamento_id
-                WHERE a.aluno_id = ${id} ORDER BY h.criado_em DESC, h.id DESC LIMIT 200`;
+                WHERE a.aluno_id = ${id}
+                UNION ALL
+                SELECT h.id, h.criado_em, h.acao, h.responsavel, h.campos, 'Aluno', NULL
+                FROM r4_aluno_historico h WHERE h.aluno_id = ${id}
+            ) eventos ORDER BY criado_em DESC, id DESC, categoria`;
         }
         const unidades = inicio && fim ? [] : await sql`SELECT id, nome FROM unidades ORDER BY nome`;
         return NextResponse.json({ aluno, aulas, contatos, historico, unidades, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
@@ -118,6 +126,16 @@ export async function POST(req: NextRequest) {
         if (sessao.role === 'professor' || !podeOperacao(cfg,sessao.role,'todosAlunos') || !podeOperacao(cfg,sessao.role,'editarAlunos')) return erro('Sem permissão para alterar alunos.',403);
         await garantirEstruturaContasResponsaveis();
         await prepararCadastroAlunoR4();
+        await garantirHistoricoAluno();
+        const ator = sessao.nome + ' · Conta ' + sessao.id;
+        const contextoAuditoria = sql`SELECT set_config('r4.ator_aluno', ${ator}, true)`;
+        async function gravar(consulta: typeof contextoAuditoria) {
+            const [, linhas] = await sql.transaction([
+                contextoAuditoria,
+                consulta,
+            ]);
+            return linhas;
+        }
         const dados = await req.json();
         const id = Number(dados.id || 0);
         const acao = dados.acao;
@@ -131,8 +149,8 @@ export async function POST(req: NextRequest) {
         if (acao === 'criar') {
             if (sessao.role === 'atendimento' && !cfg.recepcaoCadastra) return erro('Cadastro indisponível para a recepção.',403);
             if (nome.length < 2 || (dados.telefone && !variantes.length)) return erro('Confira nome e WhatsApp.',400);
-            const [aluno] = await sql`INSERT INTO alunos (nome_aluno, colegio_nome, serie, telefone, responsavel_nome, contato_importado, ativo)
-                VALUES (${nome}, ${colegio}, ${serie}, '', ${responsavel}, ${telefone}, true) RETURNING id`;
+            const [aluno] = await gravar(sql`INSERT INTO alunos (nome_aluno, colegio_nome, serie, telefone, responsavel_nome, contato_importado, ativo)
+                VALUES (${nome}, ${colegio}, ${serie}, '', ${responsavel}, ${telefone}, true) RETURNING id`);
             return NextResponse.json({ id: aluno.id });
         }
         if (!idValido(id)) return erro('Aluno inválido.',400);
@@ -146,23 +164,23 @@ export async function POST(req: NextRequest) {
                 new Date(nascimento).toISOString().slice(0,10) !== nascimento))) return erro('Confira nome e nascimento.',400);
             const foto = typeof dados.foto_ficha === 'string' ? dados.foto_ficha : null;
             if (foto && (foto.length > 350000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(foto))) return erro('Foto inválida ou muito grande.',400);
-            const linhas = await sql`UPDATE alunos SET nome_aluno = ${nome}, colegio_nome = ${colegio}, serie = ${serie},
+            const linhas = await gravar(sql`UPDATE alunos SET nome_aluno = ${nome}, colegio_nome = ${colegio}, serie = ${serie},
                 colegio_id = CASE WHEN colegio_nome = ${colegio} THEN colegio_id ELSE
                     (SELECT id FROM colegios WHERE lower(nome) = lower(${colegio}) ORDER BY id LIMIT 1) END,
                 cor_agenda = CASE WHEN ${cor !== undefined} THEN nullif(${cor ?? null}, '') ELSE cor_agenda END,
                 unidade_preferencial_id = CASE WHEN ${dados.unidade_preferencial_id !== undefined} THEN (SELECT id FROM unidades WHERE id::text = ${texto(dados.unidade_preferencial_id, 20)}) ELSE unidade_preferencial_id END,
                 foto_ficha = coalesce(${foto},foto_ficha), nascimento = nullif(${nascimento},'')::date, sexo = ${texto(dados.sexo, 30)}, cpf = ${texto(dados.cpf, 20)}
-                WHERE id = ${id} RETURNING id`;
+                WHERE id = ${id} RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);
         }
         if (acao === 'contatos') {
             if (dados.telefone && !variantes.length) return erro('Informe um WhatsApp válido com DDD.',400);
-            const linhas = await sql`UPDATE alunos SET email = ${texto(dados.email,254)}, endereco = ${texto(dados.endereco,1000)},
+            const linhas = await gravar(sql`UPDATE alunos SET email = ${texto(dados.email,254)}, endereco = ${texto(dados.endereco,1000)},
                 responsavel_cpf = CASE WHEN ${dados.responsavel_cpf !== undefined} THEN ${texto(dados.responsavel_cpf,20)} ELSE responsavel_cpf END,
-                responsavel_parentesco = CASE WHEN  THEN  ELSE responsavel_parentesco END,
+                responsavel_parentesco = CASE WHEN ${dados.responsavel_parentesco !== undefined} THEN ${texto(dados.responsavel_parentesco,80)} ELSE responsavel_parentesco END,
                 contato_importado = CASE WHEN responsavel_id IS NULL THEN ${telefone} ELSE contato_importado END,
                 responsavel_nome = CASE WHEN responsavel_id IS NULL THEN ${responsavel} ELSE responsavel_nome END
-                WHERE id = ${id} RETURNING id`;
+                WHERE id = ${id} RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.',404);
         }
         if (acao === 'contato_extra') {
@@ -173,23 +191,23 @@ export async function POST(req: NextRequest) {
             const email = texto(dados.email,254);
             const cpf = texto(dados.cpf,20);
             const observacoes = texto(dados.observacoes,1000);
-            const linhas = idValido(contato) ? await sql`UPDATE r4_contatos_aluno SET nome = ${nomeContato},
+            const linhas = idValido(contato) ? await gravar(sql`UPDATE r4_contatos_aluno SET nome = ${nomeContato},
                 telefone = ${telefone}, parentesco = ${parentesco}, email = ${email}, cpf = ${cpf}, observacoes = ${observacoes}
-                WHERE id = ${contato} AND aluno_id = ${id} RETURNING id` : await sql`
+                WHERE id = ${contato} AND aluno_id = ${id} RETURNING id`) : await gravar(sql`
                 INSERT INTO r4_contatos_aluno (aluno_id,nome,telefone,parentesco,email,cpf,observacoes)
                 SELECT id,${nomeContato},${telefone},${parentesco},${email},${cpf},${observacoes} FROM alunos WHERE id = ${id}
-                RETURNING id`;
+                RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Contato ou aluno não encontrado.',404);
         }
         if (acao === 'remover_contato') {
             if (dados.confirmado !== 'on' || !idValido(Number(dados.contato_id))) return erro('Confirme a remoção.',400);
-            const linhas = await sql`DELETE FROM r4_contatos_aluno WHERE id = ${Number(dados.contato_id)} AND aluno_id = ${id} RETURNING id`;
+            const linhas = await gravar(sql`DELETE FROM r4_contatos_aluno WHERE id = ${Number(dados.contato_id)} AND aluno_id = ${id} RETURNING id`);
             return linhas.length ? NextResponse.json({ id }) : erro('Contato não encontrado.',404);
         }
         if (acao === 'vincular') {
             if (sessao.role !== 'admin' || dados.confirmado !== 'on' || !variantes.length) return erro('Confirme o responsável e o WhatsApp.',400);
             const [, linhas] = await sql.transaction([
-                sql`SELECT pg_advisory_xact_lock(840421)`,
+                sql`SELECT pg_advisory_xact_lock(840421), set_config('r4.ator_aluno', ${ator}, true)`,
                 sql`WITH alvo AS (
                     SELECT id, responsavel_nome FROM alunos WHERE id = ${id} AND responsavel_id IS NULL FOR UPDATE
                 ), existentes AS (
@@ -217,7 +235,7 @@ export async function POST(req: NextRequest) {
         if (acao === 'situacao' && ['true','false'].includes(dados.ativo)) {
             if (sessao.role !== 'admin' || dados.confirmado !== 'on') return erro('Apenas administradores podem confirmar a alteração de situação.',403);
             if (dados.ativo === 'true') {
-                const linhas = await sql`UPDATE alunos SET ativo = true WHERE id = ${id} RETURNING id`;
+                const linhas = await gravar(sql`UPDATE alunos SET ativo = true WHERE id = ${id} RETURNING id`);
                 return linhas.length ? NextResponse.json({ id }) : erro('Aluno não encontrado.', 404);
             }
             if (!Number.isSafeInteger(dados.aulas) || !Number.isSafeInteger(dados.pendencias)) {
@@ -227,7 +245,7 @@ export async function POST(req: NextRequest) {
             // Keep preview validation and the agenda update in one transaction.
             const [, , [resultado]] = await sql.transaction([
                 sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
-                sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`,
+                sql`SELECT set_config('r4.ator_agenda', ${ator}, true), set_config('r4.ator_aluno', ${ator}, true)`,
                 sql`WITH futuras AS MATERIALIZED (SELECT a.id, a.modelo_cobranca = 'pos_pago' AND NOT coalesce(a.acompanhamento,false) AS pendencia
         FROM agendamentos a WHERE a.aluno_id = ${id} AND a.excluido_em IS NULL
         AND (a.data + coalesce(a.hora_inicio,a.horario)) > (now() AT TIME ZONE 'America/Bahia')

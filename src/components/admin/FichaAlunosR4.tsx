@@ -23,7 +23,7 @@ const secoes = [
     { id: 'contatos', nome: 'Responsável', descricao: 'Responsável e acesso ao portal', Icone: Contact },
     { id: 'calendario', nome: 'Calendário', descricao: 'Aulas do aluno', Icone: CalendarDays },
     { id: 'controle', nome: 'Controle', descricao: 'Feedbacks e orientações', Icone: ClipboardList },
-    { id: 'historico', nome: 'Histórico', descricao: 'Alterações registradas na agenda', Icone: ClipboardList },
+    { id: 'historico', nome: 'Histórico', descricao: 'Alterações no perfil e nos agendamentos', Icone: ClipboardList },
     { id: 'situacao', nome: 'Situação', descricao: 'Inativar ou reativar', Icone: UserRoundX },
 ];
 const caminho = (id?: number, secao?: string) => '/admin/alunos' + (id ? '?aluno=' + id + (secao ? '&secao=' + secao : '') : '');
@@ -383,6 +383,50 @@ function ExcluirAluno({ aluno, aoExcluir }: { aluno: Ficha; aoExcluir: () => voi
     </div>;
 }
 
+type EventoFicha = {
+    id: number; criado_em: string; acao: string; responsavel: string;
+    categoria: 'Agenda' | 'Aluno'; campos: string[]; aula_id: number | null;
+};
+
+const rotulosAgenda: Record<string, string> = {
+    unidade_id: 'Unidade', professor_id: 'Professor', aluno_id: 'Aluno', materia: 'Matéria',
+    data: 'Data da aula', hora_inicio: 'Início', hora_fim: 'Término', duracao_minutos: 'Duração',
+    observacoes: 'Observações', feedback_professor: 'Feedback', status: 'Status', aluno_nome: 'Nome do aluno',
+    responsavel_nome: 'Responsável', aluno_telefone: 'Telefone', colegio_nome: 'Colégio', serie: 'Série',
+    excluido_em: 'Exclusão da agenda', notificado_whatsapp: 'Notificação por WhatsApp',
+};
+
+function HistoricoFicha({ nome, eventos, erro }: { nome: string; eventos?: EventoFicha[]; erro?: string }) {
+    const [soPerfil, setSoPerfil] = useState(false);
+    const visiveis = eventos?.filter(item => !soPerfil || item.categoria === 'Aluno');
+    return <section className="grid gap-3" aria-label="Histórico do aluno">
+        <div className={css.painel + ' grid gap-3'}>
+            <h2 className="font-bold">Filtros</h2>
+            <span className="w-fit rounded-full bg-sky-500/15 px-3 py-1 text-sm font-semibold">{nome}</span>
+            <div role="group" aria-label="Eventos exibidos" className="flex w-fit flex-wrap gap-1 rounded-xl border border-[var(--r4-borda)] p-1">
+                {[false, true].map(perfil => <button key={String(perfil)} type="button" aria-pressed={soPerfil === perfil}
+                    onClick={() => setSoPerfil(perfil)}
+                    className={'rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ' +
+                        (soPerfil === perfil ? 'bg-sky-700 text-white' : 'hover:bg-sky-500/15')}>
+                    {perfil ? 'Somente o perfil' : 'Perfil e agendamentos'}
+                </button>)}
+            </div>
+        </div>
+        {erro ? <p role="alert">{erro}</p> : !visiveis ? <p role="status">Carregando histórico…</p> :
+            visiveis.length === 0 ? <p role="status">Nenhuma alteração registrada para este filtro.</p> :
+                visiveis.map(item => <article key={item.categoria + ':' + item.id} className={css.painel + ' grid gap-2'}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <time dateTime={item.criado_em}>{new Date(item.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Bahia' })}</time>
+                        <span className="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold">{item.categoria}</span>
+                    </div>
+                    <p className="text-sm">Responsável pela ação · {item.responsavel}</p>
+                    <strong>{item.acao}{item.aula_id ? ' · Aula #' + item.aula_id : ''}</strong>
+                    {item.campos.length > 0 && <p className="text-sm">Campos alterados · {item.campos.map(campo =>
+                        (item.categoria === 'Agenda' ? rotulosAgenda[campo] : undefined) ?? campo).join(', ')}</p>}
+                </article>)}
+    </section>;
+}
+
 function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => void; pode: boolean }) {
     const router = useRouter();
     const [confirmado, setConfirmado] = useState(false);
@@ -409,7 +453,7 @@ function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => v
 
     return <dialog ref={el => { if (el && !el.open) el.showModal(); }}
         aria-labelledby="r4-situacao-aluno" onCancel={e => { e.preventDefault(); if (!ocupado) fechar(); }}
-        className="m-auto max-h-[90dvh] w-[min(92vw,29rem)] rounded-2xl border border-[var(--r4-borda)] bg-white p-6 text-slate-900 shadow-2xl [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100 backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm">
+        className="m-auto max-h-[90dvh] w-[min(92vw,29rem)] rounded-2xl border border-[var(--r4-borda)] bg-white p-6 text-slate-900 shadow-2xl motion-safe:transition-all motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100 backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm">
         <form onSubmit={confirmar} className="grid gap-4">
             <h2 id="r4-situacao-aluno" className="text-lg font-bold">{aluno.ativo ? 'Inativar aluno' : 'Reativar aluno'}</h2>
             <div className="flex items-center gap-3">
@@ -419,13 +463,13 @@ function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => v
                 <div><strong>{aluno.nome_aluno}</strong><p className="text-sm">{[aluno.email, formatarTelefone(aluno.telefone)].filter(Boolean).join(' · ')}</p></div>
             </div>
             {aluno.ativo ? <>
-                <p className="font-semibold text-rose-600 [.r4-admin[data-tema=escuro]_&]:text-rose-300">O aluno não aparecerá na seleção de novos agendamentos.</p>
+                <p className="font-semibold text-rose-600 [.r4-admin[data-tema=escuro]_&]:text-rose-300">O aluno não aparecerá mais na agenda!</p>
                 {impacto ? <ul className="list-disc space-y-1 pl-5 text-sm">
-                    <li>{impacto.aulas} agendamentos futuros removidos da agenda.</li>
-                    <li>{impacto.pendencias} pendências futuras vinculadas saem da cobrança em aberto.</li>
-                    <li>Pendências vencidas e aulas pagas ou isentas são preservadas.</li>
+                    <li>{impacto.aulas} agendamentos futuros excluídos.</li>
+                    <li>{impacto.pendencias} pendências futuras excluídas.</li>
+                    <li>Pendências vencidas e não pagas permanecem no fluxo.</li>
                 </ul> : pode && <p role="status">{consulta?.erro || 'Calculando o impacto…'}</p>}
-                <p className="text-sm">Reativar o aluno não restaura os agendamentos removidos.</p>
+                <p className="text-sm">Reativar o aluno não desfaz estas exclusões.</p>
             </> : <p>O aluno volta à lista de ativos e pode receber novos agendamentos.</p>}
             {!pode && <p>Somente administradores podem alterar a situação do aluno.</p>}
             {pode && <label className="flex items-center gap-2"><input type="checkbox" checked={confirmado}
@@ -433,9 +477,9 @@ function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => v
             {erro && <p role="alert" className="text-sm">{erro}</p>}
             <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" disabled={ocupado} onClick={fechar}
-                    className="rounded-lg border px-4 py-2 transition-all duration-200 hover:border-sky-500/40 active:scale-[0.98]">Cancelar</button>
+                    className="rounded-lg border px-4 py-2 transition-all duration-200 hover:border-sky-500/40 active:scale-[0.98] uppercase">Cancelar</button>
                 {pode && <button type="submit" disabled={ocupado || !confirmado || (aluno.ativo && !impacto)}
-                    className="r4-acao rounded-lg px-4 py-2 font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-50">
+                    className="r4-acao rounded-lg px-4 py-2 font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-50 uppercase hover:brightness-110 hover:shadow-md">
                     {ocupado ? 'Salvando…' : aluno.ativo ? 'Confirmar inativação' : 'Confirmar reativação'}
                 </button>}
             </div>
@@ -452,7 +496,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
     const [revisao, setRevisao] = useState(0);
     const [modo, setModo] = useState('alunos');
     const base = useConsulta<Base>('/api/admin/ficha-aluno', revisao);
-    const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: { id: number; criado_em: string; acao: string; responsavel: string }[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
+    const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: EventoFicha[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
     const alunos = base?.dados?.alunos || [];
     const aluno = dados?.dados?.aluno;
     const atualizar = () => { setRevisao((r) => r + 1); void atualizarPainel(); };
@@ -471,11 +515,11 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     <span className={css.avatar}>{aluno.foto_ficha ?
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={aluno.foto_ficha} alt="" /> : obterIniciais(aluno.nome_aluno)}</span>
-                    <div><h2>{aluno.nome_aluno}</h2><p>{[aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ') || 'Dados escolares pendentes'}</p><p>{aluno.nascimento && formatarDataBR(aluno.nascimento)} · Aulas</p>{aluno.cadastro && <small>Na R4 desde {formatarDataBR(aluno.cadastro.slice(0,10))}</small>}</div>
-                    <div className={css.contato}><small>Responsável principal</small><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p>{formatarTelefone(aluno.telefone)}</p><p>{aluno.email}</p><small>{!aluno.ativo ? 'Inativo' : aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
+                    <div><h2>{aluno.nome_aluno}</h2>{!aluno.ativo && <span className="inline-flex rounded-full bg-slate-500/20 px-3 py-1 text-xs font-semibold">Inativo</span>}<p>{[aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ') || 'Dados escolares pendentes'}</p><p>{aluno.nascimento && formatarDataBR(aluno.nascimento)} · Aulas</p>{aluno.cadastro && <small>Na R4 desde {formatarDataBR(aluno.cadastro.slice(0,10))}</small>}</div>
+                    <div className={css.contato}><small>Responsável principal</small><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p>{formatarTelefone(aluno.telefone)}</p><p>{aluno.email}</p><small>{aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
                 </header>
-                {!secao && <div className={css.atalhos}>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
-                    <Icone size={20} /><strong><TextoLayoutR4 id={"ficha_aba_" + destino} campo="titulo" texto={destino === "situacao" ? aluno.ativo ? "Inativar" : "Reativar" : nome} /></strong><small>{descricao}</small>
+                {!secao && <div className={css.atalhos}>{secoes.map(({ id: destino, nome, descricao, Icone }) => <Link key={destino} href={caminho(id,destino)} className="transition-all duration-200 hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98]" {...layout?.item("ficha_aba_" + destino, "ficha_abas", nome)}>
+                    <Icone size={20} /><strong>{destino === "situacao" ? (aluno.ativo ? "Inativar" : "Reativar") : <TextoLayoutR4 id={"ficha_aba_" + destino} campo="titulo" texto={nome} />}</strong><small>{descricao}</small>
                 </Link>)}</div>}
                 {secao === 'perfil' && <section className={css.painel} {...layout?.item("secao_perfil", "ficha", "Perfil do aluno")}>
                     <h2><TextoLayoutR4 id="secao_perfil" campo="titulo" texto="Perfil do aluno" /></h2>
@@ -511,14 +555,8 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
                     <div className={css.painel}><strong>Responsável principal</strong><p>{aluno.responsavel_nome || "Sem responsável"}</p><small>{[aluno.responsavel_parentesco, formatarTelefone(aluno.telefone), aluno.email].filter(Boolean).join(" · ")}</small></div><ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
                 </section>}
-                {secao === 'historico' && <section className={css.painel}>
-                    <h2>Histórico da agenda</h2>
-                    {dados?.dados?.historico.length ? dados.dados.historico.map(item => <article key={item.id} className={css.aula}>
-                        <strong>{item.acao}</strong>
-                        <small>{new Date(item.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Bahia' })} · Agenda</small>
-                        <p>{item.responsavel}</p>
-                    </article>) : <p>Nenhuma alteração registrada na agenda.</p>}
-                </section>}
+                {secao === 'historico' && <HistoricoFicha key={aluno.id} nome={aluno.nome_aluno}
+                    eventos={dados?.dados?.historico} erro={dados?.erro} />}
                 {secao === 'situacao' && <section {...layout?.item("secao_situacao", "ficha", "Situação")}>
                     <Situacao key={aluno.id + ":" + aluno.ativo} aluno={aluno} atualizar={atualizar} pode={Boolean(base?.dados?.podeAdministrar)} />
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
@@ -542,7 +580,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                             <Campo nome="Nome completo" name="nome_aluno" />
                             <p>Após salvar você pode completar os dados necessários para o cadastro desse aluno.</p>
                         </Formulario>
-                        <button type="button" onClick={() => setModo('alunos')} className="mt-3 rounded-lg px-3 py-2 transition hover:bg-sky-500/10 active:scale-[0.98]">Cancelar</button>
+                        <button type="button" onClick={() => setModo('alunos')} className="mt-3 rounded-lg px-3 py-2 transition hover:bg-sky-500/10 active:scale-[0.98] uppercase">Cancelar</button>
                     </section>
                 </dialog> : null}
         </>}

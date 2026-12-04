@@ -164,18 +164,17 @@ export async function PATCH(req: NextRequest) {
             body?.nome === undefined &&
             body?.materias === undefined
         ) {
-            if (ref.grupo_professor) {
-                await sql`
-                    UPDATE professores
-                    SET ativo = ${body.ativo}
-                    WHERE grupo_professor = ${ref.grupo_professor}
-                `;
-            } else {
-                await sql`
-                    UPDATE professores
-                    SET ativo = ${body.ativo}
-                    WHERE lower(trim(nome)) = lower(trim(${ref.nome}))
-                `;
+            const grupo = ref.grupo_professor?.trim() ? ref.grupo_professor : null;
+            const alterados = await sql`
+                UPDATE professores SET ativo = ${body.ativo}
+                WHERE id = ${ref.id}
+                    OR (${grupo}::text IS NOT NULL AND grupo_professor::text = ${grupo}::text)
+                    OR (${grupo}::text IS NULL AND nullif(trim(grupo_professor::text), '') IS NULL
+                        AND lower(trim(nome)) = lower(trim(${ref.nome})))
+                RETURNING id
+            `;
+            if (!alterados.length) {
+                return NextResponse.json({ error: 'Professor não encontrado.' }, { status: 404 });
             }
             return NextResponse.json({ sucesso: true });
         }

@@ -239,7 +239,7 @@ type Rascunho = {
 };
 
 const rota = '/admin/professores';
-const chaveProfessor = (p: ProfessorAdmin) => p.grupo_professor ? 'grupo:' + p.grupo_professor : 'nm:' + p.nome.trim().toLowerCase();
+const chaveProfessor = (p: ProfessorAdmin) => p.grupo_professor?.trim() ? 'grupo:' + p.grupo_professor : 'nm:' + p.nome.trim().toLowerCase();
 
 async function gravarProfessor(metodo: 'POST' | 'PATCH', payload: object) {
     const resposta = await fetch('/api/admin/professores', {
@@ -345,7 +345,7 @@ function CartaoProfessor({ professor: p }: { professor: ProfessorAgrupadoLista }
             <div className="min-w-0"><strong className={css.linha} title={p.nome}>{p.nome}</strong>
                 <small className={css.linha} title={p.unidades_nomes.join(' · ')}>{p.unidades_nomes.join(' · ')}</small>
             </div>
-            <span className={css.status} data-ativo={p.ativo}>{p.ativo ? 'Ativo' : 'Pausado'}</span>
+            <span className={css.status} data-ativo={p.ativo}>{p.ativo ? 'Ativo' : 'Inativo'}</span>
         </div>
         <div className={css.tags}>
             {materias.slice(0, 3).map((materia) => {
@@ -375,7 +375,7 @@ function VinculosProfessor({ registros, agendamentos, unidades }: {
                 const unidadeAtiva = unidades.some((u) => u.id === p.unidade_id && u.ativa !== false);
                 return <li key={p.id}><strong>{p.unidade_nome}</strong>
                     <span>Portal do Aluno · {p.ativo && unidadeAtiva ? 'Habilitado' : 'Indisponível'}</span>
-                    <span>Mapa do Dia · {!p.ativo ? 'Pausado' : unidadeAtiva ? 'Elegível na grade' : 'Unidade inativa'}</span>
+                    <span>Mapa do Dia · {!p.ativo ? 'Inativo' : unidadeAtiva ? 'Elegível na grade' : 'Unidade inativa'}</span>
                 </li>;
             })}</ul>
         </section>
@@ -401,6 +401,8 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
     const id = Number(params.get('professor'));
     const vinculos = params.get('secao') === 'vinculos';
     const modal = useRef<HTMLDialogElement>(null);
+    const modalSituacao = useRef<HTMLDialogElement>(null);
+    const [erroSituacao, setErroSituacao] = useState('');
     const [novo, setNovo] = useState(false);
     const [pendente, setPendente] = useState(false);
     const [busca, setBusca] = useState('');
@@ -439,13 +441,17 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         setNovo(false);
     }
     async function alternar(p: ProfessorAgrupadoLista) {
+        if (pendente) return;
         setPendente(true);
+        setErroSituacao('');
         setMensagem(undefined);
         try {
             await gravarProfessor('PATCH', { id: p.id, ativo: !p.ativo });
+            modalSituacao.current?.close();
+            if (!p.ativo) setStatus('ativos');
             await onRecarregarDadosAction();
         } catch (falha) {
-            setMensagem({ erro: true, texto: falha instanceof Error ? falha.message : 'Não foi possível atualizar o status.' });
+            setErroSituacao(falha instanceof Error ? falha.message : 'Não foi possível atualizar o status.');
         } finally { setPendente(false); }
     }
 
@@ -460,10 +466,32 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <button type="button" className={css.botao} aria-pressed={professor.ativo} disabled={pendente}
-                        onClick={() => void alternar(professor)}>{professor.ativo ? 'Ativo · Pausar' : 'Pausado · Ativar'}</button>
+                        onClick={() => {
+                            setErroSituacao('');
+                            modalSituacao.current?.showModal();
+                        }}>{professor.ativo ? 'Inativar Professor' : 'Reativar Professor'}</button>
                     {!vinculos && <button type="submit" form="editar-professor" className={css.botao + ' r4-acao'} disabled={pendente}>Salvar Alterações</button>}
                 </div>
             </header>
+            <dialog ref={modalSituacao} aria-labelledby="professor-situacao-titulo"
+                onCancel={e => { if (pendente) e.preventDefault(); }}
+                className={css.modal + ' motion-safe:transition-all motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0'}>
+                <div className="grid gap-4 p-5">
+                    <h2 id="professor-situacao-titulo" className="text-lg font-bold">
+                        {professor.ativo ? 'Inativar Professor' : 'Reativar Professor'}
+                    </h2>
+                    <p>{professor.ativo ? 'Confirma a inativação de' : 'Confirma a reativação de'} <strong>{professor.nome}</strong>?</p>
+                    {erroSituacao && <p role="alert">{erroSituacao}</p>}
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button type="button" disabled={pendente} onClick={() => modalSituacao.current?.close()}
+                            className={css.botao + ' transition-all duration-150 ease-out active:scale-[0.98]'}>Cancelar</button>
+                        <button type="button" disabled={pendente} onClick={() => void alternar(professor)}
+                            className={css.botao + ' r4-acao transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]'}>
+                            {pendente ? 'Salvando…' : professor.ativo ? 'Confirmar inativação' : 'Confirmar reativação'}
+                        </button>
+                    </div>
+                </div>
+            </dialog>
             <nav className="flex flex-wrap gap-2" aria-label="Seções do professor">
                 <Link className={css.botao} href={perfil} aria-current={!vinculos ? 'page' : undefined}
                     {...layout?.item('professor_dados', 'abas_professor', 'Dados e grade de horários')}>Dados e grade de horários</Link>
@@ -508,7 +536,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                     {unidadesAtivas.filter((u) => !u.unidade_presencial_id).map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
                 </select>
                 <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-                    <option value="todos">Todos</option><option value="ativos">Ativos</option><option value="pausados">Pausados</option>
+                    <option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option>
                 </select>
                 <button type="button" className={css.botao + ' r4-acao'} onClick={() => {
                     setNovo(true);
