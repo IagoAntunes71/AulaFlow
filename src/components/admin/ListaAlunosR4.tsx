@@ -2,17 +2,25 @@
 
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Building2, CalendarDays, Download, GraduationCap, KeyRound, Phone, Plus, Search, UserRound } from 'lucide-react';
+import { Building2, Cake, CalendarDays, Download, KeyRound, Mail, Phone, Plus, Search, UserRound } from 'lucide-react';
 import { formatarTelefone } from '@/lib/cliente-helpers';
-import { obterIniciais } from './types';
+import { formatarDataBR, obterIniciais } from './types';
 import css from './ListaAlunosR4.module.css';
+
+export function idadeExibida(nascimento: string, hoje: string) {
+    const ano = Number(hoje.slice(0, 4)) - Number(nascimento.slice(0, 4));
+    const idade = ano - Number(hoje.slice(5) < nascimento.slice(5));
+    return idade >= 0 && Number.isFinite(idade) ? idade + (idade === 1 ? ' ano' : ' anos') : '';
+}
+
+export const hojeLocal = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bahia' }).format(new Date());
 
 export type Aluno = {
     id: number; nome_aluno: string; colegio_nome: string; serie: string; ativo: boolean; 
     responsavel_id: number | null; responsavel_nome: string; telefone: string; tem_pin: boolean; nascimento: string | null;
-    cor_agenda?: string | null; unidade_nome?: string | null; tem_foto?: boolean;
+    email?: string | null; cor_agenda?: string | null; unidade_nome?: string | null; tem_foto?: boolean;
 };
 
 const porPagina = 24;
@@ -48,27 +56,33 @@ function Dado({ icone, texto, ausente, badge }: { icone: ReactNode; texto: strin
 function CartaoAluno({ aluno, foto }: { aluno: Aluno; foto?: string }) {
     const [fotoFalhou, setFotoFalhou] = useState('');
     const nome = nomeLimpo(aluno.nome_aluno);
-    const escola = [aluno.serie, aluno.colegio_nome].filter(Boolean).join(' · ');
+    const escola = [aluno.serie, aluno.colegio_nome].filter(Boolean).join(' - ');
     const titulo = [nome, escola].filter(Boolean).join(' — ');
     const cor = (normalizar(nome).codePointAt(0) ?? 0) % 4;
-    return <article className={css.card} data-cor={cor}>
+    const corAgenda = aluno.cor_agenda && /^#[0-9a-f]{6}$/i.test(aluno.cor_agenda) ? aluno.cor_agenda : undefined;
+    const nascimento = aluno.nascimento
+        ? [formatarDataBR(aluno.nascimento), idadeExibida(aluno.nascimento, hojeLocal())].filter(Boolean).join(' · ')
+        : 'Nascimento não cadastrado';
+    return <article className={css.card + ' transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40'} data-cor={cor}
+        style={corAgenda ? { '--avatar': corAgenda } as CSSProperties : undefined}>
         <div className={css.topoCard}>
             <span className={css.avatar} aria-hidden="true">
                 {foto && fotoFalhou !== foto ?
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={foto} alt="" onError={() => setFotoFalhou(foto)} /> : obterIniciais(nome)}
             </span>
-            <Link className={css.agenda} href={caminho(aluno.id) + '&secao=calendario'} title="Ver agenda do aluno"
+            <Link className={css.agenda + " transition-all duration-150 ease-out active:scale-[0.98]"} href={caminho(aluno.id) + '&secao=calendario'} title="Ver agenda do aluno"
                 aria-label={'Ver agenda do aluno: ' + nome}><CalendarDays size={17} /></Link>
         </div>
         <Link className={css.titulo} href={caminho(aluno.id)} title={titulo}>{titulo}</Link>
         <ul className={css.dados}>
             <Dado icone={<Phone />} texto={formatarTelefone(aluno.telefone) || 'Telefone não cadastrado'} ausente={!aluno.telefone} />
             <Dado icone={<UserRound />} texto={aluno.responsavel_nome || 'Responsável não cadastrado'} ausente={!aluno.responsavel_nome} />
-            <Dado icone={<GraduationCap />} texto={escola || 'Dados escolares pendentes'} ausente={!escola} />
-            <Dado icone={<KeyRound />} texto={portal(aluno)} badge ausente={portal(aluno) !== 'Portal ativo'} />
+            <Dado icone={<Cake />} texto={nascimento} ausente={!aluno.nascimento} />
+            <Dado icone={<Mail />} texto={aluno.email || 'E-mail não disponível'} ausente={!aluno.email} />
             <Dado icone={<Building2 />} texto={aluno.unidade_nome || 'Unidade não identificada'} ausente={!aluno.unidade_nome} />
         </ul>
+        <div className={css.portal}><KeyRound size={12} aria-hidden="true" />{portal(aluno)}</div>
     </article>;
 }
 
@@ -173,6 +187,7 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
         </>)}
     </>;
 }
+
 
 
 
