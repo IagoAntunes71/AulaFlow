@@ -18,11 +18,12 @@ import { SERIES_ESCOLARES, formatarTelefone } from '@/lib/cliente-helpers';
 import { AlunoAdmin, ResponsavelContaAdmin, TemaClasses } from './types';
 
 export default function AbaAlunos({
-                                      responsaveis,
+                                      responsaveis, contaId,
                                       classes,
                                       onRecarregarDadosAction,
                                   }: {
     responsaveis: ResponsavelContaAdmin[];
+    contaId?: number;
     classes: TemaClasses;
     onRecarregarDadosAction: () => Promise<void>;
 }) {
@@ -284,6 +285,7 @@ export default function AbaAlunos({
     const digitosBuscaAluno = buscaAluno.replace(/\D/g, '');
 
     const responsaveisFiltrados = responsaveis.filter((resp) => {
+        if (contaId !== undefined) return Number(resp.id) === contaId;
         if (filtroPinAluno === 'com_pin' && !resp.tem_pin) return false;
         if (filtroPinAluno === 'sem_pin' && resp.tem_pin) return false;
         if (filtroPinAluno === 'conflito' && !resp.conflito_migracao) return false;
@@ -310,8 +312,8 @@ export default function AbaAlunos({
 
     return (
         <section className="space-y-5">
-            <div className={`border rounded-2xl p-5 space-y-4 ${clsCard}`}>
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div className={contaId === undefined ? `border rounded-2xl p-5 space-y-4 ${clsCard}` : undefined}>
+                <div hidden={contaId !== undefined} className={contaId === undefined ? "grid grid-cols-1 md:grid-cols-12 gap-3 items-end" : undefined}>
                     <div className="md:col-span-7">
                         <label className={`block text-[11px] mb-1 ${clsSubtexto}`}>{textoR4("Buscar por Responsável, Número de WhatsApp, Aluno ou Colégio")}</label>
                         <div className="flex items-center gap-2">
@@ -383,7 +385,7 @@ export default function AbaAlunos({
                     className={`border rounded-2xl p-10 text-center text-sm ${clsCard} ${clsSubtexto}`}
                 >{textoR4("Nenhuma conta de responsável ou aluno encontrada para esta busca.")}</div>
             ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className={contaId === undefined ? "grid grid-cols-1 lg:grid-cols-2 gap-4" : "grid grid-cols-1"}>
                     {responsaveisFiltrados.map((resp) => {
                         const editandoConta = editResponsavelId === resp.id;
                         const pedindoExclusaoConta =

@@ -6,7 +6,7 @@ import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
+import { KeyRound, Trash2, UserPlus, X, ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
 import { formatarTelefone, normalizarTelefone, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -91,8 +91,23 @@ function DadosEscolares({ aluno, bloqueado }: { aluno?: Aluno; bloqueado?: boole
     </>;
 }
 
-function Formulario({ acao, id, children, atualizado, texto = 'Salvar', voltar }: {
-    acao: string; id?: number; children: ReactNode; atualizado: (id?: number) => void; texto?: string; voltar?: string;
+const parentescos = ['Mãe', 'Pai', 'Madrasta', 'Padrasto', 'Avó', 'Avô', 'Tia', 'Tio', 'Irmã', 'Irmão',
+    'Cuidador(a)', 'Professor(a)', 'Coordenador(a)', 'Responsável legal', 'Outro'];
+
+const modalResponsavel = 'm-auto max-h-[90dvh] w-[92vw] rounded-2xl border border-[var(--linha)] bg-[var(--superficie)] p-5 text-[var(--texto)] shadow-2xl motion-safe:transition-all motion-safe:duration-300 motion-safe:starting:opacity-0 motion-safe:starting:scale-95 backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm';
+const botaoModal = 'rounded-full! px-5! py-2.5! text-sm font-medium transition-all duration-150 ease-out hover:brightness-110 motion-safe:active:scale-[0.98]';
+
+function Parentesco({ name, valor, bloqueado }: { name: string; valor?: string | null; bloqueado?: boolean }) {
+    return <label>Parentesco<select name={name} defaultValue={valor || ''} disabled={bloqueado}
+        className="transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-sky-500/30">
+        <option value="">Selecione o título</option>
+        {valor && !parentescos.includes(valor) && <option>{valor}</option>}
+        {parentescos.map(item => <option key={item}>{item}</option>)}
+    </select></label>;
+}
+
+function Formulario({ acao, id, children, atualizado, texto = 'Salvar', voltar, lateral, cancelar }: {
+    acao: string; id?: number; children: ReactNode; atualizado: (id?: number) => void; texto?: string; voltar?: string; lateral?: ReactNode; cancelar?: () => void;
 }) {
     const [ocupado, setOcupado] = useState(false);
     const [erro, setErro] = useState('');
@@ -115,16 +130,18 @@ function Formulario({ acao, id, children, atualizado, texto = 'Salvar', voltar }
         finally { setOcupado(false); }
     }
     return <form className={voltar ? "flex flex-col items-start gap-5 lg:flex-row" : css.formulario} onSubmit={enviar}><div className={voltar ? css.formulario + " " + css.formularioHorizontal : css.formulario}>{children}</div>
-        <div className={voltar ? "flex w-full gap-3 lg:w-32 lg:shrink-0 lg:flex-col" : "grid content-start gap-2"}>
+        <div className={voltar ? "flex w-full gap-3 lg:w-32 lg:shrink-0 lg:flex-col" : cancelar ? "flex flex-wrap items-center justify-end gap-3" : "grid content-start gap-2"}>
+            {cancelar && <button type="button" className={botaoModal} disabled={ocupado} onClick={cancelar}>Cancelar</button>}
             {voltar && <Link href={voltar} className={css.acaoLateral + ' transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40 active:scale-[0.98]'}>
                 <span className="grid size-7 place-items-center rounded-full bg-amber-400 text-slate-900"><ArrowLeft size={15} aria-hidden="true" /></span>
                 <strong>VOLTAR</strong><small>Cancelar edição e voltar ao menu.</small>
             </Link>}
-        {texto && <button className={voltar ? css.acaoLateral + ' transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]' : 'r4-acao transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]'} disabled={ocupado}>
+        {texto && <button className={voltar ? css.acaoLateral + ' transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]' : cancelar ? 'r4-acao ' + botaoModal : 'r4-acao transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]'} disabled={ocupado}>
                 {voltar && <span className="grid size-7 place-items-center rounded-full bg-emerald-600 text-white"><Check size={15} aria-hidden="true" /></span>}
                 <strong>{ocupado ? 'Salvando…' : texto}</strong>
                 {voltar && <small>Salvar alterações e voltar ao menu.</small>}
             </button>}
+            {lateral}
         </div>
         {erro && <p role="alert">{erro}</p>}
     </form>;
@@ -362,7 +379,7 @@ function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; con
         return <>
             {contato && <input type="hidden" name="contato_id" value={contato.id} />}
             <label>Nome completo<input name="nome" required maxLength={180} defaultValue={contato?.nome} /></label>
-            <Campo nome="Parentesco" name="parentesco" valor={contato?.parentesco} />
+            <Parentesco name="parentesco" valor={contato?.parentesco} />
             <Campo nome="Telefone" name="telefone" tipo="tel" valor={formatarTelefone(contato?.telefone || '')} />
             <Campo nome="E-mail" name="email" tipo="email" valor={contato?.email} />
             <Campo nome="CPF" name="cpf" valor={contato?.cpf} />
@@ -389,20 +406,24 @@ function ContatosAdicionais({ id, contatos, atualizar, pode }: { id: number; con
         {novo && <dialog ref={el => { if (el && !el.open) el.showModal(); }} aria-labelledby="novo-responsavel"
             onCancel={() => abrirNovo(false)}
             className="font-sans antialiased m-auto max-h-[90dvh] w-[min(92vw,30rem)] rounded-2xl border border-[var(--linha)] bg-white p-6 text-slate-900 shadow-2xl transition-all duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none backdrop:bg-slate-950/60 [.r4-admin[data-tema=escuro]_&]:bg-[#151E32] [.r4-admin[data-tema=escuro]_&]:text-slate-100">
-            <h3 id="novo-responsavel" className="mb-3 font-bold">Novo responsável</h3>
-            <Formulario acao="contato_extra" id={id} atualizado={() => { abrirNovo(false); atualizar(); }} texto="Salvar responsável">
+            <header className="mb-4 flex items-center gap-3 border-b border-[var(--linha)] pb-3">
+                <span className="grid size-9 place-items-center rounded-xl bg-sky-500/10 text-[var(--acento)]"><UserPlus size={19} /></span>
+                <h3 id="novo-responsavel" className="flex-1 font-semibold">Novo responsável</h3>
+                <button type="button" aria-label="Fechar" className="transition-colors hover:bg-sky-500/10" onClick={() => abrirNovo(false)}><X size={18} /></button>
+            </header>
+            <Formulario acao="contato_extra" id={id} atualizado={() => { abrirNovo(false); atualizar(); }} texto="Salvar responsável" cancelar={() => abrirNovo(false)}>
                 {campos()}
             </Formulario>
-            <button type="button" className="mt-3 rounded-lg border px-3 py-2 transition-colors hover:border-sky-500" onClick={() => abrirNovo(false)}>Cancelar</button>
         </dialog>}
     </div>;
 }
 
-function ExcluirAluno({ aluno, aoExcluir }: { aluno: Ficha; aoExcluir: () => void }) {
+function ExcluirAluno({ aluno, aoExcluir, lateral = false }: { aluno: Ficha; aoExcluir: () => void; lateral?: boolean }) {
+    const [aberto, setAberto] = useState(false);
     const [ocupado, setOcupado] = useState(false);
     const [erro, setErro] = useState('');
     async function excluir() {
-        if (ocupado || !window.confirm(`Excluir definitivamente a ficha de ${aluno.nome_aluno} do R4 e do Portal? As aulas já registradas ficarão no histórico. Esta ação é irreversível.`)) return;
+        if (ocupado) return;
         setOcupado(true);
         setErro('');
         try {
@@ -412,13 +433,33 @@ function ExcluirAluno({ aluno, aoExcluir }: { aluno: Ficha; aoExcluir: () => voi
             setErro(falha instanceof Error ? falha.message : 'Não foi possível excluir o aluno.');
         } finally { setOcupado(false); }
     }
-    return <div className="mt-4 border-t pt-3">
-        <button type="button" disabled={ocupado} onClick={() => void excluir()}
-            className="rounded-lg border border-rose-600 px-3 py-2 font-semibold text-rose-600">
-            {ocupado ? 'Excluindo…' : 'Excluir aluno definitivamente'}
+    const fechar = () => { setAberto(false); setErro(''); };
+    return <>
+        <button type="button" onClick={() => setAberto(true)}
+            className={(lateral ? css.acaoLateral + ' w-full' : 'rounded-lg border px-3 py-2') + ' transition-all duration-200 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98]'}>
+            {lateral ? <><span className="grid size-7 place-items-center rounded-full bg-rose-600 text-white"><Trash2 size={15} /></span>
+                <strong>EXCLUIR</strong><small>Excluir aluno definitivamente.</small></> : 'Excluir aluno definitivamente'}
         </button>
-        {erro && <p role="alert">{erro}</p>}
-    </div>;
+        {aberto && <dialog ref={el => { if (el && !el.open) el.showModal(); }}
+            aria-labelledby="titulo-excluir-aluno" className={modalResponsavel + ' max-w-sm'}
+            onCancel={e => { e.preventDefault(); if (!ocupado) fechar(); }}>
+            <div className="relative grid justify-items-center gap-3 pt-4 text-center">
+                <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}
+                    className="absolute right-0 top-0 rounded-full! transition-colors hover:bg-slate-500/10"><X size={16} /></button>
+                <span className="grid size-12 place-items-center rounded-xl bg-rose-50 text-rose-600 [.r4-admin[data-tema=escuro]_&]:bg-rose-500/15 [.r4-admin[data-tema=escuro]_&]:text-rose-300"><Trash2 size={23} /></span>
+                <h3 id="titulo-excluir-aluno" className="text-lg font-bold">Excluir aluno</h3>
+                <p>Tem certeza que deseja excluir definitivamente este aluno?</p>
+                <strong className="text-sm">{aluno.nome_aluno}</strong>
+                <p>As aulas já registradas ficam no histórico.</p>
+                {erro && <p role="alert">{erro}</p>}
+                <div className="mt-2 grid w-full grid-cols-2 gap-3">
+                    <button type="button" autoFocus disabled={ocupado} onClick={fechar} className={botaoModal + ' bg-slate-500/10'}>Cancelar</button>
+                    <button type="button" disabled={ocupado} onClick={() => void excluir()}
+                        className={botaoModal + ' bg-rose-700 text-white'}>{ocupado ? 'Excluindo…' : 'Confirmar'}</button>
+                </div>
+            </div>
+        </dialog>}
+    </>;
 }
 
 type EventoFicha = {
@@ -525,7 +566,8 @@ function Situacao({ aluno, atualizar, pode }: { aluno: Ficha; atualizar: () => v
     </dialog>;
 }
 
-export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: ReactNode; atualizarPainel: () => Promise<void> }) {
+export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: (id?: number, atualizarFicha?: () => void) => ReactNode; atualizarPainel: () => Promise<void> }) {
+    const [contaAberta, setContaAberta] = useState<number>();
     const params = useSearchParams();
     const router = useRouter();
     const id = Number(params.get('aluno')) || 0;
@@ -540,7 +582,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
     const atualizar = () => { setRevisao((r) => r + 1); void atualizarPainel(); };
     const erro = base?.erro || dados?.erro;
     const aposExcluir = () => { router.replace(caminho()); setModo('alunos'); atualizar(); };
-    if (base?.erro && !id) return <div className={css.ficha + " font-sans antialiased"}><p role="alert">{base.erro} <button type="button" onClick={atualizar}>Atualizar</button></p>{contas}</div>;
+    if (base?.erro && !id) return <div className={css.ficha + " font-sans antialiased"}><p role="alert">{base.erro} <button type="button" onClick={atualizar}>Atualizar</button></p>{contas()}</div>;
     return <div className={css.ficha + " font-sans antialiased"}>
         {id > 0 ? <>
             <nav className={css.breadcrumb} aria-label="Localização">
@@ -581,15 +623,28 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     </Formulario>
                 </section>}
                 {secao === 'contatos' && <section className={css.painel} {...layout?.item("secao_contatos", "ficha", "Contatos")}>
-                    <h2><TextoLayoutR4 id="secao_contatos" campo="titulo" texto="Dados do responsável" /></h2>
-                    <Formulario voltar={caminho(id)} acao="contatos" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'SALVAR' : ''}>
-                        <Campo nome="E-mail de contato" name="email" valor={aluno.email} tipo="email" bloqueado={!base?.dados?.podeEditar} />
+                    <h2>Dados do Responsável Principal</h2>
+                    <Formulario voltar={caminho(id)} acao="contatos" id={id} atualizado={atualizar}
+                        texto={base?.dados?.podeEditar ? 'SALVAR' : ''}
+                        lateral={base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} lateral />}>
+                        <Campo nome="Nome completo" name="responsavel_nome" valor={aluno.responsavel_nome} bloqueado={Boolean(aluno.responsavel_id) || !base?.dados?.podeEditar} />
+                        <Campo nome="CPF" name="responsavel_cpf" valor={aluno.responsavel_cpf} bloqueado={!base?.dados?.podeEditar} />
+                        <Campo nome="E-mail" name="email" valor={aluno.email} tipo="email" bloqueado={!base?.dados?.podeEditar} />
+                        <Campo nome="Telefone (WhatsApp)" name="telefone" tipo="tel" valor={formatarTelefone(aluno.telefone)} bloqueado={Boolean(aluno.responsavel_id) || !base?.dados?.podeEditar} />
+                        <Parentesco name="responsavel_parentesco" valor={aluno.responsavel_parentesco} bloqueado={!base?.dados?.podeEditar} />
                         <label>Endereço<textarea name="endereco" defaultValue={aluno.endereco} maxLength={1000} disabled={!base?.dados?.podeEditar} /></label>
-                        <h3>Responsável principal</h3><Campo nome="CPF do responsável" name="responsavel_cpf" valor={aluno.responsavel_cpf} bloqueado={!base?.dados?.podeEditar} /><Campo nome="Parentesco" name="responsavel_parentesco" valor={aluno.responsavel_parentesco} bloqueado={!base?.dados?.podeEditar} />
-                        <Campo nome="Nome do responsável" name="responsavel_nome" valor={aluno.responsavel_nome} bloqueado={Boolean(aluno.responsavel_id) || !base?.dados?.podeEditar} />
-                        <Campo nome="WhatsApp do responsável" name="telefone" tipo="tel" valor={formatarTelefone(aluno.telefone)} bloqueado={Boolean(aluno.responsavel_id) || !base?.dados?.podeEditar} />
+                        {aluno.responsavel_id && <button type="button" className={botaoModal + ' my-3 inline-flex items-center gap-2 text-[var(--acento)]'}
+                            onClick={() => setContaAberta(Number(aluno.responsavel_id))}><KeyRound size={16} /> Gerenciar Conta e PIN no Portal</button>}
                     </Formulario>
-                    {aluno.responsavel_id && <Link href={caminho()} onClick={() => setModo('portal')}>Gerenciar conta e PIN no Portal</Link>}
+                    {contaAberta && <dialog ref={el => { if (el && !el.open) el.showModal(); }}
+                        className={modalResponsavel + ' max-w-3xl'} aria-labelledby="titulo-conta-portal"
+                        onCancel={e => { e.preventDefault(); setContaAberta(undefined); }}>
+                        <header className="mb-3 flex items-center justify-between gap-2">
+                            <h3 id="titulo-conta-portal">Conta do Portal</h3>
+                            <button type="button" aria-label="Fechar conta do Portal" className="transition-colors hover:bg-sky-500/10" onClick={() => setContaAberta(undefined)}><X size={18} /></button>
+                        </header>
+                        {contas(contaAberta, () => setRevisao(r => r + 1))}
+                    </dialog>}
                     {!aluno.responsavel_id && base?.dados?.podeAdministrar && <details>
                         <summary>Vincular responsável ao Portal</summary>
                         <Formulario acao="vincular" id={id} atualizado={atualizar} texto="Vincular responsável">
@@ -597,7 +652,6 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                             <label className={css.confirmar}><input required name="confirmado" type="checkbox" /> Confirmei o WhatsApp e que o responsável pode acessar este aluno</label>
                         </Formulario>
                     </details>}
-                    {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
                     <div className={css.painel}><strong>Responsável principal</strong><p>{aluno.responsavel_nome || "Sem responsável"}</p><small>{[aluno.responsavel_parentesco, formatarTelefone(aluno.telefone), aluno.email].filter(Boolean).join(" · ")}</small></div><ContatosAdicionais id={id} contatos={dados?.dados?.contatos || []} atualizar={atualizar} pode={Boolean(base?.dados?.podeEditar)} />
                 </section>}
                 {secao === 'historico' && <HistoricoFicha key={aluno.id} nome={aluno.nome_aluno}
@@ -613,7 +667,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </> : <>
             <ListaAlunosR4 alunos={alunos} modo={modo} setModo={setModo} podeCriar={Boolean(base?.dados?.podeCriar)}
                 carregando={!base} revisao={revisao} />
-            {modo === 'portal' ? <section {...layout?.item("contas_portal", "listagem", "Contas do Portal")}>{contas}</section> :
+            {modo === 'portal' ? <section {...layout?.item("contas_portal", "listagem", "Contas do Portal")}>{contas()}</section> :
                 modo === 'novo' ? <NovoAlunoR4 colegios={base?.dados?.colegios ?? []}
                     fechar={() => setModo('alunos')}
                     cadastrar={async campos => {
@@ -626,6 +680,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
         </>}
     </div>;
 }
+
 
 
 
