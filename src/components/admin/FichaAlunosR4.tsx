@@ -19,7 +19,7 @@ type Aula = { id: number; data: string; inicio: string; fim: string; materia: st
 type Base = { alunos: Aluno[]; podeEditar: boolean; podeCriar: boolean; podeAdministrar: boolean };
 const secoes = [
     { id: 'perfil', nome: 'Perfil', descricao: 'Dados pessoais e escolares', Icone: UserRound },
-    { id: 'contatos', nome: 'Contatos', descricao: 'Responsável e acesso ao portal', Icone: Contact },
+    { id: 'contatos', nome: 'Responsável', descricao: 'Responsável e acesso ao portal', Icone: Contact },
     { id: 'calendario', nome: 'Calendário', descricao: 'Aulas do aluno', Icone: CalendarDays },
     { id: 'controle', nome: 'Controle', descricao: 'Feedbacks e orientações', Icone: ClipboardList },
     { id: 'situacao', nome: 'Situação', descricao: 'Inativar ou reativar', Icone: UserRoundX },
@@ -316,7 +316,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
                     </Formulario>
                 </section>}
                 {secao === 'contatos' && <section className={css.painel} {...layout?.item("secao_contatos", "ficha", "Contatos")}>
-                    <h2><TextoLayoutR4 id="secao_contatos" campo="titulo" texto="Contatos" /></h2>
+                    <h2><TextoLayoutR4 id="secao_contatos" campo="titulo" texto="Responsável" /></h2>
                     <Formulario acao="contatos" id={id} atualizado={atualizar} texto={base?.dados?.podeEditar ? 'Salvar contatos' : ''}>
                         <Campo nome="E-mail de contato" name="email" valor={aluno.email} tipo="email" bloqueado={!base?.dados?.podeEditar} />
                         <label>Endereço<textarea name="endereco" defaultValue={aluno.endereco} maxLength={1000} disabled={!base?.dados?.podeEditar} /></label>
@@ -347,9 +347,21 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: Rea
             <ListaAlunosR4 alunos={alunos} modo={modo} setModo={setModo} podeCriar={Boolean(base?.dados?.podeCriar)}
                 carregando={!base} revisao={revisao} />
             {modo === 'portal' ? <section {...layout?.item("contas_portal", "listagem", "Contas do Portal")}>{contas}</section> :
-                modo === 'novo' ? <section className={css.painel}><h2>Novo aluno</h2><Formulario acao="criar" atualizado={() => { atualizar(); setModo('alunos'); }}>
-                    <DadosEscolares /><Campo nome="Responsável" name="responsavel_nome" /><Campo nome="WhatsApp do responsável" name="telefone" tipo="tel" />
-                </Formulario></section> : null}
+                modo === 'novo' ? <dialog ref={dialogo => { if (dialogo && !dialogo.open) dialogo.showModal(); }}
+                    aria-labelledby="r4-novo-aluno" onCancel={() => setModo('alunos')}
+                    className="m-auto w-[min(92vw,28rem)] rounded-2xl border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-5 text-inherit shadow-xl backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm">
+                    <section className={css.painel}>
+                        <h2 id="r4-novo-aluno">Novo aluno</h2>
+                        <Formulario acao="criar" texto="SALVAR" atualizado={(novo) => {
+                            atualizar(); setModo('alunos'); if (novo) router.push(caminho(novo));
+                        }}>
+                            <Campo nome="Nome completo" name="nome_aluno" />
+                            <p>Após salvar você pode completar os dados necessários para o cadastro desse aluno.</p>
+                        </Formulario>
+                        <button type="button" onClick={() => setModo('alunos')} className="mt-3 rounded-lg px-3 py-2 transition hover:bg-sky-500/10 active:scale-[0.98]">Cancelar</button>
+                    </section>
+                </dialog> : null}
         </>}
     </div>;
 }
+

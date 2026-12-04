@@ -2,7 +2,7 @@
 
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Building2, CalendarDays, Download, GraduationCap, KeyRound, Phone, Plus, Search, UserRound } from 'lucide-react';
 import { formatarTelefone } from '@/lib/cliente-helpers';
@@ -82,7 +82,8 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
     const [serie, setSerie] = useState('');
     const [unidade, setUnidade] = useState('');
     const [inativos, setInativos] = useState(false);
-    const [pagina, setPagina] = useState(0);
+    const [limite, setLimite] = useState(porPagina);
+    const sentinela = useRef<HTMLDivElement>(null);
     const [fotos, setFotos] = useState<{ chave: string; dados: Record<number,string> }>();
     const opcoes = (campo: 'colegio_nome' | 'serie' | 'unidade_nome') => [...new Set(alunos.flatMap((a) => {
         const valor = a[campo];
@@ -94,20 +95,33 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
         (!serie || a.serie === serie) && (!unidade || a.unidade_nome === unidade) &&
         (normalizar([a.nome_aluno,a.responsavel_nome,a.telefone,a.colegio_nome,a.serie,a.unidade_nome].join(' ')).includes(termo) ||
             (digitos.length >= 4 && a.telefone.replace(/\D/g,'').includes(digitos))));
-    const paginaAtual = Math.min(pagina, Math.max(0, Math.ceil(resultado.length / porPagina) - 1));
-    const visiveis = resultado.slice(paginaAtual * porPagina, (paginaAtual + 1) * porPagina);
+    resultado.sort((a, b) => nomeLimpo(a.nome_aluno).localeCompare(nomeLimpo(b.nome_aluno), 'pt-BR', { sensitivity: 'base' }) || a.id - b.id);
+    const visiveis = resultado.slice(0, limite);
+    useEffect(() => {
+        const alvo = sentinela.current;
+        if (!alvo || typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(([entrada]) => {
+            if (entrada.isIntersecting) setLimite(atual => Math.min(atual + porPagina, resultado.length));
+        }, { rootMargin: '220px' });
+        observer.observe(alvo);
+        return () => observer.disconnect();
+    }, [limite, resultado.length, modo]);
     const idsFotos = modo === 'alunos' ? visiveis.filter((a) => a.tem_foto).map((a) => a.id).join(',') : '';
     const chaveFotos = idsFotos + ':' + revisao;
 
     useEffect(() => {
         if (!idsFotos) return;
         const pedido = new AbortController();
-        fetch('/api/admin/ficha-aluno?fotos=' + idsFotos, { cache: 'no-store', signal: pedido.signal })
-            .then(async (res) => {
-                if (!res.ok) return;
-                const json = await res.json();
-                if (!pedido.signal.aborted) setFotos({ chave: chaveFotos, dados: json.fotos });
-            }).catch(() => undefined);
+        const ids = idsFotos.split(',');
+        void (async () => {
+            const dados: Record<number, string> = {};
+            for (let i = 0; i < ids.length && !pedido.signal.aborted; i += 24) {
+                const res = await fetch('/api/admin/ficha-aluno?fotos=' + ids.slice(i, i + 24).join(','),
+                    { cache: 'no-store', signal: pedido.signal });
+                if (res.ok) Object.assign(dados, (await res.json()).fotos);
+            }
+            if (!pedido.signal.aborted) setFotos({ chave: chaveFotos, dados });
+        })().catch(() => {});
         return () => pedido.abort();
     }, [idsFotos, chaveFotos]);
 
@@ -124,21 +138,21 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
             {modo === 'alunos' && <div className={css.filtros}>
                 <label className={css.busca}><Search size={16} aria-hidden="true" />
                     <input type="search" aria-label="Buscar alunos" placeholder="Aluno, responsável ou WhatsApp" value={busca}
-                        onChange={(e) => { setBusca(e.target.value); setPagina(0); }} />
+                        onChange={(e) => { setBusca(e.target.value); setLimite(porPagina); }} />
                 </label>
                 {([
                     ['Unidade', 'unidade_nome', unidade, setUnidade],
                     ['Colégio', 'colegio_nome', colegio, setColegio],
                     ['Série', 'serie', serie, setSerie],
                 ] as const).map(([rotulo, campo, valor, alterar]) => <select key={campo} value={valor} aria-label={'Filtrar por ' + rotulo.toLowerCase()}
-                    onChange={(e) => { alterar(e.target.value); setPagina(0); }}>
+                    onChange={(e) => { alterar(e.target.value); setLimite(porPagina); }}>
                     <option value="">{rotulo}</option>{opcoes(campo).map((v) => <option key={v}>{v}</option>)}
                 </select>)}
             </div>}
             <div className={css.acoes}>
                 {modo === 'alunos' && <>
                     <label className={css.inativos}><input type="checkbox" checked={inativos}
-                        onChange={(e) => { setInativos(e.target.checked); setPagina(0); }} /> Exibir inativos</label>
+                        onChange={(e) => { setInativos(e.target.checked); setLimite(porPagina); }} /> Exibir inativos</label>
                     <button type="button" className={css.icone} aria-label="Exportar alunos filtrados" title="Exportar alunos filtrados"
                         disabled={!resultado.length} onClick={() => exportar(resultado)}><Download size={16} /></button>
                 </>}
@@ -151,13 +165,13 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
             <p className={css.contagem} aria-live="polite">{quantidade.format(resultado.length)} {resultado.length === 1 ? 'aluno' : 'alunos'}</p>
             {!resultado.length && <p className={css.vazio}>Nenhum aluno encontrado.</p>}
             <div className={css.grade} {...layout?.item("lista_grade", "listagem", "Grade de alunos")}>{visiveis.map((a) => <CartaoAluno key={a.id} aluno={a}
-                foto={fotos?.chave === chaveFotos ? fotos.dados[a.id] : undefined} />)}</div>
-            {resultado.length > porPagina && <nav className={css.paginacao} aria-label="Paginação de alunos">
-                <button type="button" disabled={!paginaAtual} onClick={() => setPagina(paginaAtual - 1)}>Anterior</button>
-                <span>Página {paginaAtual + 1} de {Math.ceil(resultado.length / porPagina)}</span>
-                <button type="button" disabled={(paginaAtual + 1) * porPagina >= resultado.length}
-                    onClick={() => setPagina(paginaAtual + 1)}>Próxima</button>
-            </nav>}
+                foto={fotos?.chave === chaveFotos ? fotos.dados[a.id] : undefined} />)}</div>{modo === 'alunos' && limite < resultado.length && <div ref={sentinela} className="py-3 text-center">
+                <button type="button" className="rounded-lg border px-3 py-2 transition-colors hover:border-sky-500"
+                    onClick={() => setLimite(atual => atual + porPagina)}>Carregar mais alunos</button>
+            </div>}
+            
         </>)}
     </>;
 }
+
+

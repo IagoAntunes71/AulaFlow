@@ -63,3 +63,4 @@
     .acoes { margin-inline-start: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+
