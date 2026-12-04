@@ -1,9 +1,19 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Megaphone } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Megaphone, X } from 'lucide-react';
 import { ModalCarteira } from './portal/ModalCarteira';
 import { acaoPortal } from './portal/NavegacaoPortal';
+
+type Publico = 'portal' | 'professores' | 'especificos';
+type Destinatario = { id: number; nome: string; tipo: 'aluno' | 'professor' };
+const chave = (item: Destinatario) => item.tipo + ':' + item.id;
+const tipoNome = (item: Destinatario) => item.tipo === 'aluno' ? 'Aluno' : 'Professor';
+const explicacoes = {
+    portal: 'O comunicado aparece no Portal do Aluno. Dispositivos com alertas ativos recebem uma notificação genérica.',
+    professores: 'O comunicado aparece no Painel do Professor para toda a equipe docente.',
+    especificos: 'Selecione alunos com acesso ao Portal e professores da equipe. Cada comunicado aparece apenas nas contas selecionadas.',
+};
 
 export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
     const [aberto, abrir] = useState(false);
@@ -15,6 +25,28 @@ export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
     const enviando = useRef(false);
     const campo = 'rounded-xl border border-slate-500/40 bg-transparent p-3 transition-all duration-150 focus:ring-2 focus:ring-sky-500/30';
 
+    const [publico, setPublico] = useState<Publico>('portal');
+    const [busca, setBusca] = useState('');
+    const [selecionados, setSelecionados] = useState<Destinatario[]>([]);
+    const [resultado, setResultado] = useState<{ termo: string; itens?: Destinatario[]; erro?: boolean }>();
+    const termo = busca.trim();
+    const atual = resultado?.termo === termo ? resultado : undefined;
+    useEffect(() => {
+        if (!aberto || publico !== 'especificos' || termo.length < 2) return;
+        const requisicao = new AbortController();
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch('/api/admin/avisos-coordenacao?busca=' + encodeURIComponent(termo), { signal: requisicao.signal });
+                if (!res.ok) throw new Error();
+                const { destinatarios } = await res.json();
+                if (!requisicao.signal.aborted) setResultado({ termo, itens: destinatarios });
+            } catch {
+                if (!requisicao.signal.aborted) setResultado({ termo, erro: true });
+            }
+        }, 200);
+        return () => { clearTimeout(timer); requisicao.abort(); };
+    }, [aberto, publico, termo]);
+
     async function enviar() {
         if (enviando.current) return;
         enviando.current = true;
@@ -23,12 +55,14 @@ export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
         try {
             const resposta = await fetch('/api/admin/avisos-coordenacao', {
                 method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({titulo, mensagem}),
+                body: JSON.stringify({ titulo, mensagem, publico, destinatarios: selecionados }),
             });
             if (!resposta.ok) throw new Error((await resposta.json()).error);
             publicar(true);
             definirTitulo('');
             definirMensagem('');
+            setSelecionados([]);
+            setBusca('');
         } catch (falha) {
             definirErro(falha instanceof Error && falha.message ? falha.message : 'Não foi possível publicar o aviso.');
         } finally {
@@ -41,10 +75,42 @@ export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
         <button type="button" className={acaoPortal + ' inline-flex items-center gap-2'} onClick={() => {publicar(false); definirErro(''); abrir(true);}}>
             <Megaphone size={17} aria-hidden="true" /> Avisos da coordenação
         </button>
-        {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} ocupado={ocupado} fechar={() => abrir(false)}>
-            {publicado ? <p role="status">Aviso publicado para as famílias.</p> :
+        {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} fecharArredondado ocupado={ocupado} fechar={() => abrir(false)}>
+            {publicado ? <p role="status">Comunicado publicado.</p> :
                 <form className="grid gap-3" onSubmit={e => {e.preventDefault(); void enviar();}}>
-                    <p className="text-sm">Todas as famílias verão o aviso ao abrir o Portal do Aluno. Os aparelhos com push ativo também receberão uma notificação.</p>
+                    <fieldset disabled={ocupado} className="grid gap-3">
+                        <label className="grid gap-1 text-sm font-semibold">Destinatários
+                            <select className={campo} value={publico} onChange={e => setPublico(e.target.value as Publico)}>
+                                <option value="portal">Portal do Aluno (Todos)</option>
+                                <option value="professores">Professores (Todos)</option>
+                                <option value="especificos">Destinatários específicos</option>
+                            </select>
+                        </label>
+                        <p className="text-sm">{explicacoes[publico]}</p>
+                        {publico === 'especificos' && <>
+                            <label className="grid gap-1 text-sm">Buscar aluno ou professor
+                                <input className={campo} type="search" value={busca} maxLength={100} onChange={e => setBusca(e.target.value)} />
+                            </label>
+                            {termo.length >= 2 && <div className="grid max-h-40 gap-1 overflow-y-auto" aria-label="Resultados da busca">
+                                {!atual ? <p role="status" className="text-sm">Buscando…</p> : atual.erro ?
+                                    <p role="alert" className="text-sm">Não foi possível pesquisar.</p> : atual.itens?.length ?
+                                    atual.itens.map(item => <button key={chave(item)} type="button"
+                                        disabled={selecionados.length >= 100 || selecionados.some(s => chave(s) === chave(item))}
+                                        className="rounded-lg p-2 text-left text-sm transition-colors hover:bg-sky-500/10 disabled:opacity-50"
+                                        onClick={() => setSelecionados(lista => [...lista, item])}>{item.nome} · {tipoNome(item)}</button>)
+                                    : <p role="status" className="text-sm">Nenhum destinatário encontrado.</p>}
+                            </div>}
+                            {selecionados.length > 0 && <ul className="flex flex-wrap gap-2">
+                                {selecionados.map(item => <li key={chave(item)}>
+                                    <button type="button" className="inline-flex items-center gap-2 rounded-full bg-sky-500/15 px-3 py-1 text-xs transition-colors hover:bg-sky-500/25"
+                                        aria-label={'Remover ' + item.nome + ' (' + tipoNome(item) + ')'}
+                                        onClick={() => setSelecionados(lista => lista.filter(s => chave(s) !== chave(item)))}>
+                                        {item.nome} · {tipoNome(item)} <X size={13} aria-hidden="true" />
+                                    </button>
+                                </li>)}
+                            </ul>}
+                        </>}
+                    </fieldset>
                     <label className="grid gap-1 text-sm font-semibold">Título
                         <input className={campo} required maxLength={80} value={titulo} onChange={e => definirTitulo(e.target.value)} />
                     </label>
@@ -52,9 +118,9 @@ export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
                         <textarea className={campo} required rows={5} maxLength={1500} value={mensagem} onChange={e => definirMensagem(e.target.value)} />
                     </label>
                     {erro && <p role="alert" className="text-sm">{erro}</p>}
-                    <button type="submit" disabled={ocupado || !titulo.trim() || !mensagem.trim()}
-                        className="rounded-xl bg-[#38BDF8] px-4 py-3 font-bold text-slate-950 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] disabled:opacity-50">
-                        {ocupado ? 'Publicando…' : 'Publicar para todas as famílias'}
+                    <button type="submit" disabled={ocupado || !titulo.trim() || !mensagem.trim() || (publico === 'especificos' && !selecionados.length)}
+                        className="rounded-full bg-[#38BDF8] px-4 py-3 font-bold text-slate-950 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] disabled:opacity-50">
+                        {ocupado ? 'Publicando…' : 'Publicar comunicado'}
                     </button>
                 </form>}
         </ModalCarteira>}

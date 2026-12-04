@@ -8,7 +8,8 @@ export async function contaPushAluno() {
 
 export async function avisoCoordenacaoPendente(conta: number) {
     const [aviso] = await sql`SELECT id,titulo,mensagem FROM r4_avisos_coordenacao a
-        WHERE NOT EXISTS (SELECT 1 FROM r4_avisos_coordenacao_lidos l WHERE l.responsavel_id=${conta} AND l.aviso_id=a.id)
+        WHERE (a.publico='portal' OR (a.publico='especificos' AND ${conta}=ANY(a.contas_alunos)))
+        AND NOT EXISTS (SELECT 1 FROM r4_avisos_coordenacao_lidos l WHERE l.responsavel_id=${conta} AND l.aviso_id=a.id)
         ORDER BY criado_em,id LIMIT 1`;
     return aviso ?? null;
 }

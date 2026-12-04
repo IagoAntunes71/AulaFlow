@@ -2,8 +2,8 @@
 
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
-import { Bell, Megaphone } from 'lucide-react';
-import { ModalCarteira } from './ModalCarteira';
+import { Bell } from 'lucide-react';
+import ComunicadoCoordenacaoR4 from '../ComunicadoCoordenacaoR4';
 import { acaoPortal } from './NavegacaoPortal';
 
 const rota = '/api/cliente/push';
@@ -178,11 +178,8 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle 
         </div>;
     return <>
         {controle && localControle ? createPortal(controle, localControle) : controle}
-        {aviso && <ModalCarteira key={aviso.id + ':' + reabrir} titulo={aviso.titulo} subtitulo="Aviso da coordenação" escuro={escuro} fechar={()=>void fecharAviso()} rotuloFechar="Entendi">
-            <span className="grid size-12 place-items-center rounded-full bg-sky-500/15 text-sky-500"><Megaphone size={22} aria-hidden="true" /></span>
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{aviso.mensagem}</p>
-            {erro && <p role="status" className="text-sm">{erro}</p>}
-        </ModalCarteira>}
+        {aviso && <ComunicadoCoordenacaoR4 key={aviso.id + ':' + reabrir} aviso={aviso}
+            confirmar={fecharAviso} erro={erro} />}
     </>;
 }
 

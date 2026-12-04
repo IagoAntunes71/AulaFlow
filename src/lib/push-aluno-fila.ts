@@ -23,7 +23,8 @@ export async function processarFilaPushAluno(prefixo?: string) {
                 if (!endpointPushAlunoValido(d.endpoint)) return;
                 try {
                     await sendNotification({endpoint:d.endpoint,keys:{p256dh:d.p256dh,auth:d.auth}},
-                        JSON.stringify({title:a.titulo, body:a.mensagem,tag:'r4-aluno-'+a.id}),
+                        JSON.stringify(a.tipo === 'coordenacao' ? { title: 'COMUNICADO DA COORDENAÇÃO', body: '', tag: 'r4-aluno-' + a.id }
+                            : {title:a.titulo, body:a.mensagem,tag:'r4-aluno-'+a.id}),
                         {vapidDetails, TTL:a.tipo==='lembrete'?600:3600, timeout:4000});
                 } catch (erro) {
                     if (![404,410].includes((erro as {statusCode?:number}).statusCode ?? 0)) throw erro;
@@ -41,3 +42,4 @@ export async function despacharPushAluno(prefixo: string) {
     try { await processarFilaPushAluno(prefixo); }
     catch { console.warn('O envio de push do aluno ficou pendente na fila.'); }
 }
+

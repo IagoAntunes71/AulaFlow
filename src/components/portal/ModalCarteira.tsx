@@ -15,8 +15,8 @@ const dataAula = (data: string) => {
         .formatToParts(instante).filter((parte) => parte.type !== 'literal').map((parte) => parte.value.replace('.', '')).join(' ');
 };
 
-export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocupado = false, rotuloFechar = 'Fechar' }: {
-    titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode | ((sair: () => void) => ReactNode); ocupado?: boolean; rotuloFechar?: string;
+export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocupado = false, rotuloFechar = 'Fechar', fecharArredondado = false }: {
+    titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode | ((sair: () => void) => ReactNode); ocupado?: boolean; rotuloFechar?: string; fecharArredondado?: boolean;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     const [aberto, abrir] = useState(false);
@@ -43,7 +43,7 @@ export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocu
                 <button type="button" aria-label="Fechar" className={acaoPortal + ' grid size-10 shrink-0 place-items-center rounded-full'} onClick={sair}><X size={18} /></button>
             </header>
             {typeof children === 'function' ? children(sair) : children}
-            <button type="button" className={acaoPortal} disabled={ocupado} onClick={sair}>{rotuloFechar}</button>
+            <button type="button" className={acaoPortal + (fecharArredondado ? ' rounded-full!' : '')} disabled={ocupado} onClick={sair}>{rotuloFechar}</button>
         </div>
     </dialog>;
 }

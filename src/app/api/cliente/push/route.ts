@@ -17,7 +17,8 @@ export async function POST(req: Request) {
     const d = await req.json().catch(() => null);
     if (d?.acao === 'ler') {
         if (typeof d.id !== 'string' || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(d.id)) return json({},400);
-        await sql`INSERT INTO r4_avisos_coordenacao_lidos SELECT ${conta},id FROM r4_avisos_coordenacao WHERE id=${d.id}::uuid ON CONFLICT DO NOTHING`;
+        await sql`INSERT INTO r4_avisos_coordenacao_lidos SELECT ${conta},id FROM r4_avisos_coordenacao WHERE id=${d.id}::uuid
+            AND (publico='portal' OR (publico='especificos' AND ${conta}=ANY(contas_alunos))) ON CONFLICT DO NOTHING`;
         return json({ok:true});
     }
     if (!endpointPushAlunoValido(d?.endpoint)) return json({},400);

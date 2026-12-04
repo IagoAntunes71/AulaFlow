@@ -62,6 +62,7 @@ import AdminColegios from '@/components/AdminColegios';
 import FichaAlunosR4 from './FichaAlunosR4';
 import AbaDatas from './AbaDatas';
 import AbaMapaDia from './AbaMapaDia';
+import ComunicadosProfessorR4 from './ComunicadosProfessorR4';
 import PainelProfessorR4 from './PainelProfessorR4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import DiretorioProfessoresR4 from './DiretorioProfessoresR4';
@@ -1021,6 +1022,7 @@ export default function PainelAdmin({
         return <div className="r4-admin min-h-screen" data-tema={tema} style={variaveisCoresR4(paleta[tema])}>
             <input ref={inputFotoRapidaRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => void handleTrocaFotoRapida(e)} />
+            {perfilAtual.role === 'professor' && <ComunicadosProfessorR4 key={perfilAtual.id} />}
             <PainelProfessorR4
                 notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} convidarNoLogin={convidarPush} refSino={sinoProfessor} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
                 aulas={consulta && !consulta.erro ? agendamentos : []}
