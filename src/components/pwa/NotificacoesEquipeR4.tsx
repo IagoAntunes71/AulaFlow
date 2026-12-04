@@ -5,6 +5,28 @@ import CentralNotificacoes from '@/components/portal/CentralNotificacoes';
 import OnboardingPushR4 from './OnboardingPushR4';
 import { Bell } from 'lucide-react';
 
+async function comPrazo<T>(operacao: Promise<T>, etapa: string): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await Promise.race([operacao, new Promise<never>((_, rejeitar) => {
+            timer = setTimeout(() => rejeitar(new Error(etapa + ' demorou demais. Tente novamente.')), 12000);
+        })]);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function registroEquipe() {
+    const registro = await comPrazo(navigator.serviceWorker.register('/r4-sw.js', {
+        scope: '/admin', updateViaCache: 'none',
+    }), 'O registro do R4 Equipe');
+    for (let tentativa = 0; tentativa < 24; tentativa++) {
+        if (registro.active?.state === 'activated') return registro;
+        await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    throw new Error('O serviço do R4 Equipe ainda está iniciando. Tente novamente.');
+}
+
 async function inscricaoEquipe() {
     if (!('serviceWorker' in navigator)) return null;
     const registro = await navigator.serviceWorker.getRegistration('/admin');
@@ -16,6 +38,7 @@ async function inscricaoEquipe() {
 
 async function chamadaPush(dados: object) {
     const res = await fetch('/api/admin/push', {
+        signal: AbortSignal.timeout(12000),
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
     });
     const resposta = await res.json();
@@ -53,7 +76,7 @@ export default function NotificacoesEquipeR4({ escuro, refSino, atualizarAtivo, 
         async function consultar() {
             if (emAtivacao.current) return;
             const sub = typeof Notification !== 'undefined' && Notification.permission === 'granted'
-                ? await inscricaoEquipe().catch(() => null) : null;
+                ? await comPrazo(inscricaoEquipe(), 'A consulta da inscrição').catch(() => null) : null;
             const status = sub ? await chamadaPush({ acao: 'status', endpoint: sub.endpoint }).catch(() => null) : null;
             if (vigente && !emAtivacao.current) setAtivo(status?.ativo === true);
         }
@@ -71,23 +94,22 @@ export default function NotificacoesEquipeR4({ escuro, refSino, atualizarAtivo, 
             if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
                 throw new Error('No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador compatível.');
             }
-            const permissao = await Notification.requestPermission();
+            const permissao = Notification.permission === 'default'
+                ? await comPrazo(Notification.requestPermission(), 'A permissão do aparelho')
+                : Notification.permission;
             if (permissao !== 'granted') throw new Error('Permita as notificações nas configurações do aparelho.');
-            const registro = await navigator.serviceWorker.getRegistration('/admin');
-            if (!registro?.active || new URL(registro.scope).pathname.replace(/\/$/, '') !== '/admin') {
-                throw new Error('Feche e reabra o R4 Equipe instalado antes de ativar.');
-            }
-            const res = await fetch('/api/admin/push', { cache: 'no-store' });
+            const registro = await registroEquipe();
+            const res = await fetch('/api/admin/push', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
             const { chave, error } = await res.json();
-            if (!res.ok) throw new Error(error);
+            if (!res.ok || typeof chave !== 'string' || !chave) throw new Error(error || 'O envio de notificações da equipe ainda não foi configurado.');
             const chaveBinaria = Uint8Array.from(atob(chave.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-            let sub = await registro.pushManager.getSubscription();
+            let sub = await comPrazo(registro.pushManager.getSubscription(), 'A consulta da inscrição');
             const chaveAtual = sub?.options.applicationServerKey;
-            if (sub && chaveAtual && new Uint8Array(chaveAtual).some((b, i) => b !== chaveBinaria[i])) {
-                await desativarPushEquipe();
+            if (sub && chaveAtual && (chaveAtual.byteLength !== chaveBinaria.byteLength || new Uint8Array(chaveAtual).some((b, i) => b !== chaveBinaria[i]))) {
+                await comPrazo(sub.unsubscribe(), 'A atualização da inscrição');
                 sub = null;
             }
-            sub ??= await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBinaria });
+            sub ??= await comPrazo(registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBinaria }), 'A inscrição no serviço de notificações');
             await chamadaPush({ acao: 'ativar', ...sub.toJSON() });
             setAtivo(true);
             setMensagem('Notificações ativadas neste aparelho.');
@@ -111,7 +133,7 @@ export default function NotificacoesEquipeR4({ escuro, refSino, atualizarAtivo, 
                 <button type="button" disabled={ocupado} className={botao + ' flex items-center gap-2 hover:bg-sky-500/10'}
                     onClick={() => void executar()}><Bell size={16} aria-hidden="true" /> Ativar notificações neste aparelho</button>
             </div>} />
-        {onboarding && <OnboardingPushR4 escuro={escuro} ocupado={ocupado} mensagem={mensagem}
+        {onboarding && <OnboardingPushR4 adiarDuranteAtivacao escuro={escuro} ocupado={ocupado} mensagem={mensagem}
             ativar={() => void executar()} adiar={() => setAdiado(true)} />}
         {!onboarding && mensagem && !ativo && <p role="status" className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm rounded-xl border border-sky-500/40 bg-[#151E32] p-3 text-sm text-white shadow-lg">{mensagem}</p>}
     </>;

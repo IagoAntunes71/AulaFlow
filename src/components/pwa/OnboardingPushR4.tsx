@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef } from 'react';
 import LogoR4 from '../LogoR4';
 
-export default function OnboardingPushR4({ escuro, ocupado, mensagem, ativar, adiar }: {
-    escuro: boolean; ocupado: boolean; mensagem: string; ativar: () => void; adiar: () => void;
+export default function OnboardingPushR4({ escuro, ocupado, mensagem, ativar, adiar, adiarDuranteAtivacao = false }: {
+    escuro: boolean; ocupado: boolean; mensagem: string; ativar: () => void; adiar: () => void; adiarDuranteAtivacao?: boolean;
 }) {
     const dialogo = useRef<HTMLDialogElement>(null);
     const titulo = useId();
@@ -15,7 +15,7 @@ export default function OnboardingPushR4({ escuro, ocupado, mensagem, ativar, ad
     }, []);
 
     return <dialog ref={dialogo} aria-labelledby={titulo}
-        onCancel={e => { e.preventDefault(); if (!ocupado) adiar(); }}
+        onCancel={e => { e.preventDefault(); if (!ocupado || adiarDuranteAtivacao) adiar(); }}
         className={`m-auto max-h-[100dvh] w-full max-w-lg overflow-y-auto p-0 backdrop:bg-black/65 backdrop:backdrop-blur-sm sm:rounded-3xl motion-safe:transition-[opacity,scale] motion-safe:duration-300 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${escuro ? 'bg-[#0B0F19] text-slate-100' : 'bg-white text-slate-900'}`}>
         <div className="grid min-h-[100dvh] content-center gap-6 px-6 py-10 sm:min-h-0 sm:gap-8">
             <div aria-hidden="true" className="relative mx-auto h-52 w-full max-w-xs overflow-hidden px-4 [mask-image:linear-gradient(black_76%,transparent)]">
@@ -40,7 +40,7 @@ export default function OnboardingPushR4({ escuro, ocupado, mensagem, ativar, ad
                     className="rounded-full bg-[#38BDF8] px-5 py-3 font-semibold text-[#0B0F19] transition-all duration-150 hover:brightness-110 motion-safe:active:scale-[0.98] disabled:opacity-60">
                     {ocupado ? 'Ativando…' : 'Ativar notificações'}
                 </button>
-                <button type="button" disabled={ocupado} onClick={adiar}
+                <button type="button" disabled={ocupado && !adiarDuranteAtivacao} onClick={adiar}
                     className="rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-150 hover:bg-sky-500/10 motion-safe:active:scale-[0.98]">Agora não</button>
             </div>
         </div>
