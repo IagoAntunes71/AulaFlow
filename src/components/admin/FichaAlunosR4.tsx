@@ -6,7 +6,7 @@ import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { KeyRound, Trash2, UserPlus, X, ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
+import { Copy, KeyRound, Trash2, UserPlus, X, ArrowLeft, ArrowUpRight, Building2, Cake, CalendarDays, Check, ChevronRight, Clock3, ClipboardList, Contact, GraduationCap, Mail, Phone, UserRound, UserRoundX } from 'lucide-react';
 import { formatarTelefone, normalizarTelefone, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -147,7 +147,7 @@ function Formulario({ acao, id, children, atualizado, texto = 'Salvar', voltar, 
     </form>;
 }
 
-function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; controle: boolean; ficha: Ficha; podeEditarControle: boolean }) {
+function Calendario({ id, controle, ficha }: { id: number; controle: boolean; ficha: Ficha }) {
     const hoje = obterAgoraBahia().dataISO;
     const [data, setData] = useState(hoje);
     const [detalheAula, abrirAula] = useState<Aula>();
@@ -157,8 +157,6 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
     const [status, setStatus] = useState('');
     const [feedback, setFeedback] = useState('');
     const [materia, setMateria] = useState('');
-    const [aviso, setAviso] = useState('');
-    const [salvandoPlano, setSalvandoPlano] = useState(false);
     const [revisao, setRevisao] = useState(0);
     const mes = data.slice(0,7) + '-01';
     const semana = adicionarDiasISO(data, -new Date(data + 'T12:00:00Z').getUTCDay());
@@ -187,26 +185,14 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
         valor.setUTCMonth(valor.getUTCMonth() + passo);
         if (valor.getUTCFullYear() >= 2000 && valor.getUTCFullYear() <= 2099) setData(valor.toISOString().slice(0,10));
     }
-    async function salvarPlano(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        const dados = Object.fromEntries(new FormData(e.currentTarget));
-        setSalvandoPlano(true); setAviso('');
-        try {
-            await ler('/api/admin/operacao', { method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...dados, aluno_id: id }) });
-            setAviso('Plano salvo.');
-        } catch (e) { setAviso((e as Error).message); }
-        finally { setSalvandoPlano(false); }
-    }
     function aulaLinha(aula: Aula) {
-        return <button type="button" className={css.aula + ' ' + (controle ? css.eventoTempo : '') + ' my-2 grid w-full gap-3 rounded-xl border p-3 text-left transition-all duration-200 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] md:grid-cols-[minmax(12rem,1fr)_2fr]'}
+        return <button type="button" className={css.aula + ' my-2 grid w-full gap-3 rounded-xl border p-3 text-left transition-all duration-200 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] md:grid-cols-[minmax(12rem,1fr)_2fr]'}
             key={aula.id} onClick={() => abrirAula(aula)}>
             <span className="flex items-start gap-3"><AvatarProfessor aula={aula} />
                 <span><strong className="block">{aula.materia}</strong><span className="block text-sm">{aula.professor}</span>
                     <span className="block text-xs">{formatarDataBR(aula.data)} · {aula.inicio} – {aula.fim}</span>
                     <span className="block text-xs">Status: {obterMetaStatusR4(aula.status).rotulo}</span></span>
             </span>
-            {controle && <span><strong className="block text-sm">Feedback</strong><FeedbackAula texto={aula.feedback} /></span>}
         </button>;
     }
     return <section className={css.painel}>
@@ -214,8 +200,8 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
             fechar={() => abrirAula(undefined)} atualizar={() => setRevisao(r => r + 1)} />}
         <h2>{controle ? 'Controle pedagógico' : 'Calendário de aulas'}</h2>
         {controle ? <>
-            <div className={css.acoes}>
-                <button type="button" className="r4-acao print:hidden" onClick={() => window.print()}>Gerar PDF</button><label>De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label]:text-sm [&_input]:w-full [&_select]:w-full">
+                <label>De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
                 <label>Até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
                 <label>Matéria<select value={materia} onChange={(e) => setMateria(e.target.value)}><option value="">Todas</option>
                     {[...new Set(aulas.map((a) => a.materia))].map((item) => <option key={item}>{item}</option>)}
@@ -226,12 +212,6 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
                 <label>Feedback<select value={feedback} onChange={(e) => setFeedback(e.target.value)}><option value="">Todos</option><option value="sim">Com feedback</option><option value="nao">Sem feedback</option></select></label>
             </div>
             <div className={css.numeros}><span className="rounded-xl bg-sky-500/10"><strong>{filtradas.filter(a => ["agendado", "confirmado", "reservado", "pendente"].includes(obterMetaStatusR4(a.status).valor)).length}</strong> Aulas agendadas</span><span className="rounded-xl bg-emerald-500/10"><strong>{filtradas.filter((a) => obterMetaStatusR4(a.status).valor === 'realizado').length}</strong> Aulas realizadas</span><span className="rounded-xl bg-rose-500/10"><strong>{filtradas.filter((a) => /^(cancelado|desmarcado)/.test(obterMetaStatusR4(a.status).valor)).length}</strong> Aulas desmarcadas</span></div>
-            <form className={css.formulario} onSubmit={salvarPlano}>
-                <label>Plano de trabalho<textarea name="plano" defaultValue={ficha.plano} maxLength={5000} readOnly={!podeEditarControle} /></label>
-                <label>Orientações pedagógicas<textarea name="orientacoes" defaultValue={ficha.orientacoes} maxLength={5000} readOnly={!podeEditarControle} /></label>
-                {podeEditarControle && <button className="r4-acao" disabled={salvandoPlano}>Salvar controle</button>}
-                {aviso && <p role="status">{aviso}</p>}
-            </form>
         </> : <div className={css.acoes}>
             <button type="button" onClick={() => mover(-1)} aria-label="Período anterior">←</button>
             <input type="date" aria-label="Data do calendário" value={data} onChange={(e) => /^20\d{2}-\d{2}-\d{2}$/.test(e.target.value) && setData(e.target.value)} />
@@ -241,7 +221,14 @@ function Calendario({ id, controle, ficha, podeEditarControle }: { id: number; c
         </div>}
         {!inicio || !fim ? <p>Selecione o período.</p> : !retorno ? <p role="status">Carregando aulas…</p> : retorno.erro ?
             <p role="alert">{retorno.erro} <button type="button" onClick={() => setRevisao(revisao + 1)}>Atualizar</button></p> :
-            controle || visao === 'lista' ? (filtradas.length ? <div>{controle && <h3 className="font-semibold">Histórico de feedbacks</h3>}<div className={controle ? css.linhaTempo : undefined}>{[...filtradas].reverse().map(aulaLinha)}</div></div> : <p>Nenhuma aula neste período.</p>) :
+            controle ? <section aria-labelledby="historico-feedbacks" className="mt-2 grid gap-3">
+                <h3 id="historico-feedbacks">Histórico de feedbacks</h3>
+                {filtradas.length ? <ol className="relative grid gap-3 pl-12 before:absolute before:bottom-0 before:left-5 before:top-5 before:w-px before:bg-[var(--linha)]">
+                    {[...filtradas].sort((a, b) => b.data.localeCompare(a.data) || (b.inicio ?? '').localeCompare(a.inicio ?? '') || b.id - a.id)
+                        .map(aula => <RegistroFeedback key={aula.id} aula={aula} abrir={() => abrirAula(aula)} />)}
+                </ol> : <p>Nenhuma aula neste período.</p>}
+            </section> :
+            visao === 'lista' ? (filtradas.length ? <div>{[...filtradas].reverse().map(aulaLinha)}</div> : <p>Nenhuma aula neste período.</p>) :
             visao === 'dia' || visao === 'semana' ? <GradeHoraria dias={dias} hoje={hoje} aulas={aulas} abrir={abrirAula} cor={ficha.cor_agenda} /> :
             <div className={css.calendario} data-dia={false}>
                 {visao === 'mes' && Array.from({ length: new Date(mes + 'T12:00:00Z').getUTCDay() }, (_, indice) => <div key={'vazio' + indice} />)}
@@ -258,12 +245,63 @@ function AvatarProfessor({ aula }: { aula: Aula }) {
         <img src={aula.professor_foto} alt="" /> : obterIniciais(aula.professor || 'Professor')}</span>;
 }
 
-function FeedbackAula({ texto }: { texto: string | null }) {
-    if (!texto?.trim()) return <span className="block text-sm opacity-75">Sem feedback cadastrado.</span>;
-    return <span className="block text-sm">{lerEvolucao(texto).slice(0, 4).map((valor, indice) =>
-        <span key={TOPICOS_EVOLUCAO[indice]} className="block whitespace-pre-wrap">
-            <strong>{TOPICOS_EVOLUCAO[indice].slice(TOPICOS_EVOLUCAO[indice].indexOf(' ') + 1)}: </strong>{valor || '—'}
-        </span>)}</span>;
+const dataFeedback = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'short', day: '2-digit', month: 'short', year: '2-digit', timeZone: 'UTC',
+});
+
+function RegistroFeedback({ aula, abrir }: { aula: Aula; abrir: () => void }) {
+    const [copia, setCopia] = useState<'pronta' | 'copiada' | 'erro'>('pronta');
+    const meta = obterMetaStatusR4(aula.status);
+    const barra = meta.valor === 'realizado' ? 'border-l-emerald-500'
+        : meta.valor === 'confirmado' ? 'border-l-sky-500'
+        : /^(desmarcado|cancelado)/.test(meta.valor) ? 'border-l-rose-500' : 'border-l-slate-500';
+    const texto = aula.feedback?.trim();
+    const topicos = texto ? lerEvolucao(texto) : [];
+    const estruturado = Boolean(texto && topicos[0] !== texto);
+    const rotulos = ['🖼️ Conteúdo Trabalhado', '✅ Desempenho', '🎯 Pontos de Atenção', '📌 Recomendação', '📎 Entrega de Material'];
+
+    return <li className={'relative isolate grid cursor-pointer rounded-xl border border-[var(--linha)] border-l-4 bg-[var(--superficie)] transition-shadow duration-200 hover:shadow-md focus-within:shadow-md md:grid-cols-[38%_minmax(0,1fr)] ' + barra}
+        onClick={abrir}>
+        <span className="absolute -left-[3.25rem] top-2 isolate rounded-full bg-[var(--superficie)] ring-2 ring-[var(--superficie)]">
+            <AvatarProfessor aula={aula} />
+        </span>
+        <button type="button" onClick={evento => { evento.stopPropagation(); abrir(); }}
+            aria-label={'Abrir detalhes de ' + aula.materia + ', ' + formatarDataBR(aula.data)}
+            className="absolute inset-0 z-10 rounded-xl border-0! bg-transparent! p-0! focus-visible:ring-2 focus-visible:ring-sky-500" />
+        <div className="grid content-start gap-1.5 px-4 py-3">
+            <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
+                <time dateTime={aula.data} className="inline-flex items-center gap-1.5"><CalendarDays size={13} aria-hidden="true" />
+                    {dataFeedback.format(new Date(aula.data + 'T12:00:00Z'))}</time>
+                <span className="inline-flex items-center gap-1.5"><Clock3 size={13} aria-hidden="true" />{aula.inicio} ~ {aula.fim}</span>
+            </div>
+            <strong className="text-sm">{aula.materia}</strong>
+            <span className="text-sm font-medium text-[var(--acento)]">{aula.professor}</span>
+            <span className="text-xs text-[var(--muted)]"><strong>Status:</strong> {meta.rotulo}</span>
+        </div>
+        <div className="min-w-0 border-t border-[var(--linha)] md:border-l md:border-t-0">
+            <div className="flex min-h-10 items-center justify-between border-b border-[var(--linha)] px-4">
+                <strong className="text-sm">Feedback</strong>
+                {texto && <button type="button" className="relative z-20 rounded-lg! p-1.5! text-[var(--acento)] transition-colors duration-150 hover:bg-sky-500/10 motion-safe:active:scale-[0.98]"
+                    aria-label={copia === 'copiada' ? 'Feedback copiado' : 'Copiar feedback'} title="Copiar feedback"
+                    onClick={async evento => {
+                        evento.stopPropagation();
+                        try {
+                            await navigator.clipboard.writeText(aula.feedback ?? '');
+                            setCopia('copiada');
+                        } catch { setCopia('erro'); }
+                    }}>{copia === 'copiada' ? <Check size={15} /> : <Copy size={15} />}</button>}
+            </div>
+            <div className="space-y-2 break-words px-4 py-3 text-sm">
+                {!texto ? <p>Sem feedback cadastrado.</p> : estruturado
+                    ? topicos.map((valor, indice) => valor.trim() && <p key={rotulos[indice]} className="whitespace-pre-wrap">
+                        <strong>{rotulos[indice]}:</strong> {valor}
+                    </p>)
+                    : <p className="whitespace-pre-wrap">{texto}</p>}
+                {copia === 'copiada' && <span role="status" className="sr-only">Feedback copiado.</span>}
+                {copia === 'erro' && <p role="status">Não foi possível copiar o feedback.</p>}
+            </div>
+        </div>
+    </li>;
 }
 
 function DetalheDaFicha({ aula, ficha, fechar, atualizar }: {
@@ -661,8 +699,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel }: { contas: (id
                     {base?.dados?.podeEditar && <ExcluirAluno aluno={aluno} aoExcluir={aposExcluir} />}
                 </section>}
                 {(secao === 'calendario' || secao === 'controle') && <section
-                    {...layout?.item("secao_" + secao, "ficha", secao === 'calendario' ? "Calendário" : "Controle")}><Calendario key={id + secao} id={id} controle={secao === 'controle'} ficha={aluno}
-                    podeEditarControle={Boolean(dados?.dados?.podeEditarControle)} /></section>}
+                    {...layout?.item("secao_" + secao, "ficha", secao === 'calendario' ? "Calendário" : "Controle")}><Calendario key={id + secao} id={id} controle={secao === 'controle'} ficha={aluno} /></section>}
             </>}
         </> : <>
             <ListaAlunosR4 alunos={alunos} modo={modo} setModo={setModo} podeCriar={Boolean(base?.dados?.podeCriar)}
