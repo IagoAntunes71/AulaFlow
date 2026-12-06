@@ -183,6 +183,7 @@ export default function PaginaAgendamentoReforco() {
   const [agendaDia, setAgendaDia] = useState(() => obterAgoraBahia().dataISO);
   const [feedbackAlvo, setFeedbackAlvo] = useState<string | null>(null);
   const [aulaDetalhes, setAulaDetalhes] = useState<ProximaAula | null>(null);
+  const [gerenciarAula, setGerenciarAula] = useState<ProximaAula | null>(null);
   const [agendaSoDia, setAgendaSoDia] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
   const [confirmacaoNome, setConfirmacaoNome] = useState<(() => Promise<void>) | null>(null);
@@ -2388,57 +2389,97 @@ export default function PaginaAgendamentoReforco() {
                           const horarios = aula.horario.match(/\d{2}:\d{2}/g);
                           const inicio = aula.hora_inicio?.slice(0, 5) || horarios?.[0] || '—';
                           const fim = aula.hora_fim?.slice(0, 5) || horarios?.[1] || '—';
-                          const realizada = aula.status === "realizado" || aula.status === "concluido";
+                          const realizada = aula.status === 'realizado' || aula.status === 'concluido';
+                          const confirmada = aula.status === 'confirmado';
                           const aguardando = aula.status === 'agendado';
-                          const status = realizada ? 'Realizada' : aguardando ? 'Aguardando confirmação' :
-                            aula.status === 'confirmado' ? 'Confirmada' : null;
+                          const rotuloStatus = realizada
+                              ? 'Realizada'
+                              : confirmada
+                                  ? 'Confirmada'
+                                  : aguardando
+                                      ? 'Aguardando confirmação'
+                                      : null;
+
                           return (
-                              <article key={aula.id} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-2.5">
-                                <div className="flex flex-col items-center border-r border-slate-500/20 pt-3 text-center leading-tight tabular-nums">
-                                  <strong className="text-base font-bold">{inicio}</strong>
-                                  <span className={`text-[11px] ${clsSubtexto}`}>às</span>
-                                  <strong className="text-base font-bold">{fim}</strong>
-                                  <time dateTime={aula.data} className={`mt-2 text-xs font-medium ${clsSubtexto}`}>{aula.data.slice(8, 10)}/{aula.data.slice(5, 7)}</time>
+                              <article key={aula.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-3">
+                                {/* Coluna de horário e data à esquerda */}
+                                <div className="flex flex-col items-center border-r border-slate-500/20 pr-2 pt-2 text-center">
+                                  <strong className="text-sm font-extrabold tracking-tight">{inicio}</strong>
+                                  <span className="text-[11px] opacity-65">às</span>
+                                  <strong className="text-sm font-extrabold tracking-tight">{fim}</strong>
+                                  <time dateTime={aula.data} className="mt-1.5 text-xs font-semibold opacity-75">
+                                    {aula.data.slice(8, 10)}/{aula.data.slice(5, 7)}
+                                  </time>
                                 </div>
-                                <div className={`grid gap-2 rounded-2xl border p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${escuro ? 'bg-[#151E32]' : 'bg-white'} ${aula.id === proximaAulaId ? 'border-sky-500/75 ring-1 ring-sky-500/20' : 'border-slate-500/25'}`}>
-                                  <div className="flex flex-wrap items-start justify-between gap-1.5">
-                                    <h3 className="text-sm font-bold">{aula.materia}</h3>
-                                    {todosFilhos && <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold">{aula.aluno_nome}</span>}
-                                  </div>
-                                  {status && <span className={`w-fit rounded-full px-2.5 py-1 text-xs font-semibold transition-colors duration-200 ${aguardando
-                                    ? (escuro ? 'bg-sky-500/15 text-sky-300' : 'bg-sky-50 text-sky-800')
-                                    : (escuro ? 'bg-emerald-500/15 text-emerald-300' : 'bg-emerald-50 text-emerald-800')}`}>{status}</span>}
-                                  <p className={`flex items-center gap-1.5 text-xs ${clsSubtexto}`}><MapPin size={14} className="shrink-0 text-sky-500" />{aula.unidade_nome}</p>
-                                  <div className="flex items-center gap-2 text-xs font-medium"><span className="shrink-0 [&>span]:size-6 [&>span]:text-[9px]"><AvatarProfessor nome={aula.professor_nome} /></span>{aula.professor_nome}</div>
-                                  <button type="button" aria-haspopup="dialog" className={acaoPortal + " min-h-8 justify-self-start bg-sky-500/10 px-2.5 py-1 text-xs"}
-                                      onClick={() => setAulaDetalhes(aula)}>Detalhes</button>
-                                  {aula.modelo_cobranca === 'pre_pago' && <p className="text-xs">
-                                    {aula.cobertura_financeira === 'reservado' ? 'Pagamento coberto' : aula.cobertura_financeira === 'revisao' ? 'Pagamento em revisão' : 'Reserva sem cobertura'}
-                                  </p>}
-                                {!realizada && <div
-                                    className={`flex flex-wrap items-center gap-1.5 pt-2.5 border-t ${
-                                        escuro ? 'border-[#334155]' : 'border-slate-200'
+
+                                {/* Card da aula à direita */}
+                                <div
+                                    className={`flex flex-col gap-3 rounded-2xl border p-4 ${clsCard} ${
+                                        aula.id === proximaAulaId ? 'ring-1 ring-sky-500/40' : ''
                                     }`}
                                 >
-                                  {aguardando && aula.cancelamento_disponivel && <button type="button"
-                                    disabled={confirmandoAula !== null || cancelandoAulaId === aula.id}
-                                    className={acaoPortal + ' bg-[#38BDF8] px-3 py-2 text-xs font-bold text-slate-950 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] disabled:opacity-60'}
-                                    onClick={() => void confirmarPelaAgenda(aula)}>{confirmandoAula === aula.id ? 'Confirmando…' : 'Confirmar aula'}</button>}
-                                  {aula.pode_cancelar && sistemaAberto && alunos.some((aluno) => aluno.id === aula.aluno_id) &&
-                                      <button type="button" className={acaoPortal + " min-h-9 bg-sky-500/10 px-2 py-1 text-xs"}
-                                          onClick={() => iniciarRemarcacao(aula)}>Remarcar</button>}
-                                  {!aula.cancelamento_disponivel ? (
-                                      <p className="text-xs text-rose-400">Cancelamento indisponível após o início da aula.</p>
-                                  ) : (
-                                      <button
-                                          type="button"
-                                          onClick={() =>
-                                              setConfirmandoCancelamentoId(aula.id)
-                                          }
-                                          className={acaoPortal + (escuro ? " min-h-9 bg-rose-500/15 px-2 py-1 text-xs text-rose-300" : " min-h-9 bg-rose-50 px-2 py-1 text-xs text-rose-800")}
-                                      >{aula.pode_cancelar ? "Cancelar sem cobrança" : "Cancelar com cobrança"}</button>
-                                  )}
-                                </div>}
+                                  <div className="space-y-1.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <h3 className="text-base font-bold">{aula.materia}</h3>
+                                      {rotuloStatus && (
+                                          <span
+                                              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                                  realizada
+                                                      ? 'bg-sky-500/15 text-sky-400'
+                                                      : confirmada
+                                                          ? 'bg-emerald-500/15 text-emerald-400'
+                                                          : 'bg-amber-500/15 text-amber-400'
+                                              }`}
+                                          >
+                {rotuloStatus}
+              </span>
+                                      )}
+                                    </div>
+
+                                    <p className="flex items-center gap-1.5 text-xs opacity-80">
+                                      <MapPin className="size-3.5 shrink-0 text-sky-400" />
+                                      <span>{aula.unidade_nome}</span>
+                                    </p>
+
+                                    <div className="flex items-center gap-2 pt-0.5 text-xs font-medium">
+                                      <AvatarPortal
+                                          nome={aula.aluno_nome}
+                                          foto={fotos[String(aula.aluno_id ?? '')]}
+                                          classe="size-6 text-[10px]"
+                                      />
+                                      <span>{aula.aluno_nome}</span>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 text-xs opacity-75">
+            <span className="shrink-0 [&>span]:size-5 [&>span]:text-[9px]">
+              <AvatarProfessor nome={aula.professor_nome} />
+            </span>
+                                      <span className="truncate">{aula.professor_nome}</span>
+                                    </div>
+
+                                    {aula.modelo_cobranca === 'pre_pago' && (
+                                        <p className="text-[11px] opacity-70">
+                                          {aula.cobertura_financeira === 'reservado'
+                                              ? 'Pagamento coberto'
+                                              : aula.cobertura_financeira === 'revisao'
+                                                  ? 'Pagamento em revisão'
+                                                  : 'Reserva sem cobertura'}
+                                        </p>
+                                    )}
+                                  </div>
+
+                                  <button
+                                      type="button"
+                                      aria-haspopup="dialog"
+                                      onClick={() => setGerenciarAula(aula)}
+                                      className={`flex min-h-10 w-full cursor-pointer items-center justify-center rounded-xl border text-xs font-bold transition-colors ${
+                                          escuro
+                                              ? 'border-slate-700 bg-slate-800/80 text-slate-100 hover:border-sky-400/50 hover:bg-slate-800'
+                                              : 'border-slate-200 bg-slate-100 text-slate-800 hover:border-sky-600/40 hover:bg-slate-200/70'
+                                      }`}
+                                  >
+                                    Gerenciar aula
+                                  </button>
                                 </div>
                               </article>
                           );
@@ -2727,6 +2768,130 @@ export default function PaginaAgendamentoReforco() {
             setBloqueioAgenda(null);
             navegarPortal(aba);
           }} />}
+
+        {gerenciarAula && (
+            <FolhaPortal
+                titulo={gerenciarAula.materia}
+                fechar={() => setGerenciarAula(null)}
+            >
+              <div className="grid gap-3">
+                <p className="text-xs opacity-75">
+                  {gerenciarAula.data_formatada} · {gerenciarAula.horario} · {gerenciarAula.unidade_nome}
+                </p>
+
+                {gerenciarAula.status !== 'realizado' &&
+                    gerenciarAula.status !== 'concluido' && (
+                        <div
+                            className={`flex items-start gap-2.5 rounded-xl border p-3 text-xs leading-relaxed ${
+                                gerenciarAula.pode_cancelar
+                                    ? escuro
+                                        ? 'border-sky-400/25 bg-sky-500/10 text-sky-100'
+                                        : 'border-sky-600/20 bg-sky-500/10 text-slate-700'
+                                    : escuro
+                                        ? 'border-amber-500/30 bg-amber-500/15 text-amber-200'
+                                        : 'border-amber-500/25 bg-amber-500/10 text-amber-900'
+                            }`}
+                        >
+                          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                          <p>
+                            O cancelamento gratuito fica disponível até{' '}
+                            <strong>2 horas antes</strong> do início da aula. Após esse
+                            limite, a taxa será cobrada normalmente.
+                          </p>
+                        </div>
+                    )}
+
+                {gerenciarAula.status === 'agendado' &&
+                    gerenciarAula.cancelamento_disponivel && (
+                        <button
+                            type="button"
+                            disabled={
+                                confirmandoAula !== null ||
+                                cancelandoAulaId === gerenciarAula.id
+                            }
+                            onClick={() => {
+                              const alvo = gerenciarAula;
+                              setGerenciarAula(null);
+                              void confirmarPelaAgenda(alvo);
+                            }}
+                            className={
+                                acaoPortal +
+                                ' w-full bg-emerald-600 text-white hover:brightness-110'
+                            }
+                        >
+                          {confirmandoAula === gerenciarAula.id
+                              ? 'Confirmando…'
+                              : 'Confirmar presença da aula'}
+                        </button>
+                    )}
+
+                <button
+                    type="button"
+                    onClick={() => {
+                      const alvo = gerenciarAula;
+                      setGerenciarAula(null);
+                      setAulaDetalhes(alvo);
+                    }}
+                    className={
+                        acaoPortal +
+                        ' w-full border ' +
+                        (escuro
+                            ? 'border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700'
+                            : 'border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200')
+                    }
+                >
+                  Detalhes
+                </button>
+
+                {gerenciarAula.status !== 'realizado' &&
+                    gerenciarAula.status !== 'concluido' &&
+                    gerenciarAula.pode_cancelar &&
+                    sistemaAberto &&
+                    alunos.some((aluno) => aluno.id === gerenciarAula.aluno_id) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                              const alvo = gerenciarAula;
+                              setGerenciarAula(null);
+                              iniciarRemarcacao(alvo);
+                            }}
+                            className={acaoPortal + ' r4-acao w-full'}
+                        >
+                          Remarcar
+                        </button>
+                    )}
+
+                {gerenciarAula.status !== 'realizado' &&
+                    gerenciarAula.status !== 'concluido' &&
+                    (gerenciarAula.cancelamento_disponivel ? (
+                        <button
+                            type="button"
+                            disabled={cancelandoAulaId === gerenciarAula.id}
+                            onClick={() => {
+                              const alvo = gerenciarAula;
+                              setGerenciarAula(null);
+                              setConfirmandoCancelamentoId(alvo.id);
+                            }}
+                            className={
+                                acaoPortal +
+                                ' w-full border ' +
+                                (escuro
+                                    ? 'border-rose-500/35 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                                    : 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100')
+                            }
+                        >
+                          {gerenciarAula.pode_cancelar
+                              ? 'Cancelar sem cobrança'
+                              : 'Cancelar aula (com cobrança)'}
+                        </button>
+                    ) : (
+                        <p className="text-center text-xs opacity-70">
+                          Cancelamento indisponível após o início da aula.
+                        </p>
+                    ))}
+              </div>
+            </FolhaPortal>
+        )}
 
         {aulaDetalhes && <DetalhesAulaPortal aula={aulaDetalhes} escuro={escuro} fechar={() => setAulaDetalhes(null)} />}
 
