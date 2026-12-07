@@ -24,7 +24,7 @@ export default function LogoR4({
         <div className="flex items-center gap-3 select-none">
             {!erroImagem ? (
                 <img
-                    src="/logo-r4.png"
+                    src="/logo-r4-natal.png"
                     alt={textoR4("Logo R4 Ensina")}
                     onError={() => setErroImagem(true)}
                     className="w-11 h-11 object-contain shrink-0 drop-shadow-sm"

@@ -520,7 +520,7 @@ export default function PainelAdmin({
 
                 <section aria-labelledby="titulo-login-r4" className="w-full max-w-sm">
                     <header className="mb-8 flex flex-col items-center gap-3 text-center">
-                        <Image src="/logo-r4.png" alt="" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
+                        <Image src="/logo-r4-natal.png" alt="" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
                         <h1 id="titulo-login-r4" className="text-3xl font-extrabold tracking-[0.14em]">PORTAL R4</h1>
                     </header>
 
@@ -857,7 +857,7 @@ export default function PainelAdmin({
                                 className="w-10 h-10 mx-auto rounded-xl bg-transparent flex items-center justify-center cursor-pointer transition-transform duration-150 active:scale-[0.98]"
                             >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src="/logo-r4.png" alt="R4 Ensina" className="h-full w-full rounded-xl object-contain" />
+                                <img src="/logo-r4-natal.png" alt="R4 Ensina" className="h-full w-full rounded-xl object-contain" />
                             </button>
                         ) : (
                             <Link href="/admin" aria-label={textoR4("Voltar ao painel R4")}>

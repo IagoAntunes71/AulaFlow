@@ -1386,7 +1386,7 @@ export default function PaginaAgendamentoReforco() {
 
           <div className="w-full max-w-md">
             <header className="mb-7 flex flex-col items-center gap-3 text-center">
-              <Image src="/logo-r4.png" alt="R4" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
+              <Image src="/logo-r4-natal.png" alt="R4" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
               <h1 className="font-serif text-4xl font-semibold tracking-tight">Portal do Aluno</h1>
             </header>
             <section aria-label="Acesso ao Portal do Aluno" className={`space-y-4 rounded-2xl border p-5 shadow-xl transition-colors duration-200 sm:p-6 ${bordaAcesso} ${escuro ? 'bg-[#151E32] shadow-black/20' : 'bg-white shadow-slate-900/5'}`}>
