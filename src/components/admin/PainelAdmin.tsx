@@ -26,7 +26,6 @@ import {
     CalendarPlus,
     Camera,
     ChevronLeft,
-    ChevronRight,
     ClipboardCheck,
     Download,
     ExternalLink,
@@ -858,7 +857,7 @@ export default function PainelAdmin({
         ] as const;
         const estrutura = principais.filter(item => !grupos.some(([, itens]) => itens.includes(item)));
         return <div className="r4-sidebar-shell">
-            <div className="r4-sidebar-scroll" onScroll={() => setDicaSidebar(undefined)}>
+            <div className="r4-sidebar-scroll overflow-x-hidden! overflow-y-auto! [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!" onScroll={() => setDicaSidebar(undefined)}>
                     <div className="r4-sidebar-marca flex items-center justify-between w-full">
                         {recolhida ? (
                             <button
@@ -986,27 +985,30 @@ export default function PainelAdmin({
             {!mapa && <motion.aside
                 initial={false} animate={{ width: sidebarRecolhida ? 74 : 288 }}
                 transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 32 }}
-                className="r4-admin-sidebar hidden h-dvh shrink-0 border-r lg:sticky lg:top-0 lg:block"
+                className="r4-admin-sidebar z-40 hidden h-dvh shrink-0 overflow-visible border-r lg:sticky lg:top-0 lg:block"
             >
-                <button
+                <motion.button
+                    whileHover={reduzirSidebar ? undefined : { scale: 1.08 }}
+                    whileTap={reduzirSidebar ? undefined : { scale: 0.92 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
                     type="button"
                     onClick={() => {
                         setDicaSidebar(undefined); setPreferenciaSidebar({ aba, recolhida: !sidebarRecolhida });
                     }}
-                    title={sidebarRecolhida ? textoR4("Expandir barra lateral") : textoR4("Recolher barra lateral")}
+                    aria-label={sidebarRecolhida ? textoR4("Expandir barra lateral") : textoR4("Recolher barra lateral")}
                     aria-expanded={!sidebarRecolhida}
-                    className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-6 z-40 transition cursor-pointer ${
+                    className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border absolute -right-3.5 top-6 z-30 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${
                         escuro
-                            ? 'bg-[#151E32] border-[#334155] text-slate-200 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
-                            : 'bg-white border-slate-300 text-slate-700 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
+                            ? 'bg-[#162033] border-white/[0.14] text-slate-200 shadow-md hover:border-sky-400/50'
+                            : 'bg-white border-slate-900/[0.12] text-slate-700 shadow-[0_2px_8px_rgba(15,23,42,0.08)] hover:border-sky-500/50'
                     }`}
                 >
-                    {sidebarRecolhida ? (
-                        <ChevronRight className="w-4 h-4" />
-                    ) : (
-                        <ChevronLeft className="w-4 h-4" />
-                    )}
-                </button>
+                    <motion.span className="flex" aria-hidden="true" initial={false}
+                        animate={{ rotate: sidebarRecolhida ? 180 : 0 }}
+                        transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 32 }}>
+                        <ChevronLeft className="h-4 w-4" />
+                    </motion.span>
+                </motion.button>
 
                 {renderConteudoSidebar(sidebarRecolhida)}
                 {sidebarRecolhida && dicaSidebar && <span role="tooltip"

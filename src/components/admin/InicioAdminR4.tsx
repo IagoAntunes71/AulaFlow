@@ -160,7 +160,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                     <span className={css.icones}><IconeLayoutR4 icone={personalizado?.icone} fallback={item.icone} /><ArrowRight size={15} /></span>
                     <strong>
                         {item.id === 'agendamentos'
-                            ? textoR4(item.rotulo)
+                            ? 'Professores'
                             : <TextoLayoutR4 id={id} campo="titulo" texto={textoR4(item.rotulo)} />}
                     </strong>
                     <small><TextoLayoutR4 id={id} campo="descricao" texto={personalizado?.modulo ? 'Abrir módulo' : textoR4(item.subtitulo)} /></small>

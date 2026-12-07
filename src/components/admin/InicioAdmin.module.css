@@ -56,8 +56,6 @@
 .card .icones { color: var(--teal); margin-bottom: 5px; }
 .card strong { color: var(--teal); font-size: 13px; font-weight: 750; }
 .card small { font-size: 11px; line-height: 1.35; }
-.card[data-destaque='true'] { background: var(--suave); border-color: color-mix(in srgb,var(--teal) 34%,var(--linha)); }
-.card:hover { transform: translateY(-2px); border-color: var(--teal); box-shadow: 0 5px 12px #10203b1a; }
 .card[data-r4-layout-editando]:hover { transform: none; }
 .inicio a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 @media (max-width: 1170px) and (min-width: 1024px), (max-width: 750px) { .visao { grid-template-columns: 1fr; } }
@@ -75,7 +73,6 @@
 .dia { position: relative; }
 .dica { display: none; position: absolute; z-index: 5; inset-block-end: 100%; inset-inline-end: 0; width: max-content; max-width: 165px; border: 1px solid var(--linha); background: var(--painel); border-radius: 8px; padding: 8px; font-size: 11px; }
 .dia:is(:hover,:focus-within) .dica { display: block; }
-.card:hover { border-color: var(--linha); box-shadow: var(--r4-editorial-shadow); }
 @media (prefers-reduced-motion: no-preference) {
  .inicio > *, .grade > * { animation: r4-visao-entrada 280ms both; }
  .inicio > :nth-child(2),.grade > :nth-child(2) { animation-delay: 40ms; }
@@ -88,5 +85,21 @@
 }
 @keyframes r4-visao-entrada { from { opacity: 0; translate: 0 7px; } }
 
-.card[data-destaque="true"] { background: var(--painel); border-color: var(--linha); }
-@media (hover: hover) { .card:hover,.card[data-destaque="true"]:hover { border-color: color-mix(in srgb,var(--teal) 30%,var(--linha)); } }
+/* As duas grades compartilham a superfície, inclusive com estilos antigos salvos no editor. */
+.inicio .grade .card {
+    background: var(--r4-editorial-card) !important;
+    border: 1px solid var(--r4-editorial-line) !important;
+    box-shadow: var(--r4-editorial-shadow) !important;
+}
+.inicio .grade .card:focus-visible {
+    outline: 2px solid var(--teal);
+    outline-offset: 3px;
+}
+@media (hover: hover) {
+    .inicio .grade .card:hover {
+        border-color: color-mix(in srgb, var(--teal) 30%, var(--r4-editorial-line)) !important;
+    }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .grade .card:not([data-r4-layout-editando]):hover { transform: translateY(-2px); }
+}
