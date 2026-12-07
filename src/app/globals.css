@@ -267,3 +267,17 @@ dialog[tabindex="-1"]:focus { outline: none; }
 .r4-admin :is(a,button,summary):focus:not(:focus-visible) { outline: none; --tw-ring-shadow: 0 0 #0000; }
 @media (prefers-reduced-motion: no-preference) { .r4-admin-topo button:active { transform: scale(.97); } }
 @keyframes r4-perfil-entrada { from { opacity: 0; transform: translateY(25px); } }
+
+.r4-admin[data-acento-topbar] {
+  --r4-principal: var(--color-accent) !important;
+  --r4-botao: var(--color-accent) !important;
+  --r4-botao-texto: #fff !important;
+}
+.r4-admin[data-acento-topbar] .r4-sidebar-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--color-accent) 15%, transparent);
+}
+.r4-admin[data-acento-topbar] .r4-sidebar-item[aria-current="page"] strong {
+  color: color-mix(in srgb, var(--color-accent) 68%, currentColor);
+}
+
+.r4-admin :is(button,a,select):focus:not(:focus-visible) { outline: none; }

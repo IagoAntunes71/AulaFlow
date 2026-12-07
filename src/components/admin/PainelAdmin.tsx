@@ -1,4 +1,5 @@
 'use client';
+import TopbarAdminR4 from './TopbarAdminR4';
 import { motion, useReducedMotion } from 'motion/react';
 import NotificacoesEquipeR4, { desativarPushEquipe } from '@/components/pwa/NotificacoesEquipeR4';
 import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4, type StatusAulaR4 } from '@/lib/agenda-status-r4';
@@ -1110,54 +1111,6 @@ export default function PainelAdmin({
                         } mx-auto flex flex-wrap items-center justify-between gap-4`}
                     >
                         <div className="flex items-center gap-3 sm:gap-5">
-                            {!mapa && <button
-                                type="button"
-                                onClick={() => setMenuMobileAberto(true)}
-                                className={`lg:hidden p-2.5 rounded-xl border ${
-                                    escuro
-                                        ? 'bg-[#151E32] border-[#334155] text-slate-200'
-                                        : 'bg-white border-slate-300 text-slate-800'
-                                }`}
-                            >
-                                <Menu className="w-5 h-5" />
-                            </button>}
-
-                            {!inicio && <Link href="/admin" aria-label={textoR4("Voltar ao painel R4")} className="shrink-0">
-                                <LogoR4 temaEscuro={escuro} subtitulo={textoR4("Painel Administrativo")} />
-                            </Link>}
-                            <div>
-                                <h1
-                                    className={`text-xl sm:text-2xl font-extrabold tracking-tight ${clsTitulo}`}
-                                >
-                                    {textoR4(metaAbaAtual[aba].titulo)}
-                                </h1>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                            {!mapa && <button
-                                type="button"
-                                onClick={() => inputFotoRapidaRef.current?.click()}
-                                title={`Logado como ${perfilAtual.nome} — clique para trocar a foto`}
-                                className={`hidden sm:inline-flex items-center gap-2 pr-3 pl-1.5 py-1 rounded-full border transition cursor-pointer ${clsCard}`}
-                            >
-                                <span className="w-7 h-7 rounded-full overflow-hidden bg-[#0369A1]/20 border border-[#0369A1] flex items-center justify-center text-[10px] font-bold text-[#0369A1] dark:text-[#38BDF8]">
-                                    {perfilAtual.foto_url ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={perfilAtual.foto_url}
-                                            alt={perfilAtual.nome}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    ) : (
-                                        obterIniciais(perfilAtual.nome)
-                                    )}
-                                </span>
-                                <span className={`text-xs font-bold ${clsTitulo}`}>
-                                    {perfilAtual.nome.split(' ')[0]}
-                                </span>
-                            </button>}
-
                             {admin && <span
                                 className={`hidden md:inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-full border ${
                                     sistemaAbertoAgora
@@ -1197,6 +1150,10 @@ export default function PainelAdmin({
                                 />
                             </button>}
 
+                            {inicio ? <TopbarAdminR4 nome={perfilAtual.nome} email={perfilAtual.email}
+                                foto={perfilAtual.foto_url} escuro={escuro} admin={admin}
+                                perfil={() => setModalPerfilAberto(true)} alternarTema={alternarTema} sair={handleLogout} />
+                                : <>
                             <button
                                 type="button"
                                 onClick={alternarTema}
@@ -1219,6 +1176,8 @@ export default function PainelAdmin({
                                 )}
                             </button>
                             {admin && <BotoesLayoutR4 editor={editorLayout} />}
+                                </>}
+
                         </div>
                     </div>
                 </header>}
