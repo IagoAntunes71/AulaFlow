@@ -1,7 +1,9 @@
 'use client';
 
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
+import { molaInicio } from './MovimentoInicioProfessor';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Ban, BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Clock3, Eye, EyeOff, Home, LogOut, MessageSquareText, Moon, Plus, Sun, UserRound } from 'lucide-react';
+import { Ban, BookOpen, CalendarDays, Camera, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Clock3, Eye, EyeOff, Home, LogOut, MessageSquareText, Moon, Plus, Sun, UserRound } from 'lucide-react';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import { CORES_STATUS_R4, type OperacaoR4 } from '@/lib/operacao-r4';
@@ -79,6 +81,10 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const dialogoSaida = useRef<HTMLDialogElement>(null);
     const pedirSaida = () => dialogoSaida.current?.showModal();
     const tituloFeedbacks = useRef<HTMLHeadingElement>(null);
+    const [mesExpandido, setMesExpandido] = useState(false);
+    const reduzido = useReducedMotion();
+    const transicaoInicio = reduzido ? { duration: 0 } : molaInicio;
+    const toqueInicio = reduzido ? undefined : { scale: 0.97 };
     const [dia, setDia] = useState(hoje);
     const [diaBloqueio, setDiaBloqueio] = useState<string | null>(null);
     const [bloqueioEditando, setBloqueioEditando] = useState<BloqueioAdmin | null>(null);
@@ -99,6 +105,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
         aulasPorDia.set(aula.data, grupo);
     }
     const dataAtiva = dia.startsWith(mes) ? dia : inicioMes;
+    const inicioSemana = adicionarDiasISO(dataAtiva, -((new Date(dataAtiva + 'T12:00:00Z').getUTCDay() + 6) % 7));
     const aulasDoDia = aulasPorDia.get(dataAtiva) ?? [];
     const diasBloqueados = new Set(bloqueios.map(({ data }) => data));
     const bloqueiosDoDia = [...new Map(bloqueios.filter(({ data }) => data === dataAtiva).map((bloqueio) => [
@@ -135,6 +142,16 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
         const data = new Date(dataMes);
         data.setUTCMonth(data.getUTCMonth() + direcao);
         mudarMes(data.toISOString().slice(0, 7));
+    }
+
+    function navegarInicio(direcao: number) {
+        if (mesExpandido) {
+            navegar(direcao);
+            return;
+        }
+        const destino = adicionarDiasISO(dataAtiva, direcao * 7);
+        if (destino.startsWith(mes)) setDia(destino);
+        else mudarMes(destino.slice(0, 7), destino);
     }
 
     function selecionarFiltroFeedback(filtro: FiltroFeedback) {
@@ -203,49 +220,102 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
 
         {aba === 'inicio' && <div className={`grid gap-[18px] ${entradaSecao}`}>
             <section className={css.agenda} aria-labelledby="agenda-professor">
-                <div className={css.tituloAgenda}>
-                    <h2 id="agenda-professor"><CalendarDays size={17} /> Minha agenda</h2>
-                    <div className="flex flex-wrap justify-end gap-2">
-                        <button type="button" className={movimento} onClick={() => mudarMes(hoje.slice(0, 7), hoje)}>Hoje</button>
-                        {perfil.professor_id && <button type="button"
-                            className={'inline-flex items-center gap-1.5 hover:brightness-110 hover:shadow-md ' + movimento}
+                <div className={css.tituloInicio}>
+                    <h2 id="agenda-professor"><CalendarDays size={19} aria-hidden="true" /> Minha agenda</h2>
+                    <div className="flex flex-wrap gap-2">
+                        <motion.button type="button" className={css.pilulaInicio} whileTap={toqueInicio}
+                            onClick={() => mudarMes(hoje.slice(0, 7), hoje)}>Hoje</motion.button>
+                        {perfil.professor_id && <motion.button type="button" className={css.bloquearInicio} whileTap={toqueInicio}
                             onClick={() => setDiaBloqueio(dataAtiva < hoje ? hoje : dataAtiva)}>
-                            <Plus size={14} aria-hidden="true" /> Bloquear horário
-                        </button>}
+                            <Plus size={15} aria-hidden="true" /> Bloquear horário
+                        </motion.button>}
                     </div>
                 </div>
-                <div className={css.barra}>
-                    {seletorMes}
-                    {(estados.length > 0 || diasBloqueados.size > 0) && <ul className={css.legenda} aria-label="Legenda da agenda">
-                        {estados.map((s) => <li key={s}><i style={{ backgroundColor: corStatus(s) }} />{obterMetaStatusR4(s).rotulo}</li>)}
-                        {diasBloqueados.size > 0 && <li><i className="bg-amber-500" /> Bloqueio</li>}
-                    </ul>}
+                <div className={css.navegacaoInicio}>
+                    <motion.button type="button" className={css.pilulaInicio} whileTap={toqueInicio}
+                        aria-label={mesExpandido ? 'Mês anterior' : 'Semana anterior'} onClick={() => navegarInicio(-1)}><ChevronLeft size={17} /></motion.button>
+                    <motion.button type="button" className={css.pilulaInicio} whileTap={toqueInicio}
+                        aria-expanded={mesExpandido} aria-controls="mapa-mensal-professor" onClick={() => setMesExpandido(!mesExpandido)}>
+                        <CalendarDays size={15} aria-hidden="true" />
+                        <span className="capitalize">{mesExtenso.format(dataMes)}</span>
+                        <motion.span animate={{ rotate: mesExpandido ? 180 : 0 }} transition={transicaoInicio}><ChevronDown size={14} /></motion.span>
+                    </motion.button>
+                    <motion.button type="button" className={css.pilulaInicio} whileTap={toqueInicio}
+                        aria-label={mesExpandido ? 'Próximo mês' : 'Próxima semana'} onClick={() => navegarInicio(1)}><ChevronRight size={17} /></motion.button>
                 </div>
-                <div className={css.calendario} aria-label="Calendário mensal">
-                    {diasSemana.map((semana) => <span className={css.diaSemana} key={semana}>{semana}</span>)}
-                    {Array.from({ length: 42 }, (_, indice) => {
-                        const data = adicionarDiasISO(inicioGrade, indice);
-                        const dentro = data.startsWith(mes);
-                        const marcacoes = aulasPorDia.get(data) ?? [];
-                        const cores = [...new Set(marcacoes.map((aula) => obterMetaStatusR4(aula.status).valor))];
-                        return <button type="button" key={data} className={css.celula} data-fora={!dentro} aria-current={data === hoje ? 'date' : undefined}
-                            aria-pressed={data === dataAtiva} aria-label={`${formatarDataBR(data)}${dentro && !carregando && !erro ? ', ' + marcacoes.length + ' aulas' : ''}${diasBloqueados.has(data) ? ', com bloqueio' : ''}`}
-                            onClick={() => dentro ? setDia(data) : mudarMes(data.slice(0, 7), data)}>
-                            <span>{Number(data.slice(-2))}</span>
-                            {marcacoes.length > 0 && <small aria-hidden="true">{marcacoes.length}</small>}
-                            <span className={css.marcas} aria-hidden="true">
-                                {cores.map((estado) => <i key={estado} style={{ backgroundColor: corStatus(estado) }} />)}
-                                {diasBloqueados.has(data) && <i className="bg-amber-500" />}
-                            </span>
-                        </button>;
-                    })}
-                </div>
-                <div className={css.detalhes} aria-busy={carregando}>
+                <motion.div drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragMomentum={false}
+                    dragElastic={reduzido ? 0 : 0.12} dragTransition={{ bounceStiffness: 380, bounceDamping: 30 }}
+                    className={css.areaCalendario}
+                    onDragEnd={(_, { offset }) => {
+                        if (offset.y > 38) setMesExpandido(true);
+                        if (offset.y < -38) setMesExpandido(false);
+                    }}>
+                    <LayoutGroup>
+                        <div className={css.semanaInicio} aria-label="Calendário semanal">
+                            {diasSemana.map((rotulo, indice) => {
+                                const data = adicionarDiasISO(inicioSemana, indice);
+                                const ativa = data === dataAtiva;
+                                const quantidade = aulasPorDia.get(data)?.length ?? 0;
+                                const bloqueado = diasBloqueados.has(data);
+                                const disponivel = !carregando && !erro && data.startsWith(mes);
+                                const texto = disponivel ? `${quantidade} ${quantidade === 1 ? 'aula' : 'aulas'}` : '—';
+                                return <motion.button key={data} type="button" className={css.diaInicio} whileTap={toqueInicio}
+                                    aria-pressed={ativa} aria-current={data === hoje ? 'date' : undefined}
+                                    aria-label={`${rotulo}, ${formatarDataBR(data)}${disponivel ? ', ' + texto : ''}${bloqueado ? ', com bloqueio' : ''}`}
+                                    onClick={() => data.startsWith(mes) ? setDia(data) : mudarMes(data.slice(0, 7), data)}>
+                                    {ativa && <motion.span layoutId={reduzido ? undefined : 'dia-ativo-professor'} className={css.diaAtivoInicio} transition={transicaoInicio} />}
+                                    <span>{rotulo}</span><strong>{Number(data.slice(-2))}</strong>
+                                    <small>{texto}</small>
+                                </motion.button>;
+                            })}
+                        </div>
+                    </LayoutGroup>
+                    <div id="mapa-mensal-professor">
+                        <AnimatePresence initial={false}>
+                            {mesExpandido && <motion.div key="mapa" initial={reduzido ? false : { height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                                transition={transicaoInicio} className="overflow-hidden">
+                                <div className={css.barra}>
+                                    <label className="text-xs font-semibold">Ir para o mês{' '}
+                                        <input type="month" value={mes} onChange={(e) => mudarMes(e.target.value)} className="rounded-lg border border-[var(--linha)] px-2 py-1" />
+                                    </label>
+                                    {(estados.length > 0 || diasBloqueados.size > 0) && <ul className={css.legenda} aria-label="Legenda da agenda">
+                                        {estados.map((estado) => <li key={estado}><i style={{ backgroundColor: corStatus(estado) }} />{obterMetaStatusR4(estado).rotulo}</li>)}
+                                        {diasBloqueados.size > 0 && <li><i className="bg-amber-500" /> Bloqueio</li>}
+                                    </ul>}
+                                </div>
+                                <div className={css.calendario} aria-label="Calendário mensal">
+                                    {diasSemana.map((semana) => <span className={css.diaSemana} key={semana}>{semana}</span>)}
+                                    {Array.from({ length: 42 }, (_, indice) => {
+                                        const data = adicionarDiasISO(inicioGrade, indice);
+                                        const dentro = data.startsWith(mes);
+                                        const marcacoes = aulasPorDia.get(data) ?? [];
+                                        const cores = [...new Set(marcacoes.map((aula) => obterMetaStatusR4(aula.status).valor))];
+                                        return <motion.button whileTap={toqueInicio} type="button" key={data} className={css.celula} data-fora={!dentro} aria-current={data === hoje ? 'date' : undefined}
+                                            aria-pressed={data === dataAtiva} aria-label={`${formatarDataBR(data)}${dentro && !carregando && !erro ? ', ' + marcacoes.length + ' aulas' : ''}${diasBloqueados.has(data) ? ', com bloqueio' : ''}`}
+                                            onClick={() => dentro ? setDia(data) : mudarMes(data.slice(0, 7), data)}>
+                                            <span>{Number(data.slice(-2))}</span>
+                                            {marcacoes.length > 0 && <small aria-hidden="true">{marcacoes.length}</small>}
+                                            <span className={css.marcas} aria-hidden="true">
+                                                {cores.map((estado) => <i key={estado} style={{ backgroundColor: corStatus(estado) }} />)}
+                                                {diasBloqueados.has(data) && <i className="bg-amber-500" />}
+                                            </span>
+                                        </motion.button>;
+                                    })}
+                                </div>
+                            </motion.div>}
+                        </AnimatePresence>
+                    </div>
+                    <button type="button" className={css.alcaInicio} aria-expanded={mesExpandido} aria-controls="mapa-mensal-professor"
+                        aria-label={mesExpandido ? 'Recolher calendário' : 'Expandir calendário'}
+                        onClick={() => setMesExpandido(!mesExpandido)}><span /></button>
+                </motion.div>
+                <div className={css.timelineInicio} aria-busy={carregando}>
                     <h3>Aulas de {formatarDataBR(dataAtiva)}</h3>
                     {carregando ? <p role="status">Carregando aulas…</p> : erro ?
                         <p role="alert">{erro} <button type="button" onClick={() => void atualizarTudo()}>Tentar novamente</button></p> :
                         aulasDoDia.length === 0 ? <p>Nenhuma aula neste dia.</p> :
-                            <>{[
+                            <div key={dataAtiva}>{[
                                 { rotulo: 'Agendadas', status: ['agendado', 'confirmado', 'reservado', 'pendente'] },
                                 { rotulo: 'Realizadas', status: ['realizado'] },
                                 { rotulo: 'Outras situações', status: [] },
@@ -257,22 +327,31 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                                 });
                                 return aulasGrupo.length > 0 && <section key={rotulo}>
                                     <h4 className="mb-2 mt-3 text-sm font-semibold">{rotulo}</h4>
-                                    <ul>{aulasGrupo.map((aula) => {
+                                    <ul className="grid gap-2.5">{aulasGrupo.map((aula, indice) => {
                                         const status = obterMetaStatusR4(aula.status);
-                                        return <li key={aula.id}><button type="button" className="transition-all duration-150 ease-out active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40" onClick={() => setSelecionada({ aula })}>
-                                            <strong>{(aula.hora_inicio || aula.horario).slice(0, 5)}{aula.hora_fim && '–' + aula.hora_fim.slice(0, 5)}</strong>
-                                            <span><b>{aula.nome_aluno}</b><small>{[aula.materia, aula.unidade_nome].filter(Boolean).join(' · ')}</small></span>
-                                            <span className={css.indicadoresAula}>
-                                                {status.valor === 'realizado' && <span className={css.feedbackAula}
-                                                    data-feito={aula.feedback_feito === true}>
-                                                    {aula.feedback_feito ? 'Feedback Feito' : 'Sem Feedback'}
-                                                </span>}
-                                                <span className={css.situacao}><i style={{ backgroundColor: corStatus(status.valor) }} />{status.rotulo}</span>
-                                            </span>
-                                        </button></li>;
+                                        return <motion.li key={aula.id} initial={reduzido ? false : { opacity: 0, y: 10 }}
+                                            animate={{ opacity: 1, y: 0 }} transition={{ ...transicaoInicio, delay: reduzido ? 0 : Math.min(indice, 10) * 0.035 }}>
+                                            <motion.button type="button" whileTap={toqueInicio} className={css.aulaInicio} onClick={() => setSelecionada({ aula })}>
+                                                <span className={css.horaInicio}><strong>{(aula.hora_inicio || aula.horario).slice(0, 5)}</strong>
+                                                    {aula.hora_fim && <small>{aula.hora_fim.slice(0, 5)}</small>}</span>
+                                                <span className={css.cartaoAulaInicio}>
+                                                    <span className={css.identidadeAulaInicio}>
+                                                        <span className={css.iconeAulaInicio}><BookOpen size={17} aria-hidden="true" /></span>
+                                                        <span className="min-w-0"><strong className="block break-words">{aula.nome_aluno}</strong>
+                                                            <small className="block break-words">{[aula.materia, aula.unidade_nome].filter(Boolean).join(' • ')}</small></span>
+                                                    </span>
+                                                    <span className={css.rodapeAulaInicio}>
+                                                        <span className={css.situacaoInicio}><i style={{ backgroundColor: corStatus(status.valor) }} />{status.rotulo}</span>
+                                                        <span className={css.acaoAulaInicio}>{status.valor === 'realizado'
+                                                            ? aula.feedback_feito ? 'Feedback Feito' : 'Ver aula'
+                                                            : 'Detalhes'} <ChevronRight size={13} aria-hidden="true" /></span>
+                                                    </span>
+                                                </span>
+                                            </motion.button>
+                                        </motion.li>;
                                     })}</ul>
                                 </section>;
-                            })}</>}
+                            })}</div>}
                     {!carregando && !erro && bloqueiosDoDia.length > 0 && <section className="mt-4 border-t border-[var(--linha)] pt-3">
                         <h4 className="mb-2 text-sm font-semibold">Bloqueios do dia</h4>
                         <ul className="space-y-2">
@@ -295,7 +374,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                     <h2 id="feedback-professor">Meta de feedbacks</h2>
                     {!metas ? <p role="status">Carregando meta…</p> : metas.erro ?
                         <p role="alert">{metas.erro} <button type="button" onClick={() => setRevisao((valor) => valor + 1)}>Tentar novamente</button></p> :
-                        metas.dados?.metas[0] ? <MetaFeedbackR4 {...metas.dados.metas[0]} compacto onFiltrar={(filtro) => abrirAba('feedbacks', filtro)} /> : <p>Nenhuma aula realizada neste mês.</p>}
+                        metas.dados?.metas[0] ? <MetaFeedbackR4 {...metas.dados.metas[0]} compacto animado onFiltrar={(filtro) => abrirAba('feedbacks', filtro)} /> : <p>Nenhuma aula realizada neste mês.</p>}
                 </section>
             </div>
             <div className="flex justify-center pb-2">
@@ -466,10 +545,10 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
             </ul>
         </nav>
         {(diaBloqueio || bloqueioEditando) && perfil.professor_id && <ModalBloqueioR4
-            escuro={escuro} professorIdInicial={perfil.professor_id} professorNome={perfil.nome}
+            gaveta={aba === 'inicio'} escuro={escuro} professorIdInicial={perfil.professor_id} professorNome={perfil.nome}
             dataInicial={diaBloqueio ?? bloqueioEditando?.data ?? hoje} bloqueio={bloqueioEditando ?? undefined}
             onFechar={() => { setDiaBloqueio(null); setBloqueioEditando(null); }} onSalvo={atualizarBloqueio} />}
-        <ModalDetalhesAulaR4 aula={selecionada?.aula ?? null} iniciarNoFeedback={selecionada?.iniciarNoFeedback} roleUsuario="professor" unidades={unidades} professores={professores}
+        <ModalDetalhesAulaR4 gaveta={aba === 'inicio'} aula={selecionada?.aula ?? null} iniciarNoFeedback={selecionada?.iniciarNoFeedback} roleUsuario="professor" unidades={unidades} professores={professores}
             alunos={alunos} escuro={escuro} onFecharAction={() => setSelecionada(null)} onAtualizadoAction={atualizarTudo} />
     </main>;
 }

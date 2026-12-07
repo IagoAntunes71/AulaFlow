@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { AlcaGavetaProfessor, classeGavetaProfessor } from './MovimentoInicioProfessor';
 import { Ban, X } from 'lucide-react';
 import { formatarDuracaoLabel } from '@/lib/agenda-status-r4';
 import { horaParaMinutos, obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -11,8 +12,8 @@ const botao = 'min-h-11 cursor-pointer rounded-xl px-3 py-2 text-sm font-semibol
 const azul = 'bg-sky-700 text-white hover:brightness-110 hover:shadow-md';
 const secundaria = 'border border-slate-500/40 hover:bg-sky-500/10';
 
-function DialogoBloqueio({ escuro, titulo, onFechar, ocupado, children }: {
-    escuro: boolean; titulo: string; onFechar: () => void; ocupado: boolean; children: ReactNode;
+function DialogoBloqueio({ escuro, titulo, onFechar, ocupado, children, gaveta }: {
+    escuro: boolean; titulo: string; onFechar: () => void; ocupado: boolean; children: ReactNode; gaveta?: boolean;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
     const tituloId = useId();
@@ -23,9 +24,10 @@ function DialogoBloqueio({ escuro, titulo, onFechar, ocupado, children }: {
     }, []);
 
     return <dialog ref={ref} aria-labelledby={tituloId} onCancel={(e) => { e.preventDefault(); if (!ocupado) onFechar(); }}
-        className={`fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_1.5rem)] max-w-lg overflow-y-auto rounded-2xl border p-4 shadow-2xl backdrop:bg-black/70 sm:p-6 motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${
+        className={`${gaveta ? classeGavetaProfessor : ''} fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_1.5rem)] max-w-lg overflow-y-auto rounded-2xl border p-4 shadow-2xl backdrop:bg-black/70 sm:p-6 motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${
             escuro ? 'border-slate-700 bg-[#151E32] text-slate-100 [color-scheme:dark]' : 'border-slate-200 bg-white text-slate-900'
         }`}>
+        {gaveta && <AlcaGavetaProfessor fechar={onFechar} ocupado={ocupado} />}
         <header className="mb-4 flex items-center gap-2.5">
             <span className="rounded-xl bg-sky-500/15 p-2.5 text-sky-600"><Ban size={20} aria-hidden="true" /></span>
             <h2 id={tituloId} className="flex-1 text-lg font-bold">{titulo}</h2>
@@ -44,9 +46,9 @@ const horas = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const minutos = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 export default function ModalBloqueioR4({ escuro, professorIdInicial, professorNome, selecao, dataInicial,
-    horaInicial = '08:00', bloqueio, onAlternarParaAula, onFechar, onSalvo }: {
+    horaInicial = '08:00', bloqueio, gaveta, onAlternarParaAula, onFechar, onSalvo }: {
     escuro: boolean; professorIdInicial: number; professorNome?: string; selecao?: SelecaoProfessor;
-    dataInicial: string; horaInicial?: string; bloqueio?: BloqueioAdmin; onAlternarParaAula?: () => void;
+    gaveta?: boolean; dataInicial: string; horaInicial?: string; bloqueio?: BloqueioAdmin; onAlternarParaAula?: () => void;
     onFechar: () => void; onSalvo: (data: string) => void | Promise<void>;
 }) {
     const [professorId, setProfessorId] = useState(professorIdInicial);
@@ -111,7 +113,7 @@ export default function ModalBloqueioR4({ escuro, professorIdInicial, professorN
         await onSalvo(data);
     }
 
-    return <DialogoBloqueio escuro={escuro} titulo={bloqueio ? 'Editar Bloqueio' : 'Novo Bloqueio de Agenda'} ocupado={salvando} onFechar={onFechar}>
+    return <DialogoBloqueio gaveta={gaveta} escuro={escuro} titulo={bloqueio ? 'Editar Bloqueio' : 'Novo Bloqueio de Agenda'} ocupado={salvando} onFechar={onFechar}>
         {confirmando ? <section className="grid gap-4">
             <div className={`rounded-xl border p-4 text-sm leading-relaxed ${urgente
                 ? escuro ? 'border-amber-400/60 bg-amber-400/15 text-amber-100' : 'border-amber-500 bg-amber-50 text-amber-950'

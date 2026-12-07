@@ -20,7 +20,10 @@ import css from './DetalhesAula.module.css';
 type Tela = 'detalhes' | 'editar' | 'agenda' | 'observacoes' | 'anexos' | 'historico' | 'excluir' | 'feedback' | 'historicoAluno' | 'financeiro' | 'confirmacaoWhatsApp' | 'lembreteWhatsApp';
 type Anexo = { id: number; nome: string; tamanho: number };
 type Evento = { id: string; acao: string; responsavel: string; criado_em: string; campos: string[] };
+import { AlcaGavetaProfessor, classeGavetaProfessor } from './MovimentoInicioProfessor';
+
 type Props = {
+    gaveta?: boolean;
     aula: AgendamentoAdmin | null;
     roleUsuario: RoleSistema;
     unidades: UnidadeAdmin[];
@@ -91,7 +94,7 @@ interface LembreteAula {
     ultimo?: { estado: string; erro?: string | null };
 }
 
-function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro, origemControle = false, iniciarNoHistorico, iniciarNoFeedback, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
+function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos, escuro, origemControle = false, iniciarNoHistorico, iniciarNoFeedback, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
     const textoR4 = useTextoR4();
     const [aula, setAula] = useState(inicial);
     const [tela, setTela] = useState<Tela>(
@@ -298,9 +301,10 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
     }
 
     return (
-        <dialog ref={dialogo} className={css.dialogo + ' transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'} data-tema={escuro ? 'escuro' : 'claro'}
-            data-lateral={tela === 'historico'} aria-labelledby="r4-detalhes-titulo"
+        <dialog ref={dialogo} className={css.dialogo + (gaveta ? ' ' + classeGavetaProfessor : '') + ' transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'} data-tema={escuro ? 'escuro' : 'claro'}
+            data-lateral={!gaveta && tela === 'historico'} aria-labelledby="r4-detalhes-titulo"
             onCancel={(e) => { e.preventDefault(); if (!ocupado && !confirmacao) volta(); }}>
+            {gaveta && <AlcaGavetaProfessor fechar={onFecharAction} ocupado={ocupado || !!confirmacao} />}
             <div className={css.interno}>
                 <header className={css.cabecalho}>
                     <span className={css.avatar}>{tela === 'detalhes' ? obterIniciais(aula.nome_aluno || 'R4') :
@@ -607,10 +611,11 @@ function Detalhes({ inicial, roleUsuario, unidades, professores, alunos, escuro,
                 </footer>}
             </div>
             {confirmacao && (
-                <dialog ref={dialogoConfirmacao} className={css.dialogo + ' max-w-[400px] transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}
+                <dialog ref={dialogoConfirmacao} className={css.dialogo + (gaveta ? ' ' + classeGavetaProfessor : '') + ' max-w-[400px] transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}
                     data-tema={escuro ? 'escuro' : 'claro'} aria-labelledby="r4-confirmacao-aula-titulo"
                     aria-describedby="r4-confirmacao-aula-descricao"
                     onCancel={(e) => { e.preventDefault(); e.stopPropagation(); fecharConfirmacao(); }}>
+                    {gaveta && <AlcaGavetaProfessor fechar={fecharConfirmacao} ocupado={ocupado} />}
                     <div className={css.interno}>
                         <header className={css.cabecalho}>
                             <span className={css.icone} aria-hidden="true">{realizando ? <Calendar /> : <MessageSquare />}</span>

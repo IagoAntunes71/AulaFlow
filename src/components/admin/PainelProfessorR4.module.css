@@ -157,3 +157,65 @@
         --r4-espaco-inferior: max(24px, env(safe-area-inset-bottom, 0px));
     }
 }
+
+.tituloInicio {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 12px 8px;
+}
+.tituloInicio h2 { display: flex; align-items: center; gap: 7px; font-size: 1.05rem; font-weight: 760; }
+.tituloInicio h2 svg { color: var(--acento); }
+.pilulaInicio, .bloquearInicio {
+    display: inline-flex; justify-content: center; align-items: center; gap: 5px;
+    min-height: 36px; padding: 5px 9px; border-radius: 999px;
+    font-size: 12px; font-weight: 690; cursor: pointer;
+    transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+.pilulaInicio { background: var(--suave); }
+.pilulaInicio:hover { background: color-mix(in srgb, var(--acento) 13%, var(--suave)); }
+.bloquearInicio { background: var(--r4-botao); color: var(--r4-botao-texto); }
+.bloquearInicio:hover { box-shadow: 0 4px 12px rgb(14 165 233 / .22); }
+.navegacaoInicio { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 12px 10px; }
+.areaCalendario { touch-action: pan-x; }
+.semanaInicio { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 1vw, 10px); padding: 0 10px 4px; }
+.diaInicio {
+    position: relative; isolation: isolate; display: grid; justify-items: center; align-content: center; gap: 4px;
+    min-height: 76px; min-width: 0; border-radius: 1rem; border: 1px solid var(--linha);
+    background: var(--suave); font-size: 11px; line-height: 1.15; cursor: pointer;
+}
+.diaInicio > span:not(.diaAtivoInicio), .diaInicio small { color: var(--muted); }
+.diaInicio strong { font-size: clamp(15px, 4vw, 21px); font-variant-numeric: tabular-nums; }
+.diaInicio small { font-size: clamp(8px, 2.3vw, 11px); white-space: nowrap; }
+.diaAtivoInicio { position: absolute; inset: -1px; z-index: -1; background: var(--r4-botao); border-radius: inherit; }
+.diaInicio[aria-pressed='true'], .diaInicio[aria-pressed='true'] > span, .diaInicio[aria-pressed='true'] small { color: var(--r4-botao-texto); }
+.alcaInicio { display: grid; width: 100%; min-height: 30px; place-items: center; cursor: grab; }
+.alcaInicio span { width: 34px; height: 4px; border-radius: 999px; background: var(--muted); opacity: .38; }
+.timelineInicio { padding: 14px 12px 16px; border-top: 1px solid var(--linha); }
+.timelineInicio h3 { font-size: .95rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.timelineInicio p { padding-top: 8px; font-size: 13px; color: var(--muted); }
+.timelineInicio p button { text-decoration: underline; cursor: pointer; }
+.aulaInicio { display: grid; grid-template-columns: 3.1rem minmax(0, 1fr); align-items: start; gap: 6px; width: 100%; text-align: left; cursor: pointer; }
+.horaInicio { display: grid; gap: 3px; padding-top: 11px; font-variant-numeric: tabular-nums; font-size: 13px; }
+.horaInicio small, .identidadeAulaInicio small { color: var(--muted); font-size: 11px; }
+.cartaoAulaInicio {
+    display: grid; gap: 9px; padding: 10px; border-radius: 1rem; border: 1px solid var(--linha);
+    background: var(--r4-painel); box-shadow: 0 4px 16px rgb(15 23 42 / .07);
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.aulaInicio:hover .cartaoAulaInicio, .aulaInicio:focus-visible .cartaoAulaInicio {
+    border-color: var(--acento); box-shadow: 0 5px 18px rgb(14 165 233 / .09);
+}
+.identidadeAulaInicio, .rodapeAulaInicio { display: flex; align-items: center; gap: 8px; }
+.identidadeAulaInicio { font-size: 13px; }
+.rodapeAulaInicio { justify-content: space-between; flex-wrap: wrap; }
+.iconeAulaInicio { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--suave); color: var(--acento); }
+.situacaoInicio, .acaoAulaInicio { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 650; }
+.situacaoInicio { border-radius: 999px; padding: 3px 7px; background: var(--suave); }
+.situacaoInicio i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.acaoAulaInicio { color: var(--acento); }
+@media (prefers-reduced-motion: reduce) {
+    .pilulaInicio, .bloquearInicio, .cartaoAulaInicio { transition: none; }
+}
