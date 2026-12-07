@@ -35,8 +35,8 @@ export function NavegacaoPortal({ aba, mudar }: { aba: AbaPortal; mudar: (aba: A
     </nav>;
 }
 
-export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
-    dia: string; selecionar: (dia: string) => void; aulas: { data: string; status?: string }[]; escuro: boolean;
+export function CalendarioPortal({ dia, selecionar, aulas, escuro, feedback = false }: {
+    dia: string; selecionar: (dia: string) => void; aulas: { data: string; status?: string }[]; escuro: boolean; feedback?: boolean;
 }) {
     const reduzido = useReducedMotion();
     const [mes, setMes] = useState(dia.slice(0, 7));
@@ -64,17 +64,17 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
     }
     function celula(data: string, rotulo?: string) {
         return <motion.button whileTap={reduzido ? undefined : { scale: 0.97 }} key={data} type="button" aria-pressed={dia === data} aria-current={data === hoje ? 'date' : undefined}
-            aria-label={data.split('-').reverse().join('/') + (marcacoes.has(data) ? ', com aula' : '')}
+            aria-label={data.split('-').reverse().join('/') + (marcacoes.has(data) ? (feedback ? ', com feedback' : ', com aula') : '')}
             onClick={() => escolher(data)}
             className={`relative isolate grid min-h-10 cursor-pointer place-content-center rounded-xl pb-1 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] ${dia === data ? (rotulo ? (escuro ? 'text-[#0B0F19]' : 'text-white') : ativo) : 'hover:bg-sky-500/15'}`}>
-            {rotulo && dia === data && <motion.span layoutId={reduzido ? undefined : "diaAgendaAtivo"} transition={mola} className="portal-dock-ativa absolute inset-0 -z-10 rounded-xl" />}
+            {rotulo && dia === data && <motion.span layoutId={reduzido ? undefined : feedback ? "diaFeedbackAtivo" : "diaAgendaAtivo"} transition={mola} className="portal-dock-ativa absolute inset-0 -z-10 rounded-xl" />}
             {rotulo && <span className="text-[11px] font-medium">{rotulo}</span>}
             {data.slice(-2)}
             {marcacoes.has(data) && <span aria-hidden="true" className={`absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full ${dia === data ? 'bg-current' : 'bg-sky-500'}`} />}
         </motion.button>;
     }
 
-    return <section aria-label="Calendário de aulas" className="r4-painel rounded-2xl border px-3 pt-3">
+    return <section aria-label={feedback ? "Calendário de feedbacks" : "Calendário de aulas"} className="r4-painel rounded-2xl border px-3 pt-3">
         <header className="mb-3 flex items-center gap-3">
             <strong className="text-5xl font-extrabold tracking-tight tabular-nums">{dia.slice(-2)}</strong>
             <div className="leading-tight">
@@ -108,7 +108,15 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
                 </motion.div>}
             </AnimatePresence>
         </div>
-        <button type="button" aria-controls={gradeId} aria-expanded={expandido} aria-label={expandido ? 'Recolher para semana' : 'Expandir calendário mensal'}
+        {feedback ? <motion.button type="button" drag="y" dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={reduzido ? 0 : 0.2} dragMomentum={false}
+            onDragEnd={(_, info) => { if (Math.abs(info.offset.y) > 20) setExpandido(info.offset.y > 0); }}
+            onClick={() => setExpandido(!expandido)} aria-controls={gradeId} aria-expanded={expandido}
+            aria-label={expandido ? 'Recolher calendário' : 'Expandir calendário'}
+            className="mx-auto grid min-h-11 w-20 touch-none cursor-pointer place-content-center justify-items-center gap-1">
+            <span className="h-1 w-8 rounded-full bg-current opacity-25" />
+            <ChevronDown size={16} className={`motion-safe:transition-transform ${expandido ? 'rotate-180' : ''}`} />
+        </motion.button> : <button type="button" aria-controls={gradeId} aria-expanded={expandido} aria-label={expandido ? 'Recolher para semana' : 'Expandir calendário mensal'}
             className="mx-auto grid min-h-10 w-20 touch-none cursor-pointer place-items-center rounded-xl transition-colors duration-200 hover:bg-sky-500/10"
             onPointerDown={(e) => { inicioGesto.current = e.clientY; arrastou.current = false; e.currentTarget.setPointerCapture(e.pointerId); }}
             onPointerCancel={() => { inicioGesto.current = null; }}
@@ -120,7 +128,7 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
             }}
             onClick={(e) => { if (!arrastou.current || e.detail === 0) setExpandido((valor) => !valor); arrastou.current = false; }}>
             <ChevronDown size={19} className={`transition-transform duration-300 motion-reduce:transition-none ${expandido ? 'rotate-180' : ''}`} />
-        </button>
+        </button>}
     </section>;
 }
 
