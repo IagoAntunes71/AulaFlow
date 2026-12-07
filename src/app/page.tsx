@@ -1,4 +1,7 @@
 'use client';
+import { motion, useReducedMotion } from 'motion/react';
+import { RegrasInicio, NumeroInicio, molaInicio } from '@/components/portal/InicioMotion';
+
 import { AvatarPortal, ConfirmacaoNomePortal, FotoEditavelPortal, NomeBloqueadoPortal, OpcoesPerfilPortal, useFotosPortal } from '@/components/portal/PerfilAlunoPortal';
 import AgendamentoFechadoPortal from '@/components/portal/AgendamentoFechadoPortal';
 import { eventoNotificacoesPortal, preferenciaPushPix } from '@/services/pushNotificationService';
@@ -40,7 +43,7 @@ import {
   X,
 } from 'lucide-react';
 import PushAlunoPortal, { desligarPushAluno } from "@/components/portal/PushAlunoPortal";
-import { acaoPortal, CalendarioPortal, FolhaPortal, NavegacaoPortal, type AbaPortal } from '@/components/portal/NavegacaoPortal';
+import { IconeTemaPortal, acaoPortal, CalendarioPortal, FolhaPortal, NavegacaoPortal, type AbaPortal } from '@/components/portal/NavegacaoPortal';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { SlotAula } from '@/lib/horarios-reforco';
 import {
@@ -255,6 +258,8 @@ export default function PaginaAgendamentoReforco() {
   const [unidadeId, setUnidadeId] = useState<number>(0);
   const [dataSelecionada, setDataSelecionada] = useState<string>('');
   const [materiaFiltro, setMateriaFiltro] = useState<string>('todas');
+  const reduzirInicio = useReducedMotion();
+  const pressionarInicio = reduzirInicio ? undefined : { scale: 0.97 };
   const [buscaProfessor, setBuscaProfessor] = useState<string>('');
 
   const [carregandoHorarios, setCarregandoHorarios] = useState<boolean>(true);
@@ -1329,8 +1334,7 @@ export default function PaginaAgendamentoReforco() {
   const aulasAgenda = agendaSoDia ? aulasCalendario.filter((aula) => aula.data === agendaDia)
       : proximasAulas.filter(aulaDoFiltro);
 
-  const proximaAulaId = [...proximasAulas].filter(aulaDoFiltro)
-      .sort((a, b) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio))[0]?.id;
+
   const todosFilhos = alunos.length > 1 && !alunos.some((aluno) => aluno.id === agendaAluno);
 
   const regrasPortal = (
@@ -2059,20 +2063,20 @@ export default function PaginaAgendamentoReforco() {
   }
 
   return (
-      <main data-tema={tema} className={`r4-portal min-h-screen [--r4-portal-area-inferior:env(safe-area-inset-bottom,0px)] [@media(pointer:coarse)]:[--r4-portal-area-inferior:max(24px,env(safe-area-inset-bottom,0px))] transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
+      <main data-tema={tema} className={`r4-portal portal-editorial min-h-screen [--r4-portal-area-inferior:env(safe-area-inset-bottom,0px)] [@media(pointer:coarse)]:[--r4-portal-area-inferior:max(24px,env(safe-area-inset-bottom,0px))] transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
         {dialogoNome}
         <InstalacaoPwaR4 app="portal" />
         <header className="mx-auto grid max-w-5xl gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold">Olá, <span className={escuro ? 'text-[#38BDF8]' : 'text-sky-700'}>{responsavelConfirmado.trim().split(/\s+/)[0] || 'Responsável'}</span></h1>
+            <h1 className="text-2xl font-bold">Olá, <span className={escuro ? 'text-[#38BDF8]' : 'text-[var(--editorial-accent)]'}>{responsavelConfirmado.trim().split(/\s+/)[0] || 'Responsável'}</span></h1>
             <button type="button" aria-haspopup="dialog" aria-expanded={seletorFilhosAberto}
-                className={acaoPortal + ' flex min-w-0 items-center gap-1 rounded-full px-2.5 text-xs'}
+                className={acaoPortal + ' flex min-w-0 items-center gap-1 rounded-full px-2.5 text-xs portal-aluno-pilula'}
                 onClick={() => setSeletorFilhosAberto(true)}>
-              <span className="truncate">{alunoAtivo?.nome_aluno || 'Alunos'}</span><ChevronDown size={14} className="shrink-0" />
+              <span aria-hidden="true" className="portal-aluno-avatar">{(alunoAtivo?.nome_aluno || "Alunos").trim().split(/\s+/).slice(0, 2).map((nome) => nome[0]).join("").toUpperCase()}</span><span className="truncate">{alunoAtivo?.nome_aluno || 'Alunos'}</span><ChevronDown size={14} className={`shrink-0 motion-safe:transition-transform ${seletorFilhosAberto ? "rotate-180" : ""}`} />
             </button>
             <div className="flex gap-2">
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
-                {escuro ? <Sun size={17} /> : <Moon size={17} />}
+                <IconeTemaPortal escuro={escuro} />
               </button>
               <PushAlunoPortal key={telefoneConfirmado} conta={telefoneConfirmado} preferencias={preferencias} escuro={escuro}
                 mostrarControle={abaPortal === 'perfil' && perfilTela === 'avisos'}
@@ -2084,13 +2088,7 @@ export default function PaginaAgendamentoReforco() {
 
         <div className="mx-auto max-w-5xl space-y-4 px-4 pt-4 pb-[calc(6rem_+_var(--r4-portal-area-inferior))] sm:px-6">
           {abaPortal === 'inicio' && (
-              <details className={`group rounded-xl border px-4 py-2 ${clsCard}`}>
-                <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
-                  {textoR4("Ver regras de horário e cancelamento")}
-                  <span aria-hidden="true" className="text-lg transition-transform duration-200 ease-out group-open:rotate-45">+</span>
-                </summary>
-                <div className="pb-2">{regrasPortal}</div>
-              </details>
+              <RegrasInicio titulo={textoR4("Ver regras de horário e cancelamento")}>{regrasPortal}</RegrasInicio>
           )}
 
           {telefoneConfirmado && avisoVinculo && <p role="status" className={`rounded-xl border p-3 text-sm ${clsCard}`}>{avisoVinculo}</p>}
@@ -2120,13 +2118,13 @@ export default function PaginaAgendamentoReforco() {
                   </section>
                 )}
                 {abaPortal === 'perfil' && <>
-                  {perfilTela !== 'regras' && <section className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
-                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-24 rounded-b-[50%] bg-gradient-to-br from-sky-500/25 to-sky-500/5" />
+                  {perfilTela !== 'regras' && <motion.section initial={reduzirInicio ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={molaInicio} className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
+                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-28 rounded-b-[50%_32%] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--editorial-accent)_24%,transparent),transparent_78%),linear-gradient(120deg,var(--editorial-raised),var(--editorial-surface))]" />
                     <FotoEditavelPortal grande nome={responsavelConfirmado} foto={fotos.responsavel}
                       salvar={(foto) => salvarFoto('responsavel', foto)} />
                     <h2 className="mt-3 text-xl font-bold">{responsavelConfirmado}</h2>
-                    <p className="mt-1 inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-sm">{formatarTelefone(telefoneConfirmado)}</p>
-                  </section>}
+                    <p className="mt-1 inline-flex rounded-full border border-[var(--editorial-line)] bg-[var(--editorial-raised)] px-3 py-1 text-sm tabular-nums">{formatarTelefone(telefoneConfirmado)}</p>
+                  </motion.section>}
                   {perfilTela !== 'menu' && perfilTela !== 'regras' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
                   {perfilTela === 'menu' && <OpcoesPerfilPortal escuro={escuro} opcoes={[
                     { titulo: 'Meus Dados', subtitulo: 'Informações do responsável', Icone: UserRound, acao: () => { setStatusPerfil(''); setPerfilTela('dados'); } },
@@ -2355,12 +2353,12 @@ export default function PaginaAgendamentoReforco() {
                       <CalendarioPortal escuro={escuro} dia={agendaDia} selecionar={(dia) => { setAgendaDia(dia); setAgendaSoDia(true); }} aulas={aulasCalendario} />
                       {erroHistorico && <p role="status" className="text-sm">Não foi possível carregar as aulas realizadas.</p>}
                       <div className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${clsCard}`}>
-                        {[false, true].map((soDia) => <button key={String(soDia)} type="button" aria-pressed={agendaSoDia === soDia}
-                          className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out cursor-pointer active:scale-[0.98] aria-pressed:bg-sky-700 aria-pressed:text-white"
-                          onClick={() => setAgendaSoDia(soDia)}>{soDia ? 'Aulas do dia' : 'Todas as próximas'}</button>)}
+                        {[false, true].map((soDia) => <motion.button whileTap={pressionarInicio} key={String(soDia)} type="button" aria-pressed={agendaSoDia === soDia}
+                          className="relative isolate rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out cursor-pointer active:scale-[0.98] aria-pressed:text-[var(--editorial-on-accent)]"
+                          onClick={() => setAgendaSoDia(soDia)}>{agendaSoDia === soDia && <motion.span layoutId={reduzirInicio ? undefined : "filtroAgendaTab"} transition={molaInicio} className="portal-dock-ativa absolute inset-0 -z-10 rounded-lg" />}{soDia ? 'Aulas do dia' : 'Todas as próximas'}</motion.button>)}
                       </div>
-                      <div className="rounded-xl bg-sky-500/10 border border-sky-500/25 px-3 py-2 text-xs flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-sky-500 shrink-0" />
+                      <div className="rounded-2xl bg-sky-500/8 border border-sky-500/15 px-4 py-3 text-xs leading-relaxed flex items-start gap-3">
+                        <Clock className="mt-0.5 size-4 shrink-0 text-[var(--editorial-accent)]" aria-hidden="true" />
                         <span>{textos.aviso_agenda_cancelamento}</span>
                       </div>
 
@@ -2401,9 +2399,9 @@ export default function PaginaAgendamentoReforco() {
                                       : null;
 
                           return (
-                              <article key={aula.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-3">
+                              <article key={aula.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-stretch gap-3">
                                 {/* Coluna de horário e data à esquerda */}
-                                <div className="flex flex-col items-center border-r border-slate-500/20 pr-2 pt-2 text-center">
+                                <div className="relative flex flex-col items-center border-r border-[var(--editorial-line)] pr-3 pt-3 text-center tabular-nums before:absolute before:-right-1 before:top-4 before:size-2 before:rounded-full before:bg-[var(--editorial-accent)] after:absolute after:-bottom-3 after:-right-px after:h-3 after:w-px after:bg-[var(--editorial-line)]">
                                   <strong className="text-sm font-extrabold tracking-tight">{inicio}</strong>
                                   <span className="text-[11px] opacity-65">às</span>
                                   <strong className="text-sm font-extrabold tracking-tight">{fim}</strong>
@@ -2414,9 +2412,7 @@ export default function PaginaAgendamentoReforco() {
 
                                 {/* Card da aula à direita */}
                                 <div
-                                    className={`flex flex-col gap-3 rounded-2xl border p-4 ${clsCard} ${
-                                        aula.id === proximaAulaId ? 'ring-1 ring-sky-500/40' : ''
-                                    }`}
+                                    className={`flex flex-col gap-3 rounded-2xl border p-4 ${clsCard} `}
                                 >
                                   <div className="space-y-1.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2427,11 +2423,11 @@ export default function PaginaAgendamentoReforco() {
                                                   realizada
                                                       ? 'bg-sky-500/15 text-sky-400'
                                                       : confirmada
-                                                          ? 'bg-emerald-500/15 text-emerald-400'
-                                                          : 'bg-amber-500/15 text-amber-400'
+                                                          ? 'bg-emerald-500/15 text-emerald-700 [.portal-editorial[data-tema=escuro]_&]:text-emerald-300'
+                                                          : 'bg-amber-500/15 text-amber-800 [.portal-editorial[data-tema=escuro]_&]:text-amber-200'
                                               }`}
                                           >
-                {rotuloStatus}
+                {aguardando && <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-current motion-safe:animate-pulse" />}{rotuloStatus}
               </span>
                                       )}
                                     </div>
@@ -2447,14 +2443,14 @@ export default function PaginaAgendamentoReforco() {
                                           foto={fotos[String(aula.aluno_id ?? '')]}
                                           classe="size-6 text-[10px]"
                                       />
-                                      <span>{aula.aluno_nome}</span>
+                                      <span><small className="block opacity-70">Aluno</small>{aula.aluno_nome}</span>
                                     </div>
 
                                     <div className="flex items-center gap-2 text-xs opacity-75">
             <span className="shrink-0 [&>span]:size-5 [&>span]:text-[9px]">
               <AvatarProfessor nome={aula.professor_nome} />
             </span>
-                                      <span className="truncate">{aula.professor_nome}</span>
+                                      <span className="min-w-0 break-words"><small className="block opacity-70">Professor</small>{aula.professor_nome}</span>
                                     </div>
 
                                     {aula.modelo_cobranca === 'pre_pago' && (
@@ -2524,18 +2520,14 @@ export default function PaginaAgendamentoReforco() {
                                   {unidades.map((u) => {
                                     const ativa = u.id === unidadeId;
                                     return (
-                                        <button
+                                        <motion.button whileTap={pressionarInicio} aria-pressed={ativa}
                                             key={u.id}
                                             type="button"
                                             onClick={() => handleTrocarUnidade(u.id)}
-                                            className={`min-h-11 break-words py-3 px-2 sm:px-4 rounded-xl text-sm font-semibold border transition-colors duration-200 ease-in-out active:scale-[0.98] cursor-pointer ${
-                                                ativa
-                                                    ? 'bg-[#0284c7] border-[#0284c7] text-white shadow-md shadow-[#0284c7]/25'
-                                                    : `${clsSubCard} ${clsSubtexto} hover:border-[#0284c7]/50`
-                                            }`}
-                                        >
+                                            className="inicio-chip relative isolate min-h-11 rounded-full border px-3 py-2 text-sm font-semibold">
+                                                {ativa && <motion.span aria-hidden="true" layoutId={reduzirInicio ? undefined : "unidadeAtiva"} transition={molaInicio} className="inicio-chip-ativo absolute inset-0 -z-10 rounded-[inherit]" />}
                                           {u.nome}
-                                        </button>
+                                        </motion.button>
                                     );
                                   })}
                                 </div>
@@ -2556,20 +2548,16 @@ export default function PaginaAgendamentoReforco() {
                                       {datas.map((d) => {
                                         const ativa = d.data === dataSelecionada;
                                         return (
-                                            <button
+                                            <motion.button whileTap={pressionarInicio} aria-pressed={ativa}
                                                 key={d.data}
                                                 type="button"
                                                 onClick={() => handleTrocarData(d.data)}
-                                                className={`min-w-[118px] py-2.5 px-3.5 rounded-xl border text-center transition-colors duration-200 ease-in-out active:scale-[0.98] cursor-pointer shrink-0 ${
-                                                    ativa
-                                                        ? 'bg-[#0284c7] border-[#0284c7] text-white shadow-md shadow-[#0284c7]/25'
-                                                        : `${clsSubCard} ${clsSubtexto} hover:border-[#0284c7]/50`
-                                                }`}
-                                            >
+                                                className="inicio-chip relative isolate min-w-[105px] shrink-0 rounded-2xl border px-3 py-2 text-center">
+                                                {ativa && <motion.span aria-hidden="true" layoutId={reduzirInicio ? undefined : "dataInicioAtiva"} transition={molaInicio} className="inicio-chip-ativo absolute inset-0 -z-10 rounded-[inherit]" />}
                                   <span
                                       className={`block text-[10px] font-bold tracking-wider ${
                                           ativa
-                                              ? 'text-teal-100'
+                                              ? 'text-current'
                                               : 'text-[#0284c7]'
                                       }`}
                                   >
@@ -2578,7 +2566,7 @@ export default function PaginaAgendamentoReforco() {
                                               <span className="block text-sm font-bold mt-0.5">
                                     {d.data_formatada}
                                   </span>
-                                            </button>
+                                            </motion.button>
                                         );
                                       })}
                                     </div>
@@ -2622,8 +2610,11 @@ export default function PaginaAgendamentoReforco() {
                                             setBuscaProfessor(e.target.value)
                                         }
                                         placeholder={textoR4("Digite o nome do professor...")}
-                                        className={`w-full rounded-xl border pl-10 pr-3.5 py-2.5 text-sm focus:outline-none ${clsInput}`}
+                                        className={`w-full rounded-xl border pl-10 pr-11 py-2.5 text-sm focus:ring-2 focus:ring-sky-500/25 ${clsInput}`}
                                     />
+                                    {buscaProfessor && <motion.button type="button" whileTap={pressionarInicio}
+                                        aria-label="Limpar busca de professor" onClick={() => setBuscaProfessor('')}
+                                        className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-xl"><X size={16} /></motion.button>}
                                   </div>
                                 </div>
                               </div>
@@ -2641,7 +2632,7 @@ export default function PaginaAgendamentoReforco() {
                                   {unidadeAtual?.nome || 'Unidade'}
                                 </h2>
                                 <span className={`text-xs ${clsSubtexto}`}>
-                          {professoresExibidos.length}{' '}{alunoAtivo.serie?.trim()
+                          <NumeroInicio valor={professoresExibidos.length} />{' '}{alunoAtivo.serie?.trim()
                               ? `${textoR4("professor(es) para")} ${alunoAtivo.serie.trim()}`
                               : textoR4("professor(es)")}
                         </span>
@@ -2658,13 +2649,13 @@ export default function PaginaAgendamentoReforco() {
                                   >{alunoAtivo.serie?.trim() ? `${textoR4("Nenhum professor encontrado para")} ${alunoAtivo.serie.trim()} ${textoR4("com esta matéria/unidade.")}` : textoR4("Nenhum professor encontrado com esta matéria/unidade.")}</div>
                               ) : (
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {professoresExibidos.map((prof) => {
+                                    {professoresExibidos.map((prof, indice) => {
                                       const livresSet = new Set(
                                           prof.slotsDisponiveis.map((s) => s.inicio)
                                       );
 
                                       return (
-                                          <article
+                                          <motion.article initial={reduzirInicio ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...molaInicio, delay: reduzirInicio ? 0 : Math.min(indice, 10) * 0.04 }}
                                               key={prof.id}
                                               className={`border rounded-2xl p-5 flex flex-col justify-between gap-4 transition ${clsCard}`}
                                           >
@@ -2673,17 +2664,17 @@ export default function PaginaAgendamentoReforco() {
                                                 <h3
                                                     className={`flex min-w-0 items-center gap-2 text-base font-bold ${clsTitulo}`}
                                                 >
-                                                  <AvatarProfessor nome={prof.nome} />
+                                                  <span className="inicio-avatar"><AvatarProfessor nome={prof.nome} /></span>
                                                   <span className="min-w-0 break-words">{prof.nome}</span>
                                                 </h3>
                                                 <span
                                                     className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                                                         prof.slotsDisponiveis.length > 0
-                                                            ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/35'
+                                                            ? 'inicio-disponivel bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/35'
                                                             : `${clsSubCard} ${clsSubtexto}`
                                                     }`}
                                                 >
-                                      {prof.slotsDisponiveis.length}{' ' + textoR4("livre(s)")}</span>
+                                      <NumeroInicio valor={prof.slotsDisponiveis.length} />{' ' + textoR4("livre(s)")}</span>
                                               </div>
                                               <p className={`text-xs ${clsSubtexto}`}>
                                                 {prof.materias.join(' • ')}
@@ -2696,24 +2687,24 @@ export default function PaginaAgendamentoReforco() {
                                                     slot.inicio
                                                 );
                                                 return (
-                                                    <button
+                                                    <motion.button whileTap={disponivel ? pressionarInicio : undefined}
                                                         key={slot.inicio}
                                                         type="button"
                                                         disabled={!disponivel || checandoHorario}
                                                         onClick={() =>
                                                             abrirModalAgendamento(prof, slot)
                                                         }
-                                                        className={`r4-horario flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-center text-xs font-semibold transition ${
+                                                        className={`r4-horario flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-2 tabular-nums py-2.5 text-center text-xs font-semibold transition ${
                                                             disponivel ? 'cursor-pointer' : 'cursor-not-allowed opacity-55 line-through'
                                                         }`}
                                                     >
                                                       <Clock className="hidden h-3.5 w-3.5 shrink-0 sm:block" />
                                                       <span>{slot.label}</span>
-                                                    </button>
+                                                    </motion.button>
                                                 );
                                               })}
                                             </div>
-                                          </article>
+                                          </motion.article>
                                       );
                                     })}
                                   </div>
@@ -2770,7 +2761,7 @@ export default function PaginaAgendamentoReforco() {
           }} />}
 
         {gerenciarAula && (
-            <FolhaPortal
+            <FolhaPortal editorial
                 titulo={gerenciarAula.materia}
                 fechar={() => setGerenciarAula(null)}
             >
@@ -2779,6 +2770,10 @@ export default function PaginaAgendamentoReforco() {
                   {gerenciarAula.data_formatada} · {gerenciarAula.horario} · {gerenciarAula.unidade_nome}
                 </p>
 
+                <dl className="grid gap-2 rounded-xl bg-[var(--editorial-raised)] p-3 text-sm">
+                  <div><dt className="text-xs opacity-70">Aluno</dt><dd>{gerenciarAula.aluno_nome}</dd></div>
+                  <div><dt className="text-xs opacity-70">Professor</dt><dd>{gerenciarAula.professor_nome}</dd></div>
+                </dl>
                 {gerenciarAula.status !== 'realizado' &&
                     gerenciarAula.status !== 'concluido' && (
                         <div
@@ -2895,7 +2890,7 @@ export default function PaginaAgendamentoReforco() {
 
         {aulaDetalhes && <DetalhesAulaPortal aula={aulaDetalhes} escuro={escuro} fechar={() => setAulaDetalhes(null)} />}
 
-        {seletorFilhosAberto && <FolhaPortal titulo="Escolher aluno" fechar={() => setSeletorFilhosAberto(false)}>
+        {seletorFilhosAberto && <FolhaPortal editorial titulo="Escolher aluno" fechar={() => setSeletorFilhosAberto(false)}>
           <div className="grid gap-2">
             {alunos.map((aluno) => <button key={aluno.id} type="button" aria-pressed={aluno.id === alunoSelecionadoId}
                 className={acaoPortal + ' grid gap-0.5 text-left aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10'}
@@ -2917,7 +2912,7 @@ export default function PaginaAgendamentoReforco() {
         </FolhaPortal>}
 
         <NavegacaoPortal aba={abaPortal} mudar={navegarPortal} escuro={escuro} />
-        {confirmarSaida && <FolhaPortal titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
+        {confirmarSaida && <FolhaPortal editorial titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
           <p className="mb-4 text-sm">Deseja sair desta conta?</p>
           {statusPerfil && <p role="alert" className="mb-2 text-sm">{statusPerfil}</p>}
           <button type="button" disabled={saindoPortal} className={acaoPortal + ' w-full bg-rose-700 text-white'} onClick={async () => {
@@ -2930,10 +2925,8 @@ export default function PaginaAgendamentoReforco() {
 
         {/* MODAL DE CONFIRMAÇÃO DE AGENDAMENTO */}
         {selecaoSlot && alunoAtivo && (
-            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-              <div
-                  className={`border rounded-2xl max-h-[90dvh] overflow-y-auto max-w-lg w-full p-4 sm:p-5 space-y-3 shadow-2xl motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${clsCard}`}
-              >
+            <FolhaPortal editorial titulo={textoR4("Agendar aula")} fechar={() => setSelecaoSlot(null)}>
+              <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#0284c7]">{textoR4("Agendar aula")}</span>
@@ -3045,7 +3038,7 @@ export default function PaginaAgendamentoReforco() {
                   </div>
                 </form>
               </div>
-            </div>
+            </FolhaPortal>
         )}
       </main>
   );

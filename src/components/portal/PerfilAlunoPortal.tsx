@@ -1,5 +1,6 @@
 'use client';
 
+import { motion, useReducedMotion } from "motion/react";
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronRight, Lock } from 'lucide-react';
@@ -49,6 +50,7 @@ export function AvatarPortal({ nome, foto, classe }: { nome: string; foto?: stri
 }
 
 export function FotoEditavelPortal({ nome, foto, salvar, grande = false }: { nome: string; foto?: string; salvar: (foto: string) => void; grande?: boolean }) {
+  const reduzir = useReducedMotion();
   const arquivo = useRef<HTMLInputElement>(null);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
@@ -79,16 +81,16 @@ export function FotoEditavelPortal({ nome, foto, salvar, grande = false }: { nom
 
   return <div className="inline-flex max-w-full flex-col items-center gap-1" onClick={(evento) => evento.stopPropagation()}>
     <div className="relative">
-      <AvatarPortal nome={nome} foto={foto} classe={grande ? 'size-24 border-4 border-sky-100 bg-sky-100 text-3xl' : 'size-12 text-sm'} />
+      <AvatarPortal nome={nome} foto={foto} classe={grande ? 'size-24 border-[3px] border-[var(--editorial-surface)] ring-2 ring-[var(--editorial-accent)]/25 bg-[var(--editorial-raised)] shadow-md text-3xl' : 'size-12 text-sm'} />
       <input ref={arquivo} type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" className="hidden"
         onChange={(evento) => {
           const imagem = evento.currentTarget.files?.[0];
           evento.currentTarget.value = '';
           if (imagem) void carregar(imagem);
         }} />
-      <button type="button" aria-label={`Alterar foto de ${nome}`} disabled={carregando}
+      <motion.button whileTap={reduzir ? undefined : { scale: 0.92 }} type="button" aria-label={`Alterar foto de ${nome}`} disabled={carregando}
         className={`absolute -bottom-1 -right-1 grid place-items-center rounded-full border border-white/60 bg-[#38BDF8] text-slate-950 hover:brightness-110 hover:shadow-md ${grande ? 'size-9' : 'size-7'} ${interacao}`}
-        onClick={() => arquivo.current?.click()}><Camera size={grande ? 17 : 13} aria-hidden="true" /></button>
+        onClick={() => arquivo.current?.click()}><Camera size={grande ? 17 : 13} aria-hidden="true" /></motion.button>
     </div>
     {erro && <small role="status" className="max-w-32 text-xs">{erro}</small>}
   </div>;
@@ -116,30 +118,31 @@ export function OpcoesPerfilPortal({ opcoes, escuro }: {
   opcoes: { titulo: string; subtitulo: string; Icone: typeof Lock; acao: () => void; sair?: boolean }[];
   escuro: boolean;
 }) {
+  const reduzir = useReducedMotion();
   const instagram = process.env.NEXT_PUBLIC_R4_INSTAGRAM_URL?.trim();
   return <>
-    <section className={`divide-y divide-slate-500/20 overflow-hidden rounded-2xl border border-slate-500/25 ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}>
+    <section className={`r4-painel overflow-hidden rounded-2xl border ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}>
       {opcoes.map(({ titulo, subtitulo, Icone, acao, sair }) => (
-        <button key={titulo} type="button" onClick={acao}
-          className={`flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left hover:bg-sky-500/10 ${interacao} ${sair ? (escuro ? 'text-rose-300' : 'text-rose-700') : ''}`}>
-          <span className={`grid size-9 shrink-0 place-items-center rounded-full ${sair ? 'bg-rose-500/10' : 'bg-sky-500/10 text-sky-600'}`}><Icone size={17} aria-hidden="true" /></span>
+        <motion.button whileTap={reduzir ? undefined : "pressionado"} variants={{ pressionado: { scale: 0.98 } }} key={titulo} type="button" onClick={acao}
+          className={`group relative flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors [@media(hover:hover)]:hover:bg-sky-500/5 [&:not(:last-child)]:after:pointer-events-none [&:not(:last-child)]:after:absolute [&:not(:last-child)]:after:bottom-0 [&:not(:last-child)]:after:left-16 [&:not(:last-child)]:after:right-4 [&:not(:last-child)]:after:h-px [&:not(:last-child)]:after:bg-[var(--editorial-line)] ${sair ? (escuro ? 'text-rose-300' : 'text-rose-700') : ''}`}>
+          <span className={`grid size-9 shrink-0 place-items-center rounded-full ${sair ? 'bg-rose-500/10' : 'bg-sky-500/10 text-sky-600'}`}><Icone strokeWidth={1.5} size={17} aria-hidden="true" /></span>
           <span className="min-w-0 flex-1"><strong className="block text-sm">{titulo}</strong><small className="block text-xs opacity-80">{subtitulo}</small></span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
+          <motion.span variants={{ pressionado: { x: 2 } }} className="motion-safe:transition-transform [@media(hover:hover)]:group-hover:translate-x-0.5"><ChevronRight strokeWidth={1.5} size={16} aria-hidden="true" /></motion.span>
+        </motion.button>
       ))}
     </section>
-    <footer className="grid justify-items-center gap-2 px-2 pb-3 text-center">
-      {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer"
-        className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-500/60 bg-[#151E32] px-4 text-sm font-bold text-white hover:border-pink-400 active:border-pink-400 hover:shadow-[0_0_16px_rgba(244,114,182,0.4)] active:shadow-[0_0_16px_rgba(244,114,182,0.4)]] ${interacao}`}>
+    <footer className="grid justify-items-center gap-3 px-2 pb-6 text-center">
+      {instagram && <motion.a whileTap={reduzir ? undefined : { scale: 0.97 }} href={instagram} target="_blank" rel="noopener noreferrer"
+        className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-sky-300/25 bg-[#131A26] shadow-[inset_0_1px_0_rgba(255,255,255,.12)] px-4 text-sm font-bold text-white`}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"
              fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
           <rect x="3" y="3" width="18" height="18" rx="5" />
           <circle cx="12" cy="12" r="4" />
           <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
         </svg> Siga nosso Instagram
-      </a>}
-      <GitHubStarButton href="https://github.com/IagoAntunes71/AulaFlow" />
-      <p className="text-xs opacity-75">(Ajude a manter o app funcionando com apenas um clique gratuito)</p>
+      </motion.a>}
+      <motion.div whileTap={reduzir ? undefined : { scale: 0.97 }}><GitHubStarButton href="https://github.com/IagoAntunes71/AulaFlow" /></motion.div>
+      <p className="max-w-[32ch] text-xs leading-relaxed opacity-75">(Ajude a manter o app funcionando com apenas um clique gratuito)</p>
     </footer>
   </>;
 }

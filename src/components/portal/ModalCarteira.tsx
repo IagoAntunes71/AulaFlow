@@ -1,5 +1,6 @@
 'use client';
 
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Calendar, CircleCheck, Clock, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -18,6 +19,7 @@ const dataAula = (data: string) => {
 export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocupado = false, rotuloFechar = 'Fechar', fecharArredondado = false }: {
     titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode | ((sair: () => void) => ReactNode); ocupado?: boolean; rotuloFechar?: string; fecharArredondado?: boolean;
 }) {
+    const reduzido = useReducedMotion();
     const ref = useRef<HTMLDialogElement>(null);
     const [aberto, abrir] = useState(false);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -36,8 +38,15 @@ export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocu
     return <dialog ref={ref} aria-label={titulo}
         onCancel={(e) => { e.preventDefault(); sair(); }}
         onClick={(e) => { if (e.target === e.currentTarget) sair(); }}
-        className={`m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-3xl border border-slate-500/30 p-0 shadow-2xl transition-all duration-300 motion-reduce:transition-none backdrop:bg-black/60 backdrop:backdrop-blur-sm ${aberto ? 'scale-100 opacity-100' : 'scale-95 opacity-0'} ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'}`}>
-        <div className="grid gap-4 p-5">
+        className={`fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-slate-500/30 p-0 shadow-2xl transition-[translate,opacity] duration-300 motion-reduce:transition-none backdrop:bg-black/60 backdrop:backdrop-blur-[16px] ${aberto ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'} ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'}`}>
+        <div className="grid gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+            <motion.button type="button" aria-label="Fechar gaveta" disabled={ocupado} onClick={sair}
+                drag={ocupado ? false : 'y'} dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={reduzido ? 0 : 0.2} dragMomentum={false}
+                onDragEnd={(_, info) => { if (info.offset.y > 45) sair(); }}
+                className="grid h-7 w-full touch-none place-items-center">
+                <span className="h-1 w-10 rounded-full bg-current opacity-30" />
+            </motion.button>
             <header className="flex items-start justify-between gap-3">
                 <div><h2 className="text-lg font-bold">{titulo}</h2>{subtitulo && <p className="text-sm opacity-80">{subtitulo}</p>}</div>
                 <button type="button" aria-label="Fechar" className={acaoPortal + ' grid size-10 shrink-0 place-items-center rounded-full'} onClick={sair}><X size={18} /></button>

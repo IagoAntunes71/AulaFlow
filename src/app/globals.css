@@ -161,8 +161,73 @@ body {
   .r4-portal :is(input, select, textarea), .r4-fluxo :is(input, select, textarea) { font-size: 1rem; }
 }
 
-@media (hover: none) and (pointer: coarse) {
-  :is(.r4-admin, .r4-portal, .r4-fluxo) button:focus-visible {
-    outline: none;
-  }
+.portal-editorial {
+  --editorial-base: #f6f7f9;
+  --editorial-surface: #fff;
+  --editorial-raised: #eef2fa;
+  --editorial-line: rgb(15 23 42 / .06);
+  --editorial-accent: #1d4ed8;
+  --editorial-on-accent: #fff;
+  --editorial-shadow: 0 4px 20px -2px rgb(15 23 42 / .04);
+  background: var(--editorial-base);
+  font-family: var(--r4-fonte-painel), Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
+.portal-editorial[data-tema="escuro"] {
+  --editorial-base: #0b0f17;
+  --editorial-surface: #131a26;
+  --editorial-raised: #1b2434;
+  --editorial-line: rgb(255 255 255 / .07);
+  --editorial-accent: #38bdf8;
+  --editorial-on-accent: #0b0f17;
+  --editorial-shadow: inset 0 1px rgb(255 255 255 / .035);
+}
+.portal-editorial :is(h1,h2,h3) { letter-spacing: -.02em; }
+.portal-editorial .r4-painel {
+  background-color: var(--editorial-surface);
+  border-color: var(--editorial-line);
+  box-shadow: var(--editorial-shadow);
+}
+.portal-editorial .portal-aluno-pilula { background: var(--editorial-surface); border-color: var(--editorial-line); }
+.portal-aluno-avatar {
+  display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem;
+  border-radius: 50%; background: var(--editorial-raised); color: var(--editorial-accent); font-size: .625rem;
+}
+.portal-editorial dialog[data-editorial] { border-radius: 28px 28px 0 0; }
+.portal-editorial dialog[data-editorial]::backdrop { backdrop-filter: blur(16px); }
+.portal-dock {
+  bottom: calc(8px + var(--r4-portal-area-inferior, env(safe-area-inset-bottom, 0px)));
+  background: color-mix(in srgb, var(--editorial-surface) 88%, transparent);
+  border-color: var(--editorial-line);
+  backdrop-filter: blur(18px) saturate(1.2);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .13);
+}
+.portal-dock-ativa { background: var(--editorial-accent); }
+.portal-dock [aria-current="page"] { color: var(--editorial-on-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .portal-editorial header button:has(svg.lucide-bell):active svg { animation: portal-sino 300ms ease-out; }
+}
+@keyframes portal-sino { 50% { transform: scale(1.15) rotate(-9deg); } }
+
+.inicio-chip {
+  background: var(--editorial-raised);
+  border-color: var(--editorial-line);
+}
+.inicio-chip[aria-pressed="true"] { color: var(--editorial-on-accent); }
+.inicio-chip-ativo {
+  background: var(--editorial-accent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--editorial-accent) 19%, transparent);
+}
+.inicio-avatar .r4-avatar-professor {
+  background: linear-gradient(145deg, var(--editorial-raised), color-mix(in srgb, var(--editorial-accent) 22%, var(--editorial-surface)));
+}
+.inicio-disponivel::before {
+  content: "";
+  display: inline-block;
+  width: .36rem;
+  height: .36rem;
+  border-radius: 50%;
+  margin-inline-end: .3rem;
+  background: currentColor;
+}
+.portal-editorial[data-tema="escuro"] .inicio-disponivel { color: #6ee7b7; }
