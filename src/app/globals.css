@@ -208,3 +208,26 @@ body {
   .portal-editorial header button:has(svg.lucide-bell):active svg { animation: portal-sino 300ms ease-out; }
 }
 @keyframes portal-sino { 50% { transform: scale(1.15) rotate(-9deg); } }
+
+.inicio-chip {
+  background: var(--editorial-raised);
+  border-color: var(--editorial-line);
+}
+.inicio-chip[aria-pressed="true"] { color: var(--editorial-on-accent); }
+.inicio-chip-ativo {
+  background: var(--editorial-accent);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--editorial-accent) 19%, transparent);
+}
+.inicio-avatar .r4-avatar-professor {
+  background: linear-gradient(145deg, var(--editorial-raised), color-mix(in srgb, var(--editorial-accent) 22%, var(--editorial-surface)));
+}
+.inicio-disponivel::before {
+  content: "";
+  display: inline-block;
+  width: .36rem;
+  height: .36rem;
+  border-radius: 50%;
+  margin-inline-end: .3rem;
+  background: currentColor;
+}
+.portal-editorial[data-tema="escuro"] .inicio-disponivel { color: #6ee7b7; }
