@@ -4,6 +4,7 @@ import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4, type StatusAulaR4 } from 
 import { materiaBase, rotuloMateriaAula } from '@/lib/materia-aula';
 import { intervaloAula } from './mapa-dia-horarios';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
+import InstalacaoPwaR4 from '@/components/pwa/InstalacaoPwaR4';
 
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -1022,6 +1023,7 @@ export default function PainelAdmin({
             <input ref={inputFotoRapidaRef} type="file" accept="image/*" className="hidden"
                 onChange={(e) => void handleTrocaFotoRapida(e)} />
             {perfilAtual.role === 'professor' && <ComunicadosProfessorR4 key={perfilAtual.id} />}
+            <InstalacaoPwaR4 app="equipe" />
             <PainelProfessorR4
                 notificacoes={<NotificacoesEquipeR4 key={perfilAtual.id} escuro={escuro} atualizarAtivo={setPushProfessorAtivo} refAtivar={ativarPushProfessor} refSino={sinoProfessor} />} perfil={perfilAtual} mes={mesProfessor} onMes={setMesProfessor}
                 aulas={consulta && !consulta.erro ? agendamentos : []}
