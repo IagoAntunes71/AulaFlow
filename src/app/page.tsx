@@ -2118,13 +2118,13 @@ export default function PaginaAgendamentoReforco() {
                   </section>
                 )}
                 {abaPortal === 'perfil' && <>
-                  {perfilTela !== 'regras' && <section className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
-                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-24 rounded-b-[50%] bg-gradient-to-br from-sky-500/25 to-sky-500/5" />
+                  {perfilTela !== 'regras' && <motion.section initial={reduzirInicio ? false : { opacity: 0, y: 7 }} animate={{ opacity: 1, y: 0 }} transition={molaInicio} className={`relative isolate overflow-hidden rounded-3xl border px-5 pb-5 pt-12 text-center ${clsCard}`}>
+                    <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-28 rounded-b-[50%_32%] bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--editorial-accent)_24%,transparent),transparent_78%),linear-gradient(120deg,var(--editorial-raised),var(--editorial-surface))]" />
                     <FotoEditavelPortal grande nome={responsavelConfirmado} foto={fotos.responsavel}
                       salvar={(foto) => salvarFoto('responsavel', foto)} />
                     <h2 className="mt-3 text-xl font-bold">{responsavelConfirmado}</h2>
-                    <p className="mt-1 inline-flex rounded-full bg-sky-500/10 px-3 py-1 text-sm">{formatarTelefone(telefoneConfirmado)}</p>
-                  </section>}
+                    <p className="mt-1 inline-flex rounded-full border border-[var(--editorial-line)] bg-[var(--editorial-raised)] px-3 py-1 text-sm tabular-nums">{formatarTelefone(telefoneConfirmado)}</p>
+                  </motion.section>}
                   {perfilTela !== 'menu' && perfilTela !== 'regras' && <button type="button" className={acaoPortal} onClick={() => setPerfilTela('menu')}>‹ Voltar</button>}
                   {perfilTela === 'menu' && <OpcoesPerfilPortal escuro={escuro} opcoes={[
                     { titulo: 'Meus Dados', subtitulo: 'Informações do responsável', Icone: UserRound, acao: () => { setStatusPerfil(''); setPerfilTela('dados'); } },
@@ -2912,7 +2912,7 @@ export default function PaginaAgendamentoReforco() {
         </FolhaPortal>}
 
         <NavegacaoPortal aba={abaPortal} mudar={navegarPortal} escuro={escuro} />
-        {confirmarSaida && <FolhaPortal titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
+        {confirmarSaida && <FolhaPortal editorial titulo="Sair / Trocar Conta" fechar={() => { if (!saindoPortal) setConfirmarSaida(false); }}>
           <p className="mb-4 text-sm">Deseja sair desta conta?</p>
           {statusPerfil && <p role="alert" className="mb-2 text-sm">{statusPerfil}</p>}
           <button type="button" disabled={saindoPortal} className={acaoPortal + ' w-full bg-rose-700 text-white'} onClick={async () => {
