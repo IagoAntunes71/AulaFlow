@@ -1034,13 +1034,13 @@ export default function PainelAdmin({
                 >
                     <div
                         className={`${
-                            mapa
-                                ? 'max-w-full'
+                            mapa || inicio
+                                ? 'w-full max-w-none'
                                 : aba === 'recepcao' ? 'max-w-[1680px]'
-                                : 'max-w-[1440px]'
+                                    : 'max-w-[1440px]'
                         } mx-auto flex flex-wrap items-center gap-4 ${inicio ? "justify-start" : "justify-between"}`}
                     >
-                        <div className="flex items-center gap-3 sm:gap-5">
+                        <div className="flex flex-1 items-center gap-2.5">
                             {admin && <span
                                 className={`hidden md:inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-full border ${
                                     sistemaAbertoAgora
@@ -1067,6 +1067,7 @@ export default function PainelAdmin({
                                 onClick={() => { setFeedbackModalPerfil(null); setAbaModalPerfil('equipe'); setModalPerfilAberto(true); }}>
                                 <UserCog size={16} /> Gerenciar Perfis
                             </motion.button>}
+                            <div className="ml-auto flex items-center gap-2.5">
                             {!mapa &&
                             <button
                                 type="button"
@@ -1110,13 +1111,12 @@ export default function PainelAdmin({
                                     </>
                                 )}
                             </button>
-                            {admin && <BotoesLayoutR4 editor={editorLayout} />}
+                                    {admin && <BotoesLayoutR4 editor={editorLayout} />}
                                 </>}
-
+                            </div>
                         </div>
                     </div>
                 </header>}
-
                 <LayoutR4Context.Provider value={editorLayout}>
                 <div ref={setPainelLayout} data-r4-posicionando-texto={!inicio && Boolean(editorLayout.posicionarTexto) || undefined}
                     onClickCapture={!inicio ? editorLayout.colocarTexto : undefined}
@@ -1125,7 +1125,8 @@ export default function PainelAdmin({
                             ? 'max-w-full px-1 py-1'
                             : aba === 'recepcao' ? 'max-w-[1728px] px-4 sm:px-6 py-5'
                             : aba === 'professores' ? 'max-w-full px-4 sm:px-8 py-6'
-                            : 'max-w-[1440px] px-4 sm:px-8 py-6'
+                                    : inicio ? 'max-w-none px-4 md:px-6 py-6'
+                                        : 'max-w-[1440px] px-4 sm:px-8 py-6'
                     } w-full mx-auto transition-all`}
                 >
                     {aba === 'inicio' && (
