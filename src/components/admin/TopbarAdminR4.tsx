@@ -16,8 +16,8 @@ const dicas = [
     ['Acompanhar feedbacks pendentes dos professores', 'Em Metas de feedback, consulte as pendências por professor e abra o registro da aula.'],
 ];
 
-export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil, alternarTema, sair }: {
-    nome: string; email?: string | null; foto?: string | null; escuro: boolean; admin: boolean;
+export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil, alternarTema, sair, sidebar = false, recolhida = false }: {
+    sidebar?: boolean; recolhida?: boolean; nome: string; email?: string | null; foto?: string | null; escuro: boolean; admin: boolean;
     perfil: () => void; alternarTema: () => void; sair: () => Promise<void>;
 }) {
     const [popover, abrir] = useState<'perfil' | 'notificacoes' | null>(null);
@@ -48,14 +48,21 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     }, []);
 
     useEffect(() => {
+        const atualizar = (evento: Event) => { const valor = (evento as CustomEvent<number>).detail; colorir(valor); salvar(valor); };
+        window.addEventListener('r4-acento-salvo', atualizar);
+        return () => window.removeEventListener('r4-acento-salvo', atualizar);
+    }, []);
+
+    useEffect(() => {
         const adminRoot = raiz.current?.closest<HTMLElement>('.r4-admin');
-        if (!adminRoot || cor === 0) return;
-        adminRoot.style.setProperty('--color-accent', cores[cor][1]);
-        adminRoot.dataset.acentoTopbar = 'personalizado';
-        return () => {
+        if (!adminRoot) return;
+        if (cor === 0) {
             adminRoot.style.removeProperty('--color-accent');
             delete adminRoot.dataset.acentoTopbar;
-        };
+        } else {
+            adminRoot.style.setProperty('--color-accent', cores[cor][1]);
+            adminRoot.dataset.acentoTopbar = 'personalizado';
+        }
     }, [cor]);
 
     useEffect(() => {
@@ -100,30 +107,30 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     </span>;
 
     return <div ref={raiz} className="relative flex items-center gap-2">
-        <motion.button ref={sino} type="button" aria-label="Notificações" aria-expanded={popover === 'notificacoes'}
+        {!sidebar && <motion.button ref={sino} type="button" aria-label="Notificações" aria-expanded={popover === 'notificacoes'}
             whileTap={toque} className={controle + ' relative'} onClick={() => abrir(popover === 'notificacoes' ? null : 'notificacoes')}>
             <motion.span className="block" whileHover={reduzir ? undefined : { rotate: [0, -12, 10, 0] }}><Bell strokeWidth={1.5} size={17} /></motion.span>
             <span aria-hidden="true" className="absolute right-2 top-1.5 size-1.5 rounded-full bg-sky-400" />
-        </motion.button>
+        </motion.button>}
         <motion.button ref={botaoPerfil} type="button" aria-label="Menu de perfil" aria-expanded={popover === 'perfil'}
-            whileTap={toque} className={controle + ' flex items-center gap-2 py-1!'} onClick={() => abrir(popover === 'perfil' ? null : 'perfil')}>
-            {avatar}<span className="hidden sm:inline">{nome.trim().split(/\s+/)[0]}</span>
-            <motion.span animate={{ rotate: popover === 'perfil' ? 180 : 0 }} transition={mola}><ChevronDown size={15} /></motion.span>
+            whileTap={toque} className={sidebar ? 'r4-sidebar-widget' : controle + ' flex items-center gap-2 py-1!'} onClick={() => abrir(popover === 'perfil' ? null : 'perfil')}>
+            {avatar}{sidebar ? !recolhida && <span className="min-w-0 flex-1 text-left"><strong className="block truncate">{nome}</strong><small>{admin ? "Administrador" : "Atendente"}</small></span> : <span className="hidden sm:inline">{nome.trim().split(/\s+/)[0]}</span>}
+            {(!sidebar || !recolhida) && <motion.span animate={{ rotate: popover === 'perfil' ? 180 : 0 }} transition={mola}><ChevronDown size={15} className={sidebar ? "-rotate-90" : ""} /></motion.span>}
         </motion.button>
         <AnimatePresence>
             {popover && <motion.section key={popover} aria-label={popover === 'perfil' ? 'Perfil' : 'Notificações'}
                 initial={reduzir ? false : { opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0 }} transition={mola}
-                className={`absolute right-0 top-full z-50 mt-2 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie}`}>
+                className={`absolute z-50 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "r4-sidebar-popover" : "right-0 top-full mt-2"}`}>
                 {popover === 'perfil' ? <>
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-current/5 p-3">
                         <div className="min-w-0"><strong className="block truncate">{nome}</strong><small className="block truncate opacity-75">{email}</small></div>{avatar}
                     </div>
-                    <button type="button" className={linha} onClick={() => { abrir(null); perfil(); }}><UserRound size={17} strokeWidth={1.5} /> Perfil</button>
+                    <button type="button" className={linha} onClick={() => { abrir(null); perfil(); }}><UserRound size={17} strokeWidth={1.5} /> {sidebar ? "Editar Perfil" : "Perfil"}</button>
                     <button type="button" className={linha} onClick={() => abrirPainel('aparencia')}><Palette size={17} strokeWidth={1.5} /> Aparência</button>
                     {admin && <Link className={linha} href="/admin/configuracoes" onClick={() => abrir(null)}><Settings size={17} strokeWidth={1.5} /> Configurações</Link>}
                     <button type="button" className={linha} onClick={() => abrirPainel('ajuda')}><CircleHelp size={17} strokeWidth={1.5} /> Central de Ajuda</button>
-                    <div className="border-t border-current/10 pt-1"><button type="button" className={linha + (escuro ? ' text-rose-300' : ' text-rose-700')} onClick={() => abrirPainel('saida')}><LogOut size={17} strokeWidth={1.5} /> Sair / Deslogar</button></div>
+                    <div className="border-t border-current/10 pt-1"><button type="button" className={linha + (escuro ? ' text-rose-300' : ' text-rose-700')} onClick={() => abrirPainel('saida')}><LogOut size={17} strokeWidth={1.5} /> {sidebar ? "Sair do Painel" : "Sair / Deslogar"}</button></div>
                 </> : <>
                     <h2 className="font-semibold">Notificações</h2>
                     <div className="grid grid-cols-2 rounded-xl bg-current/5 p-1">
@@ -175,7 +182,7 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
                             <button type="button" className={controle} onClick={() => fechar()}>Cancelar</button>
                             <button type="button" className={controle + ' r4-acao'} onClick={() => {
                                 try { localStorage.setItem('r4-admin-accent', String(cor)); } catch {}
-                                salvar(cor); fechar(true);
+                                salvar(cor); window.dispatchEvent(new CustomEvent("r4-acento-salvo", { detail: cor })); fechar(true);
                             }}>Salvar preferências</button>
                         </footer>
                     </>}

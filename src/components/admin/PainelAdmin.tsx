@@ -1,6 +1,6 @@
 'use client';
 import TopbarAdminR4 from './TopbarAdminR4';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import NotificacoesEquipeR4, { desativarPushEquipe } from '@/components/pwa/NotificacoesEquipeR4';
 import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4, type StatusAulaR4 } from '@/lib/agenda-status-r4';
 import { materiaBase, rotuloMateriaAula } from '@/lib/materia-aula';
@@ -46,6 +46,7 @@ import {
     Play,
     Power,
     RefreshCw,
+    Search,
     Sun,
     UserCog,
     Users,
@@ -131,6 +132,9 @@ export default function PainelAdmin({
     const [tema, setTema] = useState<'escuro' | 'claro'>('escuro');
     const [menuMobileAberto, setMenuMobileAberto] = useState(false);
     const reduzirSidebar = useReducedMotion();
+    const [buscaSidebar, setBuscaSidebar] = useState("");
+    const [gestaoSidebar, setGestaoSidebar] = useState(false);
+    const buscaSidebarRef = useRef<HTMLInputElement>(null);
     const [preferenciaSidebar, setPreferenciaSidebar] = useState<{ aba: typeof pagina; recolhida: boolean }>();
 
     const [resumoSemana, setResumoSemana] = useState<ResumoSemana | null>(null);
@@ -832,24 +836,29 @@ export default function PainelAdmin({
     function renderItemMenu(item: (typeof itensVisiveis)[number], recolhida: boolean) {
         return <Link key={item.id} href={enderecoAdmin(item.id)} aria-current={aba === item.id ? 'page' : undefined}
             {...dicaMenu(textoR4(item.rotulo) + (typeof item.badge === 'number' ? ' · ' + item.badge : ''), recolhida)} onClick={() => { setMenuMobileAberto(false); setDicaSidebar(undefined); }}
-            className="r4-sidebar-item transition-colors duration-200 aria-[current=page]:border-[#38BDF8]/40 aria-[current=page]:bg-[#38BDF8]/15" data-recolhido={recolhida}
+            aria-label={textoR4(item.rotulo)} className="relative isolate r4-sidebar-item transition-colors duration-200 aria-[current=page]:border-[#38BDF8]/40 aria-[current=page]:bg-[#38BDF8]/15" data-recolhido={recolhida}
             {...editorLayout.item("menu_" + item.id, "menu", item.rotulo)} >
+            {aba === item.id && <motion.span layoutId={reduzirSidebar ? undefined : "activeSidebarPill"} transition={{ type: "spring", stiffness: 380, damping: 32 }} className="r4-sidebar-pill" />}
             <span className="r4-sidebar-icone">{item.icone}</span>
+            {recolhida && !!item.badge && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-sky-500" />}
             {!recolhida && <>
-                <span className="r4-sidebar-rotulo"><strong>{textoR4(item.rotulo)}</strong><small>{textoR4(item.subtitulo)}</small></span>
+                <span className="r4-sidebar-rotulo"><strong>{textoR4(item.rotulo)}</strong></span>
                 {typeof item.badge === 'number' && <span className="r4-sidebar-contagem">{item.badge}</span>}
             </>}
         </Link>;
     }
 
     function renderConteudoSidebar(recolhida = false) {
-        return (
-            <div
-                onScroll={() => setDicaSidebar(undefined)} className={`flex flex-col justify-between h-full overflow-y-auto [scrollbar-width:thin] ${
-                    recolhida ? 'p-2.5 items-center' : 'p-5'
-                }`}
-            >
-                <div className={recolhida ? 'space-y-4 w-full flex flex-col items-center' : 'space-y-6'}>
+        const principais = [...itensPrincipais, ...itensPortal.filter(item => item.id !== 'portal')];
+        const filtrar = (item: (typeof itensVisiveis)[number]) => (textoR4(item.rotulo) + ' ' + textoR4(item.subtitulo))
+            .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(buscaSidebar.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
+        const grupos = [
+            ['Visão geral', principais.filter(item => ['inicio','mapa','recepcao'].includes(item.id))],
+            ['Operação', principais.filter(item => ['portal','portal-textos','portal-regras','datas'].includes(item.id))],
+        ] as const;
+        const estrutura = principais.filter(item => !grupos.some(([, itens]) => itens.includes(item)));
+        return <div className="r4-sidebar-shell">
+            <div className="r4-sidebar-scroll" onScroll={() => setDicaSidebar(undefined)}>
                     <div className="r4-sidebar-marca flex items-center justify-between w-full">
                         {recolhida ? (
                             <button
@@ -877,98 +886,34 @@ export default function PainelAdmin({
                         </button>
                     </div>
 
-                    {recolhida ? (
-                        <button
-                            type="button"
-                            onClick={() => inputFotoRapidaRef.current?.click()}
-                            title={`${perfilAtual.nome} — clique para alterar foto`}
-                            className="relative w-10 h-10 rounded-full overflow-hidden border-2 border-[#0369A1] cursor-pointer bg-[#0369A1]/20 flex items-center justify-center"
-                        >
-                            {perfilAtual.foto_url ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                    src={perfilAtual.foto_url}
-                                    alt={perfilAtual.nome}
-                                    className="w-full h-full object-cover"
-                                />
-                            ) : (
-                                <span className="text-[11px] font-bold text-[#0369A1] dark:text-[#38BDF8]">
-                                    {obterIniciais(perfilAtual.nome)}
-                                </span>
-                            )}
-                        </button>
-                    ) : (
-                        <div className={`r4-sidebar-perfil border rounded-xl p-3 space-y-2.5 ${clsSubCard}`}>
-                            <div className="flex items-center gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => inputFotoRapidaRef.current?.click()}
-                                    title={textoR4("Clique na foto para alterar seu avatar")}
-                                    className="relative w-11 h-11 rounded-full shrink-0 overflow-hidden border-2 border-[#0369A1] group cursor-pointer bg-[#0369A1]/20 flex items-center justify-center"
-                                >
-                                    {perfilAtual.foto_url ? (
-                                        // eslint-disable-next-line @next/next/no-img-element
-                                        <img
-                                            src={perfilAtual.foto_url}
-                                            alt={perfilAtual.nome}
-                                            className="w-full h-full object-cover"
-                                        />
-                                    ) : (
-                                        <span className="text-xs font-bold text-[#0369A1] dark:text-[#38BDF8]">
-                                            {obterIniciais(perfilAtual.nome)}
-                                        </span>
-                                    )}
-                                    <span className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white">
-                                        <Camera className="w-4 h-4" />
-                                    </span>
-                                </button>
-
-                                <div className="min-w-0 flex-1">
-                                    <p className={`text-xs font-bold truncate ${clsTitulo}`}>
-                                        {perfilAtual.nome}
-                                    </p>
-                                    <p className={`text-[10px] truncate ${clsSubtexto}`}>
-                                        {perfilAtual.email || 'Acesso Chave Mestra'}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setFeedbackModalPerfil(null);
-                                    setAbaModalPerfil(perfilAtual.id === 0 ? 'equipe' : 'meu');
-                                    setModalPerfilAberto(true);
-                                    setMenuMobileAberto(false);
-                                }}
-                                className={`w-full py-1.5 px-2.5 rounded-xl border text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${clsCard} ${clsSubtexto} hover:text-[#0369A1] hover:border-[#0369A1]`}
-                            >
-                                <UserCog className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#38BDF8]" />{textoR4("Editar Perfil / Equipe")}</button>
-                        </div>
-                    )}
-
-                    <nav className="flex flex-col gap-1.5 w-full">
-                        {!recolhida && (
-                            <p
-                                className={`px-2 text-[10px] font-bold uppercase tracking-widest mb-2 ${clsSubtexto}`}
-                            >{textoR4("Módulos")}</p>
-                        )}
-
-                        {itensPrincipais.map((item) => renderItemMenu(item, recolhida))}
-                        {itensPortal.filter((item) => item.id !== 'portal').map((item) => renderItemMenu(item, recolhida))}
-                        {itensGestao.length > 0 && (recolhida ? itensGestao.map((item) => renderItemMenu(item, true)) :
-                            <details className="border-t mt-3 pt-2 order-last">
-                                <summary className="cursor-pointer rounded-lg px-2 py-2 text-xs font-bold">Gestão da agenda</summary>
-                                <div className="flex flex-col gap-1">{itensGestao.map((item) => renderItemMenu(item, false))}</div>
-                            </details>)}
-                    </nav>
-                </div>
-
-                <div
-                    className={`pt-4 mt-4 border-t space-y-1.5 w-full ${
-                        escuro ? 'border-[#1F262E]' : 'border-slate-300'
-                    }`}
-                >
+                    {recolhida ? <button type="button" className="r4-sidebar-search" aria-label="Busca rápida" onClick={() => {
+                        setPreferenciaSidebar({ aba, recolhida: false });
+                        requestAnimationFrame(() => buscaSidebarRef.current?.focus());
+                    }}><Search size={17} /></button> : <label className="r4-sidebar-search">
+                        <Search size={16} aria-hidden="true" /><input ref={buscaSidebarRef} value={buscaSidebar}
+                            onChange={event => setBuscaSidebar(event.target.value)} placeholder="Busca rápida..." aria-label="Busca rápida" />
+                    </label>}
+                    <LayoutGroup id={recolhida ? 'rail-sidebar' : 'menu-sidebar'}>
+                    <nav aria-label="Módulos" className="grid gap-3">
+                        {[...grupos, ['Estrutura & Gestão', estrutura] as const].map(([rotulo, itens]) => {
+                            const visiveis = itens.filter(filtrar);
+                            return visiveis.length > 0 && <div key={rotulo} className="grid gap-1">
+                                {!recolhida && <p className="r4-sidebar-grupo">{rotulo}</p>}
+                                {visiveis.map(item => renderItemMenu(item, recolhida))}
+                            </div>;
+                        })}
+                        {itensGestao.some(filtrar) && (recolhida ? itensGestao.filter(filtrar).map(item => renderItemMenu(item, true)) :
+                            <div><button type="button" className="r4-sidebar-grupo w-full text-left" aria-expanded={gestaoSidebar || !!buscaSidebar}
+                                onClick={() => setGestaoSidebar(!gestaoSidebar)}>Gestão da agenda <span aria-hidden="true">{gestaoSidebar || buscaSidebar ? '−' : '+'}</span></button>
+                                <AnimatePresence initial={false}>{(gestaoSidebar || !!buscaSidebar) && <motion.div initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                                    transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 32 }} className="overflow-hidden">
+                                    {itensGestao.filter(filtrar).map(item => renderItemMenu(item, false))}
+                                </motion.div>}</AnimatePresence>
+                            </div>)}
+                    </nav></LayoutGroup>
+            </div>
+            <div className="r4-sidebar-rodape">
                     <Link
                         href="/"
                         {...dicaMenu(textoR4("Link dos Pais"), recolhida)}
@@ -992,32 +937,17 @@ export default function PainelAdmin({
                         {!recolhida && <span>{textoR4("Link dos Pais")}</span>}
                     </Link>
 
-                    <button
-                        type="button"
-                        {...dicaMenu(textoR4("Sair do Painel"), recolhida)}
-                        onClick={() => void handleLogout()}
-                        className={`w-full flex items-center ${
-                            recolhida ? 'justify-center p-2' : 'gap-3 px-3 py-2'
-                        } rounded-xl text-xs font-semibold transition cursor-pointer ${
-                            escuro
-                                ? 'text-rose-300 hover:bg-[#BE1E23]/15'
-                                : 'text-[#B91C1C] hover:bg-rose-100'
-                        }`}
-                    >
-                        <span
-                            className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                                escuro
-                                    ? 'bg-[#151E32] text-[#F87171] border border-[#334155]'
-                                    : 'bg-rose-100 text-[#B91C1C] border border-rose-200'
-                            }`}
-                        >
-                            <LogOut className="w-3.5 h-3.5" />
-                        </span>
-                        {!recolhida && <span>{textoR4("Sair do Painel")}</span>}
-                    </button>
-                </div>
+                <TopbarAdminR4 sidebar recolhida={recolhida} nome={perfilAtual.nome} email={perfilAtual.email} foto={perfilAtual.foto_url}
+                    escuro={escuro} admin={admin} alternarTema={alternarTema} sair={handleLogout}
+                    perfil={() => {
+                        setFeedbackModalPerfil(null);
+                        setAbaModalPerfil(perfilAtual.id === 0 ? 'equipe' : 'meu');
+                        setModalPerfilAberto(true);
+                        setMenuMobileAberto(false);
+                    }} />
             </div>
-        );
+        </div>;
+
     }
 
     if (professor) {
@@ -1055,7 +985,7 @@ export default function PainelAdmin({
 
             {!mapa && <motion.aside
                 initial={false} animate={{ width: sidebarRecolhida ? 74 : 288 }}
-                transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+                transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 32 }}
                 className="r4-admin-sidebar hidden h-dvh shrink-0 border-r lg:sticky lg:top-0 lg:block"
             >
                 <button
@@ -1065,7 +995,7 @@ export default function PainelAdmin({
                     }}
                     title={sidebarRecolhida ? textoR4("Expandir barra lateral") : textoR4("Recolher barra lateral")}
                     aria-expanded={!sidebarRecolhida}
-                    className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-20 z-40 transition cursor-pointer ${
+                    className={`hidden lg:flex items-center justify-center w-7 h-7 rounded-full border shadow-md absolute -right-3.5 top-6 z-40 transition cursor-pointer ${
                         escuro
                             ? 'bg-[#151E32] border-[#334155] text-slate-200 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
                             : 'bg-white border-slate-300 text-slate-700 hover:bg-[#0369A1] hover:text-white hover:border-[#0369A1]'
