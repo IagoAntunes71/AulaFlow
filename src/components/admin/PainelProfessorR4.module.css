@@ -205,8 +205,11 @@
     background: var(--r4-painel); box-shadow: 0 4px 16px rgb(15 23 42 / .07);
     transition: border-color 180ms ease, box-shadow 180ms ease;
 }
-.aulaInicio:hover .cartaoAulaInicio, .aulaInicio:focus-visible .cartaoAulaInicio {
-    border-color: var(--acento); box-shadow: 0 5px 18px rgb(14 165 233 / .09);
+@media (hover: hover) and (pointer: fine) {
+    .aulaInicio:hover .cartaoAulaInicio {
+        border-color: var(--acento);
+        box-shadow: 0 5px 18px rgb(14 165 233 / .09);
+    }
 }
 .identidadeAulaInicio, .rodapeAulaInicio { display: flex; align-items: center; gap: 8px; }
 .identidadeAulaInicio { font-size: 13px; }

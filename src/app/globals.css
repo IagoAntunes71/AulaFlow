@@ -160,3 +160,9 @@ body {
 @media (max-width: 639px) {
   .r4-portal :is(input, select, textarea), .r4-fluxo :is(input, select, textarea) { font-size: 1rem; }
 }
+
+@media (hover: none) and (pointer: coarse) {
+  :is(.r4-admin, .r4-portal, .r4-fluxo) button:focus-visible {
+    outline: none;
+  }
+}
