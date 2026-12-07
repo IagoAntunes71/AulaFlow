@@ -1,5 +1,5 @@
 'use client';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Moon, Sun } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Home, MessageSquareText, UserRound, Wallet } from 'lucide-react';
@@ -38,6 +38,7 @@ export function NavegacaoPortal({ aba, mudar }: { aba: AbaPortal; mudar: (aba: A
 export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
     dia: string; selecionar: (dia: string) => void; aulas: { data: string; status?: string }[]; escuro: boolean;
 }) {
+    const reduzido = useReducedMotion();
     const [mes, setMes] = useState(dia.slice(0, 7));
     const [expandido, setExpandido] = useState(false);
     const inicioGesto = useRef<number | null>(null);
@@ -62,19 +63,20 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
         setMes(alvo.toISOString().slice(0, 7));
     }
     function celula(data: string, rotulo?: string) {
-        return <button key={data} type="button" aria-pressed={dia === data} aria-current={data === hoje ? 'date' : undefined}
+        return <motion.button whileTap={reduzido ? undefined : { scale: 0.97 }} key={data} type="button" aria-pressed={dia === data} aria-current={data === hoje ? 'date' : undefined}
             aria-label={data.split('-').reverse().join('/') + (marcacoes.has(data) ? ', com aula' : '')}
             onClick={() => escolher(data)}
-            className={`relative grid min-h-10 cursor-pointer place-content-center rounded-xl pb-1 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] ${dia === data ? ativo : 'hover:bg-sky-500/15'}`}>
+            className={`relative isolate grid min-h-10 cursor-pointer place-content-center rounded-xl pb-1 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] ${dia === data ? (rotulo ? (escuro ? 'text-[#0B0F19]' : 'text-white') : ativo) : 'hover:bg-sky-500/15'}`}>
+            {rotulo && dia === data && <motion.span layoutId={reduzido ? undefined : "diaAgendaAtivo"} transition={mola} className="portal-dock-ativa absolute inset-0 -z-10 rounded-xl" />}
             {rotulo && <span className="text-[11px] font-medium">{rotulo}</span>}
             {data.slice(-2)}
             {marcacoes.has(data) && <span aria-hidden="true" className={`absolute bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full ${dia === data ? 'bg-current' : 'bg-sky-500'}`} />}
-        </button>;
+        </motion.button>;
     }
 
     return <section aria-label="Calendário de aulas" className="r4-painel rounded-2xl border px-3 pt-3">
         <header className="mb-3 flex items-center gap-3">
-            <strong className="text-4xl font-bold tabular-nums">{dia.slice(-2)}</strong>
+            <strong className="text-5xl font-extrabold tracking-tight tabular-nums">{dia.slice(-2)}</strong>
             <div className="leading-tight">
                 <p className="text-sm font-semibold capitalize">{new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(dataAtiva)}</p>
                 <p className="text-xs capitalize opacity-80">{new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(dataAtiva).replace(/\.?( de )/, ' ')}</p>
@@ -84,8 +86,11 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
         <div className="grid grid-cols-7 gap-1 text-center">
             {dias.map((nome, i) => celula(adicionarDiasISO(semana, i), nome))}
         </div>
-        <div id={gradeId} inert={!expandido} aria-hidden={!expandido}
-            className={`grid transition-all duration-300 ease-in-out motion-reduce:transition-none ${expandido ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div id={gradeId} inert={!expandido} aria-hidden={!expandido}>
+            <AnimatePresence initial={false}>
+                {expandido && <motion.div key="mes" initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                    transition={reduzido ? { duration: 0 } : mola} className="overflow-hidden">
             <div className="min-h-0 overflow-hidden">
                 <div className="flex items-center justify-between gap-2 py-2">
                     <button type="button" className={acaoPortal} aria-label="Mês anterior" onClick={() => navegar(-1)}><ChevronLeft size={16} /></button>
@@ -100,6 +105,8 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
                     })}
                 </div>
             </div>
+                </motion.div>}
+            </AnimatePresence>
         </div>
         <button type="button" aria-controls={gradeId} aria-expanded={expandido} aria-label={expandido ? 'Recolher para semana' : 'Expandir calendário mensal'}
             className="mx-auto grid min-h-10 w-20 touch-none cursor-pointer place-items-center rounded-xl transition-colors duration-200 hover:bg-sky-500/10"

@@ -1334,8 +1334,7 @@ export default function PaginaAgendamentoReforco() {
   const aulasAgenda = agendaSoDia ? aulasCalendario.filter((aula) => aula.data === agendaDia)
       : proximasAulas.filter(aulaDoFiltro);
 
-  const proximaAulaId = [...proximasAulas].filter(aulaDoFiltro)
-      .sort((a, b) => (a.data + a.hora_inicio).localeCompare(b.data + b.hora_inicio))[0]?.id;
+
   const todosFilhos = alunos.length > 1 && !alunos.some((aluno) => aluno.id === agendaAluno);
 
   const regrasPortal = (
@@ -2354,12 +2353,12 @@ export default function PaginaAgendamentoReforco() {
                       <CalendarioPortal escuro={escuro} dia={agendaDia} selecionar={(dia) => { setAgendaDia(dia); setAgendaSoDia(true); }} aulas={aulasCalendario} />
                       {erroHistorico && <p role="status" className="text-sm">Não foi possível carregar as aulas realizadas.</p>}
                       <div className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${clsCard}`}>
-                        {[false, true].map((soDia) => <button key={String(soDia)} type="button" aria-pressed={agendaSoDia === soDia}
-                          className="rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out cursor-pointer active:scale-[0.98] aria-pressed:bg-sky-700 aria-pressed:text-white"
-                          onClick={() => setAgendaSoDia(soDia)}>{soDia ? 'Aulas do dia' : 'Todas as próximas'}</button>)}
+                        {[false, true].map((soDia) => <motion.button whileTap={pressionarInicio} key={String(soDia)} type="button" aria-pressed={agendaSoDia === soDia}
+                          className="relative isolate rounded-lg px-2 py-2 text-sm font-semibold transition-colors duration-200 ease-in-out cursor-pointer active:scale-[0.98] aria-pressed:text-[var(--editorial-on-accent)]"
+                          onClick={() => setAgendaSoDia(soDia)}>{agendaSoDia === soDia && <motion.span layoutId={reduzirInicio ? undefined : "filtroAgendaTab"} transition={molaInicio} className="portal-dock-ativa absolute inset-0 -z-10 rounded-lg" />}{soDia ? 'Aulas do dia' : 'Todas as próximas'}</motion.button>)}
                       </div>
-                      <div className="rounded-xl bg-sky-500/10 border border-sky-500/25 px-3 py-2 text-xs flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-sky-500 shrink-0" />
+                      <div className="rounded-2xl bg-sky-500/8 border border-sky-500/15 px-4 py-3 text-xs leading-relaxed flex items-start gap-3">
+                        <Clock className="mt-0.5 size-4 shrink-0 text-[var(--editorial-accent)]" aria-hidden="true" />
                         <span>{textos.aviso_agenda_cancelamento}</span>
                       </div>
 
@@ -2400,9 +2399,9 @@ export default function PaginaAgendamentoReforco() {
                                       : null;
 
                           return (
-                              <article key={aula.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-3">
+                              <article key={aula.id} className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-stretch gap-3">
                                 {/* Coluna de horário e data à esquerda */}
-                                <div className="flex flex-col items-center border-r border-slate-500/20 pr-2 pt-2 text-center">
+                                <div className="relative flex flex-col items-center border-r border-[var(--editorial-line)] pr-3 pt-3 text-center tabular-nums before:absolute before:-right-1 before:top-4 before:size-2 before:rounded-full before:bg-[var(--editorial-accent)] after:absolute after:-bottom-3 after:-right-px after:h-3 after:w-px after:bg-[var(--editorial-line)]">
                                   <strong className="text-sm font-extrabold tracking-tight">{inicio}</strong>
                                   <span className="text-[11px] opacity-65">às</span>
                                   <strong className="text-sm font-extrabold tracking-tight">{fim}</strong>
@@ -2413,9 +2412,7 @@ export default function PaginaAgendamentoReforco() {
 
                                 {/* Card da aula à direita */}
                                 <div
-                                    className={`flex flex-col gap-3 rounded-2xl border p-4 ${clsCard} ${
-                                        aula.id === proximaAulaId ? 'ring-1 ring-sky-500/40' : ''
-                                    }`}
+                                    className={`flex flex-col gap-3 rounded-2xl border p-4 ${clsCard} `}
                                 >
                                   <div className="space-y-1.5">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2426,11 +2423,11 @@ export default function PaginaAgendamentoReforco() {
                                                   realizada
                                                       ? 'bg-sky-500/15 text-sky-400'
                                                       : confirmada
-                                                          ? 'bg-emerald-500/15 text-emerald-400'
-                                                          : 'bg-amber-500/15 text-amber-400'
+                                                          ? 'bg-emerald-500/15 text-emerald-700 [.portal-editorial[data-tema=escuro]_&]:text-emerald-300'
+                                                          : 'bg-amber-500/15 text-amber-800 [.portal-editorial[data-tema=escuro]_&]:text-amber-200'
                                               }`}
                                           >
-                {rotuloStatus}
+                {aguardando && <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-current motion-safe:animate-pulse" />}{rotuloStatus}
               </span>
                                       )}
                                     </div>
@@ -2446,14 +2443,14 @@ export default function PaginaAgendamentoReforco() {
                                           foto={fotos[String(aula.aluno_id ?? '')]}
                                           classe="size-6 text-[10px]"
                                       />
-                                      <span>{aula.aluno_nome}</span>
+                                      <span><small className="block opacity-70">Aluno</small>{aula.aluno_nome}</span>
                                     </div>
 
                                     <div className="flex items-center gap-2 text-xs opacity-75">
             <span className="shrink-0 [&>span]:size-5 [&>span]:text-[9px]">
               <AvatarProfessor nome={aula.professor_nome} />
             </span>
-                                      <span className="truncate">{aula.professor_nome}</span>
+                                      <span className="min-w-0 break-words"><small className="block opacity-70">Professor</small>{aula.professor_nome}</span>
                                     </div>
 
                                     {aula.modelo_cobranca === 'pre_pago' && (
@@ -2764,7 +2761,7 @@ export default function PaginaAgendamentoReforco() {
           }} />}
 
         {gerenciarAula && (
-            <FolhaPortal
+            <FolhaPortal editorial
                 titulo={gerenciarAula.materia}
                 fechar={() => setGerenciarAula(null)}
             >
@@ -2773,6 +2770,10 @@ export default function PaginaAgendamentoReforco() {
                   {gerenciarAula.data_formatada} · {gerenciarAula.horario} · {gerenciarAula.unidade_nome}
                 </p>
 
+                <dl className="grid gap-2 rounded-xl bg-[var(--editorial-raised)] p-3 text-sm">
+                  <div><dt className="text-xs opacity-70">Aluno</dt><dd>{gerenciarAula.aluno_nome}</dd></div>
+                  <div><dt className="text-xs opacity-70">Professor</dt><dd>{gerenciarAula.professor_nome}</dd></div>
+                </dl>
                 {gerenciarAula.status !== 'realizado' &&
                     gerenciarAula.status !== 'concluido' && (
                         <div
