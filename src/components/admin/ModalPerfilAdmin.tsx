@@ -189,9 +189,9 @@ export default function ModalPerfilAdmin({
     }
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[16px] flex items-end justify-center">
             <div
-                className={`border rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto ${clsCard}`}
+                className={`border rounded-t-[28px] max-w-2xl motion-safe:animate-[r4-perfil-entrada_280ms_ease-out] w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto ${clsCard}`}
             >
                 <div className="flex items-center justify-between">
                     <div>

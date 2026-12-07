@@ -64,3 +64,26 @@
 @media (max-width: 420px) { .conteudoResumo { grid-template-columns: 1fr; } .grafico { padding-left: 0; border: 0; } }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
 .inicio[data-tema='claro'] { --painel: #fff; --linha: #dce4ee; --muted: #53647b; }
+
+.inicio { font-variant-numeric: tabular-nums; --painel: var(--r4-editorial-card); --linha: var(--r4-editorial-line); }
+.inicio[data-tema='claro'] { --linha: var(--r4-editorial-line); }
+.perfil,.resumo,.card { box-shadow: var(--r4-editorial-shadow); }
+.numeros > div { background: var(--r4-editorial-sub); }
+.avatar { box-shadow: 0 0 0 3px var(--suave); }
+.icones > :first-child { padding: 5px; width: 30px; height: 30px; border-radius: 9px; background: var(--suave); stroke-width: 1.5; }
+.icones > :last-child { transition: translate 160ms ease; }
+.dia { position: relative; }
+.dica { display: none; position: absolute; z-index: 5; inset-block-end: 100%; inset-inline-end: 0; width: max-content; max-width: 165px; border: 1px solid var(--linha); background: var(--painel); border-radius: 8px; padding: 8px; font-size: 11px; }
+.dia:is(:hover,:focus-within) .dica { display: block; }
+.card:hover { border-color: var(--linha); box-shadow: var(--r4-editorial-shadow); }
+@media (prefers-reduced-motion: no-preference) {
+ .inicio > *, .grade > * { animation: r4-visao-entrada 280ms both; }
+ .inicio > :nth-child(2),.grade > :nth-child(2) { animation-delay: 40ms; }
+ .inicio > :nth-child(3),.grade > :nth-child(3) { animation-delay: 80ms; }
+ .inicio > :nth-child(n+4),.grade > :nth-child(n+4) { animation-delay: 120ms; }
+ .acoes a:active,.card:active { scale: .97; }
+}
+@media (hover:hover) and (prefers-reduced-motion: no-preference) {
+ .card:hover .icones > :last-child { translate: 2px 0; }
+}
+@keyframes r4-visao-entrada { from { opacity: 0; translate: 0 7px; } }
