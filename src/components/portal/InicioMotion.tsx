@@ -31,7 +31,7 @@ export function RegrasInicio({ titulo, children }: { titulo: string; children: R
     </section>;
 }
 
-export function NumeroInicio({ valor }: { valor: number }) {
+export function NumeroInicio({ valor, formatar = Math.round }: { valor: number; formatar?: (valor: number) => string | number }) {
     const reduzido = useReducedMotion();
     const atual = useRef(0);
     const [numero, setNumero] = useState(0);
@@ -39,9 +39,9 @@ export function NumeroInicio({ valor }: { valor: number }) {
         if (reduzido) return;
         const animacao = animate(atual.current, valor, {
             duration: 0.38, ease: 'easeOut',
-            onUpdate: (n) => { atual.current = n; setNumero(Math.round(n)); },
+            onUpdate: (n) => { atual.current = n; setNumero(n); },
         });
         return () => animacao.stop();
     }, [valor, reduzido]);
-    return <><span className="sr-only">{valor}</span><span className="tabular-nums" aria-hidden="true">{reduzido ? valor : numero}</span></>;
+    return <><span className="sr-only">{formatar(valor)}</span><span className="tabular-nums" aria-hidden="true">{formatar(reduzido ? valor : numero)}</span></>;
 }

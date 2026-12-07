@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Plus, Wallet, X } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useRef, useEffect, useState, type FormEvent } from 'react';
+import { BookOpen, ChevronLeft, ChevronRight, Plus, QrCode, Wallet, X } from 'lucide-react';
 import HistoricoPix from './portal/HistoricoPix';
 import AvisosCoordenacaoR4 from './AvisosCoordenacaoR4';
 import LaunchPackageModal from './LaunchPackageModal';
@@ -40,6 +41,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
 }) {
     const [aluno, setAluno] = useState(alunoInicial);
     const [lancar, setLancar] = useState(false);
+    const reduzido = useReducedMotion();
+    const direcaoMes = useRef(1);
+    const toqueCarteira = reduzido ? undefined : { scale: 0.97 };
     const [mes, setMes] = useState(() => hoje().slice(0, 7));
     const [busca, setBusca] = useState('');
     const [alunos, setAlunos] = useState<Aluno[]>([]);
@@ -167,19 +171,24 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             quantidade={quantidadePendente} aberto={descontoPendente.total} subtotal={subtotalPendente} desconto={descontoPendente.percentual} onPendencias={() => setModalCarteira('pendencias')}
                             formatar={valorVisivel} oculto={oculto} alternar={() => setOculto((v) => !v)} escuro={escuro} />}
                         <div className={`grid grid-cols-2 gap-2 rounded-2xl border border-slate-500/25 p-2 sm:grid-cols-3 ${superficie}`}>
-                            <button type="button" className={acao + ' r4-acao flex items-center justify-center gap-1 hover:brightness-110'}
-                                onClick={() => setModalCarteira('pacotes')}><Plus size={15} />Comprar Pacote</button>
-                            <button type="button" className={acao} onClick={() => setModalCarteira('pendencias')}>Pagar Pendências</button>
+                            <motion.button whileTap={toqueCarteira} type="button" className={acao + ' r4-acao flex items-center justify-center gap-1 hover:brightness-110'}
+                                onClick={() => setModalCarteira('pacotes')}><Plus size={15} />Comprar Pacote</motion.button>
+                            <motion.button whileTap={toqueCarteira} type="button" className={acao} onClick={() => setModalCarteira('pendencias')}>Pagar Pendências</motion.button>
                             <div className="col-span-2 flex items-center justify-center gap-1 sm:col-span-1">
-                                <button type="button" aria-label="Competência anterior" className={acao} disabled={salvando} onClick={() => avancarMes(-1)}><ChevronLeft size={16} /></button>
+                                <motion.button whileTap={toqueCarteira} type="button" aria-label="Competência anterior" className={acao} disabled={salvando} onClick={() => { direcaoMes.current = -1; avancarMes(-1); }}><ChevronLeft size={16} /></motion.button>
                                 <label className="relative grid min-h-10 min-w-24 place-items-center text-sm font-semibold capitalize focus-within:ring-2 focus-within:ring-sky-500/30">
+                                    <AnimatePresence initial={false} mode="popLayout">
+                                    <motion.span key={mes} initial={reduzido ? false : { x: 8 * direcaoMes.current, opacity: 0 }}
+                                        animate={{ x: 0, opacity: 1 }} exit={{ x: -8 * direcaoMes.current, opacity: 0 }}
+                                        transition={{ duration: reduzido ? 0 : 0.16 }}>
                                     {new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' })
                                         .format(new Date(mes + '-01T12:00:00Z')).replace('. de ', '/').replace(' de ', '/')}
+                                    </motion.span></AnimatePresence>
                                     <input aria-label="Competência" type="month" value={mes} disabled={salvando}
                                         onChange={(e) => mudarCompetencia(e.target.value)}
                                         className="absolute inset-0 w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full" />
                                 </label>
-                                <button type="button" aria-label="Próxima competência" className={acao} disabled={salvando} onClick={() => avancarMes(1)}><ChevronRight size={16} /></button>
+                                <motion.button whileTap={toqueCarteira} type="button" aria-label="Próxima competência" className={acao} disabled={salvando} onClick={() => { direcaoMes.current = 1; avancarMes(1); }}><ChevronRight size={16} /></motion.button>
                             </div>
                         </div>
                         {process.env.NODE_ENV === 'development' && creditosTeste > 0 && <p role="status" className="text-sm">Créditos de teste da família: {reais(creditosTeste)}</p>}
@@ -217,33 +226,36 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                         </ul>}
                         <section className="space-y-2"><h3 className="font-semibold">{familia ? "Aulas e pendências de pagamento" : "Aulas do mês"}</h3>
                             {!dados.aulas.length && <p className="text-sm">Nenhuma aula nesta competência.</p>}
-                            <ul className={embutido ? "grid gap-2" : "divide-y divide-slate-500/20"}>{dados.aulas.map((aula) => {
+                            <ul className={embutido ? "grid gap-2" : "divide-y divide-slate-500/20"}>{dados.aulas.map((aula, indice) => {
                                 const pre = aula.modelo_cobranca === 'pre_pago';
                                 const elegivel = pre && !aula.cobertura && !aula.em_cobranca && ativa.includes(aula.status || 'confirmado');
                                 if (embutido) {
                                     const status = aula.quitada || aula.cobertura === 'consumido' ? 'Pago' : aula.em_cobranca ? 'Pendente'
                                         : aula.cobertura ? rotulos[aula.cobertura] : elegivel ? 'Sem cobertura'
-                                        : ({ agendado: 'Agendada', confirmado: 'Confirmada', realizado: 'Realizada', concluido: 'Realizada', desmarcado_com_cobranca: 'Desmarcada c/ cobrança' } as Record<string,string>)[aula.status] || rotulos[aula.status] || aula.status;
-                                    return <li key={aula.id} className="relative"><button type="button" aria-label={`Detalhes da aula de ${aula.materia}`} onClick={() => setAulaDetalhes(aula)} className={`grid w-full cursor-pointer text-left active:scale-[0.98] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-slate-500/25 p-3 transition-all duration-200 hover:border-sky-500/40 hover:shadow-md ${superficie}`}>
+                                        : ({ agendado: 'Agendada', confirmado: 'Confirmada', realizado: 'Realizada', concluido: 'Realizada', desmarcado_com_cobranca: 'Desmarcada c/ cobrança', desmarcado_sem_cobranca: 'Desmarcada s/ cobrança' } as Record<string,string>)[aula.status] || rotulos[aula.status] || aula.status.replaceAll('_', ' ');
+                                    return <motion.li key={mes + ':' + aula.id} className="relative"
+                                        initial={reduzido ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                                        transition={{ duration: reduzido ? 0 : 0.22, delay: reduzido ? 0 : Math.min(indice, 10) * 0.035 }}>
+                                        <motion.button whileTap={toqueCarteira} type="button" aria-label={`Detalhes da aula de ${aula.materia}`} onClick={() => setAulaDetalhes(aula)} className={`grid w-full cursor-pointer text-left active:scale-[0.98] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-2xl border border-slate-500/25 p-3 transition-colors duration-200 ${superficie}`}>
                                         <span className="grid size-9 place-items-center rounded-xl bg-sky-500/15 text-sky-500"><BookOpen size={17} aria-hidden="true" /></span>
                                         <div className="min-w-0">
                                             <p className="break-words text-sm font-bold">{aula.materia}</p>
                                             <p className="text-xs opacity-80">{dataBR(aula.data)} · {rotulos[aula.modelo_cobranca]}</p>
-                                            {familia && aula.aluno_nome && <span className="mt-1 inline-flex rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px]">{aula.aluno_nome}</span>}
+                                            {familia && aula.aluno_nome && <span className="mt-1 inline-block max-w-full truncate whitespace-nowrap rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px]">{aula.aluno_nome}</span>}
                                         </div>
                                         <div className="grid justify-items-end gap-1 text-right">
                                             <strong className="whitespace-nowrap text-sm">{valorVisivel(aula.pendente_centavos ?? aula.valor ?? aula.avulso)}</strong>
-                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${aula.em_cobranca
+                                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${(aula.em_cobranca || status === "Em revisão")
                                                 ? escuro ? 'bg-amber-400/15 text-amber-300' : 'bg-amber-100 text-amber-800'
-                                                : status === 'Pago' ? escuro ? 'bg-emerald-400/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800' : 'bg-slate-500/15'}`}>• {status}</span>
+                                                : ['Pago', 'Realizada'].includes(status) ? escuro ? 'bg-emerald-400/15 text-emerald-300' : 'bg-emerald-100 text-emerald-800'  : status === 'Agendada' ? 'bg-sky-500/15' : status === 'Desmarcada c/ cobrança' ? 'bg-rose-500/10' : 'bg-slate-500/15'}`}>• {status}</span>
                                         </div>
-                                    </button>
+                                    </motion.button>
                                             {elegivel && <label className="mt-1 flex items-center gap-1 text-xs">
                                                 <input type="checkbox" className={foco} checked={selecao.includes(aula.id)} disabled={familia && selecionadas.some((item) => item.aluno_id !== aula.aluno_id)}
                                                     onChange={(e) => setSelecao((ids) => e.target.checked ? [...ids, aula.id] : ids.filter((id) => id !== aula.id))} />
                                                 Selecionar para Pix
                                             </label>}
-                                    </li>;
+                                    </motion.li>;
                                 }
                                 return <li key={aula.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                                     <label className="flex items-center gap-2">
@@ -317,9 +329,13 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </form>}
             </div>
     );
+    const pixPendente = dados?.cobrancas.some((cobranca) => cobranca.estado === 'pendente');
     if (embutido) return <section className="grid min-w-0 gap-2">
         <h2 className="px-4 pt-2 text-lg font-bold">Carteira</h2>
-        <button type="button" className={acao + ' mx-4 justify-self-start'} onClick={() => setModalCarteira('historico')}>Acompanhar Pix</button>
+        <motion.button type="button" whileTap={toqueCarteira} className={acao + ' mx-4 inline-flex items-center gap-2 rounded-full! justify-self-start'} onClick={() => setModalCarteira('historico')}>
+            <QrCode size={16} aria-hidden="true" /> Acompanhar Pix
+            {pixPendente && <span role="status" className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs">Pendente</span>}
+        </motion.button>
         {conteudo}
         {modalCarteira === 'historico' && <HistoricoPix escuro={escuro} responsavel={destinoCarteira} fechar={() => {
             setModalCarteira(null);
