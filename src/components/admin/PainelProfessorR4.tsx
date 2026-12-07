@@ -28,7 +28,7 @@ const abas = [
     { id: 'feedbacks', rotulo: 'Feedbacks', Icone: MessageSquareText },
     { id: 'perfil', rotulo: 'Perfil', Icone: UserRound },
 ] as const;
-const movimento = 'transition-all duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none';
+const movimento = 'transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none';
 const entradaSecao = 'motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:scale-[0.98] motion-safe:starting:opacity-0';
 
 type AbaProfessor = (typeof abas)[number]['id'];
@@ -408,7 +408,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                         <button type="button" aria-label={ocultarValores ? 'Exibir valores' : 'Ocultar valores'}
                             title={ocultarValores ? 'Exibir valores' : 'Ocultar valores'}
                             onClick={() => setOcultarValores((oculto) => !oculto)}
-                            className={`grid size-11 shrink-0 place-items-center rounded-xl border hover:brightness-110 hover:shadow-md ${movimento} ${
+                            className={`grid size-11 shrink-0 place-items-center rounded-xl border hover:brightness-110 ${movimento} ${
                                 escuro ? 'border-sky-500/30 bg-sky-400/10 text-sky-300' : 'border-sky-200 bg-white/80 text-sky-800'
                             }`}>
                             {ocultarValores ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
@@ -439,8 +439,8 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                             className={`relative isolate min-h-10 cursor-pointer rounded-full border px-3.5 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${
                                 filtroRepasse === filtro
                                     ? escuro ? 'border-sky-400 text-[#0B0F19]' : 'border-sky-700 text-white'
-                                    : escuro ? 'border-slate-700 bg-[#151E32] text-slate-200 hover:border-sky-500/40'
-                                        : 'border-slate-200 bg-white text-slate-700 hover:border-sky-500/40'
+                                    : escuro ? 'border-slate-700 bg-[#151E32] text-slate-200 '
+                                        : 'border-slate-200 bg-white text-slate-700 '
                             }`}>{filtroRepasse === filtro && <IndicadorProfessor id="repasseProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}</motion.button>)}
                     </div>
 
@@ -451,7 +451,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                             {repasses.dados.resultados.length ? <ul className="grid gap-2.5">
                                 {repasses.dados.resultados.map((item, indice) => {
                                     const cor = item.previsao ? tomPrevisto : tomApurado;
-                                    return <motion.li key={item.id} initial={reduzido ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...transicaoInicio, delay: reduzido ? 0 : Math.min(indice, 10) * 0.035 }} whileTap={reduzido ? undefined : { scale: 0.98 }} className={`relative flex min-w-0 items-start gap-2.5 overflow-hidden rounded-xl border py-3 pl-3.5 pr-3 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none sm:gap-3 sm:p-4 ${
+                                    return <motion.li key={item.id} initial={reduzido ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...transicaoInicio, delay: reduzido ? 0 : Math.min(indice, 10) * 0.035 }} whileTap={reduzido ? undefined : { scale: 0.98 }} className={`relative flex min-w-0 items-start gap-2.5 overflow-hidden rounded-xl border py-3 pl-3.5 pr-3 transition-[color,background-color,transform] duration-200 ease-out active:scale-[0.98] motion-reduce:transition-none sm:gap-3 sm:p-4 ${
                                         escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-white'
                                     }`}>
                                         <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${item.previsao ? 'bg-[#38BDF8]' : 'bg-emerald-500'}`} />

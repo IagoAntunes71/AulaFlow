@@ -50,7 +50,7 @@ function CardBloqueio({ indice, bloqueio, escuro, aberto, onRevelar, onEditar, o
     }
 
     const entradaCard = useEntradaProfessor(indice);
-    return <motion.li {...entradaCard} className="group relative isolate overflow-hidden rounded-2xl transition-shadow duration-200 hover:shadow-md">
+    return <motion.li {...entradaCard} className="group relative isolate overflow-hidden rounded-2xl transition-shadow duration-200 ">
         <div onTouchStart={manual ? (e) => {
             if (e.touches.length === 1) gesto.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, horizontal: false };
         } : undefined} onTouchMove={mover} onTouchEnd={terminar} onTouchCancel={terminar}
@@ -113,7 +113,7 @@ export default function BloqueiosProfessorR4({ mes, bloqueios, escuro, carregand
         <header className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="meus-bloqueios" className="text-lg font-bold">Meus Bloqueios</h2>
             {onNovo && <button type="button" onClick={onNovo}
-                className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-3 text-sm font-semibold hover:brightness-110 hover:shadow-md ${movimentoBloqueio} ${escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white'}`}>
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-3 text-sm font-semibold hover:brightness-110 ${movimentoBloqueio} ${escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white'}`}>
                 <Plus size={16} aria-hidden="true" /> Novo Bloqueio
             </button>}
         </header>

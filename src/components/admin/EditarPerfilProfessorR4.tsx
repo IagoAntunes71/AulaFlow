@@ -83,7 +83,7 @@ export default function EditarPerfilProfessorR4({ onSalvo }: {
                 {campos.map(({ nome, rotulo, tipo, autocomplete, max }) => <label key={nome} className="grid min-w-0 gap-1.5 text-sm font-semibold">
                     {rotulo}
                     <input name={nome} type={tipo} autoComplete={autocomplete} maxLength={max}
-                        required={nome === 'nome' || nome === 'email'}
+                        readOnly={nome === 'nome' || nome === 'email'}
                         inputMode={nome === 'cpf' ? 'numeric' : undefined}
                         min={tipo === 'date' ? '1900-01-01' : undefined}
                         max={tipo === 'date' ? obterAgoraBahia().dataISO : undefined}
@@ -92,7 +92,7 @@ export default function EditarPerfilProfessorR4({ onSalvo }: {
                         className="min-h-11 w-full min-w-0 rounded-xl border border-[var(--linha)] bg-[var(--perfil-card)] px-3 py-2 text-base font-normal text-[var(--perfil-texto)] transition-all duration-150 focus:ring-2 focus:ring-sky-500/30 motion-reduce:transition-none" />
                 </label>)}
             </fieldset>
-            <p className="mt-3 text-sm text-[var(--muted)]">O e-mail cadastrado é usado para entrar no painel.</p>
+            <p className="mt-3 text-sm text-[var(--muted)]">Para alterar nome ou e-mail, fale com o atendimento.</p>
             <button type="submit" disabled={salvando}
                 className={`mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--perfil-acao)] px-4 text-sm font-bold text-[var(--perfil-acao-texto)] hover:brightness-110 hover:shadow-md disabled:opacity-60 ${movimento}`}>
                 <Save size={17} aria-hidden="true" /> {salvando ? 'Salvando…' : 'Salvar Alterações'}

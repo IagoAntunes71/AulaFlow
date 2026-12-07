@@ -221,3 +221,7 @@
 @media (prefers-reduced-motion: reduce) {
     .pilulaInicio, .bloquearInicio, .cartaoAulaInicio { transition: none; }
 }
+
+@media (hover: none) and (pointer: coarse) {
+    :global(.r4-admin) .painel button:focus-visible { outline: none; }
+}

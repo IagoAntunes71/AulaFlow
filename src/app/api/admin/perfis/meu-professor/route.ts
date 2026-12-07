@@ -48,45 +48,25 @@ export async function PATCH(request: Request) {
     if (!sessao) return erro('Entre na sua conta para alterar o perfil.', 401);
     if (sessao.role !== 'professor') return erro('Acesso restrito ao professor.', 403);
     const dados = await request.json().catch(() => null);
-    if (!dados || !['nome', 'email', 'data_nascimento', 'telefone', 'cpf'].every((campo) => typeof dados[campo] === 'string')) {
+    if (!dados || !['data_nascimento', 'telefone', 'cpf'].every((campo) => typeof dados[campo] === 'string')) {
         return erro('Preencha os campos do perfil e tente novamente.', 400);
     }
 
-    const nome = dados.nome.trim();
-    const email = dados.email.trim().toLowerCase();
     const nascimento = dados.data_nascimento.trim();
     const telefone = dados.telefone.replace(/[ +().-]/g, '');
     const cpf = dados.cpf.replace(/[ .-]/g, '');
-    if (nome.length < 2 || nome.length > 150) return erro('Informe um nome com 2 a 150 caracteres.', 400);
-    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erro('Informe um e-mail válido.', 400);
     if (nascimento && !nascimentoValido(nascimento)) return erro('Informe uma data de nascimento válida.', 400);
     if (telefone && !/^(?:55)?\d{10,11}$/.test(telefone)) return erro('Informe um telefone com DDD.', 400);
     if (cpf && !cpfValido(cpf)) return erro('Informe um CPF válido.', 400);
 
     try {
         const [conta] = await sql`
-            WITH anterior AS (
-                SELECT id, nome FROM admins_sistema
-                WHERE id = ${sessao.id} AND role = 'professor' AND ativo IS TRUE
-                FOR UPDATE
-            ), conta AS (
-                UPDATE admins_sistema AS a
-                SET nome = ${nome}, email = ${email}, data_nascimento = ${nascimento || null}::date,
-                    telefone = ${telefone || null}, cpf = ${cpf || null}
-                FROM anterior
-                WHERE a.id = anterior.id
-                RETURNING a.id, a.nome, a.email, a.foto_url, a.professor_id,
-                    a.data_nascimento::text AS data_nascimento, a.telefone, a.cpf,
-                    a.nome IS DISTINCT FROM anterior.nome AS nome_alterado
-            ), cadastro AS (
-                UPDATE professores AS p
-                SET nome = conta.nome
-                FROM conta JOIN professores AS vinculo ON vinculo.id = conta.professor_id
-                WHERE (p.id = vinculo.id OR nullif(p.grupo_professor, '') = nullif(vinculo.grupo_professor, ''))
-                  AND p.nome IS DISTINCT FROM conta.nome
-                  AND conta.nome_alterado
-            )
-            SELECT * FROM conta
+            UPDATE admins_sistema
+            SET data_nascimento = ${nascimento || null}::date,
+                telefone = ${telefone || null}, cpf = ${cpf || null}
+            WHERE id = ${sessao.id} AND role = 'professor' AND ativo IS TRUE
+            RETURNING id, nome, email, foto_url, professor_id,
+                data_nascimento::text AS data_nascimento, telefone, cpf
         `;
         if (!conta) return erro('Perfil indisponível.', 403);
 

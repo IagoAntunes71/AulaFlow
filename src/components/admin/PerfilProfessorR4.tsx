@@ -11,9 +11,9 @@ import { PreferenciasProfessorR4, SenhaProfessorR4 } from './ConfiguracoesProfes
 import EditarPerfilProfessorR4 from './EditarPerfilProfessorR4';
 import { obterIniciais, type PerfilAdmin } from './types';
 
-const movimento = 'transition-all duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none';
+const movimento = 'transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none';
 const entrada = 'motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-[0.98]';
-const primario = `inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--perfil-acao)] px-4 text-sm font-bold text-[var(--perfil-acao-texto)] hover:brightness-110 hover:shadow-md disabled:opacity-60 ${movimento}`;
+const primario = `inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--perfil-acao)] px-4 text-sm font-bold text-[var(--perfil-acao-texto)] hover:brightness-110 disabled:opacity-60 ${movimento}`;
 
 const titulos = {
     menu: 'Meu perfil',
@@ -59,20 +59,11 @@ function ItemMenu({ Icone, titulo, texto, onClick, perigo = false }: {
 
 function AjudaProfessorR4() {
     const [aberta, setAberta] = useState<number | null>(null);
-    const [aviso, setAviso] = useState('');
-    const contato = process.env.NEXT_PUBLIC_R4_WHATSAPP_COORDENACAO?.replace(/\D/g, '') ?? '';
+    const numero = process.env.NEXT_PUBLIC_R4_WHATSAPP_COORDENACAO?.replace(/\D/g, '') ?? '';
+    const contato = /^\d{10,11}$/.test(numero) ? '55' + numero : numero;
     const whatsapp = /^55\d{10,11}$/.test(contato);
-    const mensagem = 'Olá, coordenação R4! Preciso de ajuda com o Painel do Professor. Minha dúvida é:';
+    const mensagem = 'Olá! Preciso de ajuda com o Painel do Professor.';
     const baseId = useId();
-
-    async function copiarMensagem() {
-        try {
-            await navigator.clipboard.writeText(mensagem);
-            setAviso('Mensagem copiada. Envie pelo seu canal de contato com a coordenação.');
-        } catch {
-            setAviso(mensagem);
-        }
-    }
 
     return <div className="grid gap-5">
         <section aria-labelledby={`${baseId}-perguntas`}>
@@ -100,11 +91,8 @@ function AjudaProfessorR4() {
             </ul>
         </section>
         {whatsapp ? <a className={primario} href={`https://wa.me/${contato}?text=${encodeURIComponent(mensagem)}`} target="_blank" rel="noopener noreferrer">
-            <MessageCircle size={17} aria-hidden="true" /> Falar com a coordenação
-        </a> : <button type="button" className={primario} onClick={() => void copiarMensagem()}>
-            <MessageCircle size={17} aria-hidden="true" /> Copiar mensagem para a coordenação
-        </button>}
-        {aviso && <p role="status" className="text-sm text-[var(--muted)]">{aviso}</p>}
+            <MessageCircle size={17} aria-hidden="true" /> WhatsApp da coordenação
+        </a> : <p className="text-sm text-[var(--muted)]">WhatsApp da coordenação indisponível.</p>}
     </div>;
 }
 
@@ -147,7 +135,7 @@ export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPu
                         ) : obterIniciais(perfil.nome)}
                     </span>
                     <motion.button whileTap={reduzido ? undefined : { scale: 0.98 }} type="button" onClick={trocarFoto} aria-label="Alterar foto do perfil"
-                        className={`absolute right-0 bottom-0 grid size-11 place-items-center rounded-full border-4 border-[var(--perfil-fundo)] bg-[var(--perfil-acao)] text-[var(--perfil-acao-texto)] hover:brightness-110 hover:shadow-md ${movimento}`}>
+                        className={`absolute right-0 bottom-0 grid size-11 place-items-center rounded-full border-4 border-[var(--perfil-fundo)] bg-[var(--perfil-acao)] text-[var(--perfil-acao-texto)] hover:brightness-110 ${movimento}`}>
                         <Pencil size={16} aria-hidden="true" />
                     </motion.button>
                 </div>
@@ -156,7 +144,7 @@ export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPu
             </motion.header>
             <ul className="divide-y divide-[var(--linha)] rounded-3xl border border-[var(--linha)] bg-[var(--perfil-card)] px-1">
                 {menu.map(({ tela: proxima, Icone, texto }) => <li key={proxima}>
-                    <ItemMenu Icone={Icone} titulo={proxima === 'ajuda' ? 'Ajuda' : titulos[proxima]} texto={texto} onClick={() => navegar(proxima)} />
+                    <ItemMenu Icone={Icone} titulo={proxima === 'ajuda' ? 'Central de Ajuda' : titulos[proxima]} texto={texto} onClick={() => navegar(proxima)} />
                 </li>)}
                 <li><ItemMenu Icone={LogOut} titulo="Sair" onClick={pedirSaida} perigo /></li>
             </ul>
@@ -220,7 +208,7 @@ export function ConfirmarSaidaProfessorR4({ dialogo, sair }: {
             <button type="button" autoFocus disabled={ocupado} onClick={() => dialogo.current?.close()}
                 className={`min-h-12 rounded-2xl border border-[var(--linha)] px-2 text-sm font-semibold hover:bg-sky-500/10 disabled:opacity-60 ${movimento}`}>Cancelar</button>
             <button type="button" disabled={ocupado} onClick={() => void confirmar()}
-                className={`min-h-12 rounded-2xl bg-[var(--perfil-perigo-acao)] px-2 text-sm font-bold text-white hover:brightness-110 hover:shadow-md disabled:opacity-60 ${movimento}`}>
+                className={`min-h-12 rounded-2xl bg-[var(--perfil-perigo-acao)] px-2 text-sm font-bold text-white hover:brightness-110 disabled:opacity-60 ${movimento}`}>
                 {ocupado ? 'Saindo…' : 'Sim, sair'}
             </button>
         </div>

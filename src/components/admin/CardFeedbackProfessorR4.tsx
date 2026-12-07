@@ -8,7 +8,7 @@ import { ChevronLeft, ChevronRight, MessageSquareText } from 'lucide-react';
 import { formatarDataBR, obterIniciais, type AgendamentoAdmin } from './types';
 
 const larguraAcao = 68;
-const movimento = 'transition-all duration-150 ease-out motion-safe:active:scale-[0.98] motion-reduce:transition-none';
+const movimento = 'transition-[color,background-color,transform] duration-150 ease-out motion-safe:active:scale-[0.98] motion-reduce:transition-none';
 
 export default function CardFeedbackProfessorR4({ indice, aula, escuro, revelado, onRevelar, onAbrir }: {
     indice: number;
@@ -72,7 +72,7 @@ export default function CardFeedbackProfessorR4({ indice, aula, escuro, revelado
     }
 
     const entradaCard = useEntradaProfessor(indice);
-    return <motion.li {...entradaCard} className="group relative isolate overflow-hidden rounded-2xl motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 hover:shadow-md"
+    return <motion.li {...entradaCard} className="group relative isolate overflow-hidden rounded-2xl motion-safe:transition-[color,background-color,transform] motion-safe:duration-200 motion-safe:ease-out "
         onKeyDown={(e) => {
             if (e.key === 'Escape' && revelado) {
                 e.preventDefault();
