@@ -1038,7 +1038,7 @@ export default function PainelAdmin({
                                 ? 'max-w-full'
                                 : aba === 'recepcao' ? 'max-w-[1680px]'
                                 : 'max-w-[1440px]'
-                        } mx-auto flex flex-wrap items-center justify-between gap-4`}
+                        } mx-auto flex flex-wrap items-center gap-4 ${inicio ? "justify-start" : "justify-between"}`}
                     >
                         <div className="flex items-center gap-3 sm:gap-5">
                             {admin && <span
@@ -1062,6 +1062,11 @@ export default function PainelAdmin({
                                 {sistemaAbertoAgora ? textoR4("Link Aberto") : textoR4("Link Fechado")}
                             </span>}
 
+                            {inicio && admin && <motion.button type="button" whileTap={reduzirSidebar ? undefined : { scale: 0.97 }}
+                                className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold ${clsCard}`}
+                                onClick={() => { setFeedbackModalPerfil(null); setAbaModalPerfil('equipe'); setModalPerfilAberto(true); }}>
+                                <UserCog size={16} /> Gerenciar Perfis
+                            </motion.button>}
                             {!mapa &&
                             <button
                                 type="button"
@@ -1082,7 +1087,7 @@ export default function PainelAdmin({
 
                             {inicio ? <TopbarAdminR4 nome={perfilAtual.nome} email={perfilAtual.email}
                                 foto={perfilAtual.foto_url} escuro={escuro} admin={admin}
-                                perfil={() => setModalPerfilAberto(true)} alternarTema={alternarTema} sair={handleLogout} />
+                                perfil={() => { setFeedbackModalPerfil(null); setAbaModalPerfil("meu"); setModalPerfilAberto(true); }} alternarTema={alternarTema} sair={handleLogout} />
                                 : <>
                             <button
                                 type="button"

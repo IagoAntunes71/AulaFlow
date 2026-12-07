@@ -1,5 +1,6 @@
 'use client';
 
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bell, Check, ChevronDown, CircleHelp, Info, LogOut, Palette, Settings, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
@@ -28,6 +29,7 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     const [temaOriginal, memorizarTema] = useState(escuro);
     const [saindo, ocupar] = useState(false);
     const [erro, avisar] = useState('');
+    const menu = useRef<HTMLElement>(null);
     const raiz = useRef<HTMLDivElement>(null);
     const dialogo = useRef<HTMLDialogElement>(null);
     const botaoPerfil = useRef<HTMLButtonElement>(null);
@@ -68,7 +70,7 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     useEffect(() => {
         if (!popover) return;
         function fora(evento: PointerEvent) {
-            if (evento.target instanceof Node && !raiz.current?.contains(evento.target)) abrir(null);
+            if (evento.target instanceof Node && !raiz.current?.contains(evento.target) && !menu.current?.contains(evento.target)) abrir(null);
         }
         function escape(evento: KeyboardEvent) {
             if (evento.key !== 'Escape') return;
@@ -117,11 +119,12 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
             {avatar}{sidebar ? !recolhida && <span className="min-w-0 flex-1 text-left"><strong className="block truncate">{nome}</strong><small>{admin ? "Administrador" : "Atendente"}</small></span> : <span className="hidden sm:inline">{nome.trim().split(/\s+/)[0]}</span>}
             {(!sidebar || !recolhida) && <motion.span animate={{ rotate: popover === 'perfil' ? 180 : 0 }} transition={mola}><ChevronDown size={15} className={sidebar ? "-rotate-90" : ""} /></motion.span>}
         </motion.button>
-        <AnimatePresence>
-            {popover && <motion.section key={popover} aria-label={popover === 'perfil' ? 'Perfil' : 'Notificações'}
+        {sidebar && typeof document !== "undefined" ? createPortal(<AnimatePresence>
+            {popover && <motion.section ref={menu} key={popover} aria-label={popover === 'perfil' ? 'Perfil' : 'Notificações'}
                 initial={reduzir ? false : { opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0 }} transition={mola}
-                className={`absolute z-50 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "r4-sidebar-popover" : "right-0 top-full mt-2"}`}>
+                style={sidebar ? { position: "fixed", left: Math.max(12, Math.min((botaoPerfil.current?.getBoundingClientRect().right ?? 0) + 8, window.innerWidth - 350)), bottom: 12, zIndex: 999 } : undefined}
+                className={`absolute z-50 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "max-h-[calc(100dvh-24px)] overflow-auto" : "right-0 top-full mt-2"}`}>
                 {popover === 'perfil' ? <>
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-current/5 p-3">
                         <div className="min-w-0"><strong className="block truncate">{nome}</strong><small className="block truncate opacity-75">{email}</small></div>{avatar}
@@ -145,11 +148,40 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
                     </article>
                 </>}
             </motion.section>}
-        </AnimatePresence>
+        </AnimatePresence>, document.body) : !sidebar && (<AnimatePresence>
+            {popover && <motion.section ref={menu} key={popover} aria-label={popover === 'perfil' ? 'Perfil' : 'Notificações'}
+                initial={reduzir ? false : { opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0 }} transition={mola}
+                style={sidebar ? { position: "fixed", left: Math.max(12, Math.min((botaoPerfil.current?.getBoundingClientRect().right ?? 0) + 8, window.innerWidth - 350)), bottom: 12, zIndex: 999 } : undefined}
+                className={`absolute z-50 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "max-h-[calc(100dvh-24px)] overflow-auto" : "right-0 top-full mt-2"}`}>
+                {popover === 'perfil' ? <>
+                    <div className="flex items-center justify-between gap-3 rounded-xl bg-current/5 p-3">
+                        <div className="min-w-0"><strong className="block truncate">{nome}</strong><small className="block truncate opacity-75">{email}</small></div>{avatar}
+                    </div>
+                    <button type="button" className={linha} onClick={() => { abrir(null); perfil(); }}><UserRound size={17} strokeWidth={1.5} /> {sidebar ? "Editar Perfil" : "Perfil"}</button>
+                    <button type="button" className={linha} onClick={() => abrirPainel('aparencia')}><Palette size={17} strokeWidth={1.5} /> Aparência</button>
+                    {admin && <Link className={linha} href="/admin/configuracoes" onClick={() => abrir(null)}><Settings size={17} strokeWidth={1.5} /> Configurações</Link>}
+                    <button type="button" className={linha} onClick={() => abrirPainel('ajuda')}><CircleHelp size={17} strokeWidth={1.5} /> Central de Ajuda</button>
+                    <div className="border-t border-current/10 pt-1"><button type="button" className={linha + (escuro ? ' text-rose-300' : ' text-rose-700')} onClick={() => abrirPainel('saida')}><LogOut size={17} strokeWidth={1.5} /> {sidebar ? "Sair do Painel" : "Sair / Deslogar"}</button></div>
+                </> : <>
+                    <h2 className="font-semibold">Notificações</h2>
+                    <div className="grid grid-cols-2 rounded-xl bg-current/5 p-1">
+                        {['Todas', 'Atendimento'].map(item => <button type="button" key={item} aria-pressed={aba === item}
+                            className="relative isolate rounded-lg px-2 py-2 text-sm" onClick={() => selecionar(item)}>
+                            {aba === item && <motion.span layoutId={reduzir ? undefined : 'notifTab'} transition={mola} className="absolute inset-0 -z-10 rounded-lg bg-sky-500/20" />}{item}
+                        </button>)}
+                    </div>
+                    <article className="flex gap-3 rounded-xl border border-current/10 p-3">
+                        <span className="h-fit rounded-lg bg-sky-500/10 p-2"><Info size={16} /></span>
+                        <div><strong>A Definir</strong><p className="text-sm opacity-80">Os alertas e avisos para a equipe de atendimento serão configurados em breve.</p><span className="mt-2 inline-block rounded-full bg-sky-500/10 px-2 py-0.5 text-xs">Em breve</span></div>
+                    </article>
+                </>}
+            </motion.section>}
+        </AnimatePresence>)}
         <dialog ref={dialogo} aria-labelledby={id} onCancel={e => { e.preventDefault(); fechar(); }}
-            className={`fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-xl overflow-auto rounded-t-[28px] border border-current/10 p-0 shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[16px] ${superficie}`}>
+            className={`fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-xl overflow-auto rounded-t-[28px] md:inset-0 md:m-auto md:h-fit md:w-[calc(100%-2rem)] md:rounded-3xl border border-current/10 p-0 shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[8px] ${superficie}`}>
             <AnimatePresence onExitComplete={() => { dialogo.current?.close(); botaoPerfil.current?.focus(); }}>
-                {painel && <motion.div key={painel} initial={reduzir ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduzir ? 0 : 10 }} transition={mola}
+                {painel && <motion.div key={painel} initial={reduzir ? false : { opacity: 0, y: 8, scale: 0.95 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: reduzir ? 0 : 10 }} transition={mola}
                     className="grid gap-5 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
                     <header className="flex items-center justify-between gap-3"><h2 id={id} className="text-xl font-bold">{painel === 'aparencia' ? 'Aparência' : painel === 'ajuda' ? 'Central de Ajuda' : 'Deseja realmente sair do painel?'}</h2>
                         <button type="button" aria-label="Fechar" disabled={saindo} onClick={() => fechar()} className={controle}><X size={17} /></button>

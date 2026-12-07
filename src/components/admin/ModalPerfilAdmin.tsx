@@ -1,4 +1,5 @@
 'use client';
+import { motion, useReducedMotion } from 'motion/react';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
@@ -91,6 +92,13 @@ export default function ModalPerfilAdmin({
         }
     }, [aberto, abaInicial, perfilAtual, feedbackInicial]);
 
+    const reduzir = useReducedMotion();
+    const [buscaPerfil, buscarPerfil] = useState('');
+    const [cargoFiltro, filtrarCargo] = useState('todos');
+    const cargos = [['todos','Todos'], ['professor','Professores'], ['atendimento','Atendimento'], ['admin','Administradores']];
+    const normalizar = (valor: string) => valor.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    const resultados = perfisAdmin.filter(p => (cargoFiltro === 'todos' || p.role === cargoFiltro) &&
+        normalizar([p.nome,p.email,p.professor_nome].join(' ')).includes(normalizar(buscaPerfil.trim())));
     if (!aberto) return null;
 
     const professoresUnicos = Array.from(
@@ -189,14 +197,14 @@ export default function ModalPerfilAdmin({
     }
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[16px] flex items-end justify-center">
-            <div
-                className={`border rounded-t-[28px] max-w-2xl motion-safe:animate-[r4-perfil-entrada_280ms_ease-out] w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto ${clsCard}`}
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[8px] flex items-end justify-center md:items-center md:p-4">
+            <motion.div role="dialog" aria-modal="true" aria-label={abaInicial === "equipe" ? "Gerenciar Perfis" : "Meu Perfil"} initial={reduzir ? false : { opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                className={`border rounded-t-[28px] md:rounded-3xl max-w-3xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto ${clsCard}`}
             >
                 <div className="flex items-center justify-between">
                     <div>
                         <span className="text-xs font-bold uppercase tracking-wider text-[#1496A1]">{textoR4("Conta & Controle de Acesso R4")}</span>
-                        <h2 className={`text-lg font-bold ${clsTitulo}`}>{textoR4("Perfil e Equipe do Sistema")}</h2>
+                        <h2 className={`text-lg font-bold ${clsTitulo}`}>{abaModalPerfil === "equipe" ? "Gerenciar Perfis" : "Meu Perfil & Foto"}</h2>
                     </div>
                     <button
                         type="button"
@@ -206,48 +214,6 @@ export default function ModalPerfilAdmin({
                         <X className="w-5 h-5" />
                     </button>
                 </div>
-
-                {perfilAtual.role === 'admin' && (
-                    <div className="flex gap-2 border-b pb-3 border-[#232B35]">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setAbaModalPerfil('meu');
-                                setFeedbackPerfil(null);
-                            }}
-                            className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-                                abaModalPerfil === 'meu'
-                                    ? 'r4-acao'
-                                    : `${clsSubCard} ${clsSubtexto}`
-                            }`}
-                        >{textoR4("Meu Perfil & Foto")}</button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setAbaModalPerfil('equipe');
-                                setFeedbackPerfil(null);
-                            }}
-                            className={`px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
-                                abaModalPerfil === 'equipe'
-                                    ? 'r4-acao'
-                                    : `${clsSubCard} ${clsSubtexto}`
-                            }`}
-                        >{textoR4("Criar / Gerenciar Perfis (")}{perfisAdmin.length})
-                        </button>
-                    </div>
-                )}
-
-                {feedbackPerfil && (
-                    <div
-                        className={`rounded-xl border px-4 py-3 text-xs ${
-                            feedbackPerfil.tipo === 'sucesso'
-                                ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'
-                                : 'bg-[#BE1E23]/15 border-[#BE1E23]/40 text-rose-400'
-                        }`}
-                    >
-                        {feedbackPerfil.texto}
-                    </div>
-                )}
 
                 {abaModalPerfil === 'meu' ? (
                     <form onSubmit={(e) => void handleSalvarMeuPerfil(e)} className="space-y-4">
@@ -349,6 +315,8 @@ export default function ModalPerfilAdmin({
                     </form>
                 ) : (
                     <div className="space-y-5">
+                        <details className="rounded-xl border border-slate-500/20 p-2">
+                            <summary className="cursor-pointer rounded-lg p-2 text-sm font-semibold">Cadastrar Novo Perfil de Acesso</summary>
                         <form
                             onSubmit={(e) => void handleCriarNovoPerfil(e)}
                             className={`border rounded-xl p-4 space-y-3 ${clsSubCard}`}
@@ -472,11 +440,22 @@ export default function ModalPerfilAdmin({
                                 </button>
                             </div>
                         </form>
+                        </details>
 
                         <div className="space-y-2">
                             <p className={`text-xs font-bold ${clsTitulo}`}>{textoR4("Perfis Cadastrados (")}{perfisAdmin.length})
                             </p>
-                            {perfisAdmin.map((p) => {
+                            <input aria-label="Buscar perfis" placeholder="Buscar por nome, e-mail ou agenda..." value={buscaPerfil}
+                                onChange={e => buscarPerfil(e.target.value)} className="w-full rounded-xl border border-slate-500/30 bg-transparent px-3 py-2 text-sm" />
+                            <div className="flex flex-wrap gap-2">{cargos.map(([cargo, rotulo]) => <motion.button key={cargo} type="button"
+                                onClick={() => filtrarCargo(cargo)} aria-pressed={cargoFiltro === cargo} whileTap={reduzir ? undefined : { scale: 0.97 }}
+                                className="relative isolate rounded-full border border-slate-500/25 px-3 py-1.5 text-xs tabular-nums">
+                                {cargoFiltro === cargo && <motion.span layoutId={reduzir ? undefined : 'filtroCargoPerfil'} className="absolute inset-0 -z-10 rounded-full bg-sky-500/20" />}
+                                {rotulo} ({cargo === 'todos' ? perfisAdmin.length : perfisAdmin.filter(p => p.role === cargo).length})
+                            </motion.button>)}</div>
+                            <div className="grid max-h-[420px] gap-2 overflow-y-auto pr-1">
+                            {!resultados.length && <p className="p-2 text-sm">Nenhum perfil encontrado.</p>}
+                            {resultados.map((p) => {
                                 const metaCargo = ROTULO_CARGO[p.role || 'admin'];
                                 return (
                                     <div
@@ -564,10 +543,11 @@ export default function ModalPerfilAdmin({
                                     </div>
                                 );
                             })}
+                            </div>
                         </div>
                     </div>
                 )}
-            </div>
+            </motion.div>
         </div>
     );
 }

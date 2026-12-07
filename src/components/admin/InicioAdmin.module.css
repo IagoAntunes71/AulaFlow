@@ -87,3 +87,6 @@
  .card:hover .icones > :last-child { translate: 2px 0; }
 }
 @keyframes r4-visao-entrada { from { opacity: 0; translate: 0 7px; } }
+
+.card[data-destaque="true"] { background: var(--painel); border-color: var(--linha); }
+@media (hover: hover) { .card:hover,.card[data-destaque="true"]:hover { border-color: color-mix(in srgb,var(--teal) 30%,var(--linha)); } }
