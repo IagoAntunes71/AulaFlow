@@ -1,5 +1,7 @@
 'use client';
 
+import { motion, useReducedMotion } from 'motion/react';
+import { NumeroInicio } from '../portal/InicioMotion';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
@@ -171,6 +173,7 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
         return () => { clearTimeout(timer); pedido.abort(); };
     }, [consulta]);
     const atual = dados?.chave === consulta ? dados : null;
+    const reduzirFeedback = useReducedMotion();
     if (painel === 'metas' && compacto) {
         const totais = atual?.metas?.reduce((acc, meta) => ({
             total: acc.total + meta.total, feitos: acc.feitos + meta.feitos, vencidos: acc.vencidos + meta.vencidos,
@@ -192,20 +195,23 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
                 {totais && <>
                     <div className={feedbackCss.progresso}>
                         <span><TextoLayoutR4 id="bloco_feedback" campo="rotulo" texto="Progresso do mês atual" /></span>
-                        <strong>{percentual}%</strong>
+                        <strong><NumeroInicio valor={percentual} />%</strong>
                         <div className={feedbackCss.trilho} role="progressbar" aria-label="Progresso geral dos feedbacks"
                             aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentual}>
-                            {percentual > 0 && <span className={feedbackCss.preenchimento}
-                                style={{ background: degrade, clipPath: `inset(0 ${100 - percentual}% 0 0 round 999px)` }} />}
+                            <motion.span className={feedbackCss.preenchimento} initial={reduzirFeedback ? false : { clipPath: 'inset(0 100% 0 0)' }}
+                                animate={{ clipPath: `inset(0 ${100 - percentual}% 0 0)` }}
+                                transition={reduzirFeedback ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+                                style={{ background: degrade ?? 'linear-gradient(90deg,#1D4ED8,#059669)' }} />
                         </div>
                         <div className={feedbackCss.escala} aria-hidden="true">
                             {[0, 20, 40, 60, 80, 100].map((marco) => <span key={marco}>{marco}%</span>)}
                         </div>
                     </div>
-                    <dl className={feedbackCss.numeros}>
-                        <div><dt><TextoLayoutR4 id="bloco_feedback" campo="feitos" texto="Feitos" /></dt><dd>{totais.feitos}</dd></div>
-                        <div><dt><TextoLayoutR4 id="bloco_feedback" campo="faltantes" texto="Faltantes" /></dt><dd>{totais.total - totais.feitos}</dd></div>
-                        <div><dt><TextoLayoutR4 id="bloco_feedback" campo="vencidos" texto="Vencidos" /></dt><dd>{totais.vencidos}</dd></div>
+                    <dl className={feedbackCss.numeros + " r4-feedback-quatro"}>
+                        <div><dt><TextoLayoutR4 id="bloco_feedback" campo="feitos" texto="Feitos" /></dt><dd><NumeroInicio valor={totais.feitos} /></dd></div>
+                        <div><dt><TextoLayoutR4 id="bloco_feedback" campo="faltantes" texto="Faltantes" /></dt><dd><NumeroInicio valor={totais.total - totais.feitos} /></dd></div>
+                        <div><dt><TextoLayoutR4 id="bloco_feedback" campo="vencidos" texto="Vencidos" /></dt><dd><NumeroInicio valor={totais.vencidos} /></dd></div>
+                        <div><dt><Link href="/admin/metas">Profs. com pendências</Link></dt><dd><NumeroInicio valor={atual?.metas?.filter(meta => meta.total > meta.feitos).length ?? 0} /></dd></div>
                     </dl>
                 </>}
             </article>

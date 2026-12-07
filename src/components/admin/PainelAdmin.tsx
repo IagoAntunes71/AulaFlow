@@ -1,4 +1,5 @@
 'use client';
+import { motion, useReducedMotion } from 'motion/react';
 import NotificacoesEquipeR4, { desativarPushEquipe } from '@/components/pwa/NotificacoesEquipeR4';
 import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4, type StatusAulaR4 } from '@/lib/agenda-status-r4';
 import { materiaBase, rotuloMateriaAula } from '@/lib/materia-aula';
@@ -128,6 +129,7 @@ export default function PainelAdmin({
 
     const [tema, setTema] = useState<'escuro' | 'claro'>('escuro');
     const [menuMobileAberto, setMenuMobileAberto] = useState(false);
+    const reduzirSidebar = useReducedMotion();
     const [preferenciaSidebar, setPreferenciaSidebar] = useState<{ aba: typeof pagina; recolhida: boolean }>();
 
     const [resumoSemana, setResumoSemana] = useState<ResumoSemana | null>(null);
@@ -842,7 +844,7 @@ export default function PainelAdmin({
     function renderConteudoSidebar(recolhida = false) {
         return (
             <div
-                onScroll={() => setDicaSidebar(undefined)} className={`flex flex-col justify-between h-full overflow-y-auto ${
+                onScroll={() => setDicaSidebar(undefined)} className={`flex flex-col justify-between h-full overflow-y-auto [scrollbar-width:thin] ${
                     recolhida ? 'p-2.5 items-center' : 'p-5'
                 }`}
             >
@@ -1050,10 +1052,10 @@ export default function PainelAdmin({
                 className="hidden"
             />
 
-            {!mapa && <aside
-                className={`hidden lg:block shrink-0 border-r sticky top-0 h-dvh transition-all duration-300 ease-in-out motion-reduce:transition-none r4-admin-sidebar ${
-                    sidebarRecolhida ? 'w-[74px]' : 'w-72'
-                }`}
+            {!mapa && <motion.aside
+                initial={false} animate={{ width: sidebarRecolhida ? 74 : 288 }}
+                transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+                className="r4-admin-sidebar hidden h-dvh shrink-0 border-r lg:sticky lg:top-0 lg:block"
             >
                 <button
                     type="button"
@@ -1079,7 +1081,7 @@ export default function PainelAdmin({
                 {sidebarRecolhida && dicaSidebar && <span role="tooltip"
                     className="pointer-events-none fixed z-50 -translate-y-1/2 whitespace-nowrap rounded-md border border-slate-500/40 bg-[#151E32] px-2.5 py-1.5 text-xs font-medium text-white shadow-md"
                     style={{ left: dicaSidebar.x, top: dicaSidebar.y }}>{dicaSidebar.texto}</span>}
-            </aside>}
+            </motion.aside>}
 
             {!mapa && menuMobileAberto && (
                 <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -1168,7 +1170,7 @@ export default function PainelAdmin({
                                 }`}
                             >
                                 <span
-                                    className={`w-2 h-2 rounded-full ${
+                                    className={`${sistemaAbertoAgora ? 'motion-safe:animate-pulse' : ''} w-2 h-2 rounded-full ${
                                         sistemaAbertoAgora
                                             ? 'bg-emerald-500'
                                             : 'bg-[#BE1E23]'
@@ -1190,7 +1192,7 @@ export default function PainelAdmin({
                             >
                                 <RefreshCw
                                     className={`w-4 h-4 ${
-                                        carregandoDados ? 'animate-spin' : ''
+                                        carregandoDados ? 'motion-safe:animate-spin' : ''
                                     }`}
                                 />
                             </button>}

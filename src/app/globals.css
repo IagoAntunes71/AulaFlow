@@ -238,3 +238,32 @@ body {
   --tw-ring-shadow: 0 0 #0000;
 }
 dialog[tabindex="-1"]:focus { outline: none; }
+
+.r4-admin {
+  --r4-editorial-card: #fff;
+  --r4-editorial-sub: #f8fafc;
+  --r4-editorial-line: rgb(15 23 42 / .06);
+  --r4-editorial-shadow: 0 4px 20px -2px rgb(15 23 42 / .04);
+}
+.r4-admin[data-tema='escuro'] {
+  --r4-editorial-card: #0f1623;
+  --r4-editorial-sub: #151f30;
+  --r4-editorial-line: rgb(255 255 255 / .07);
+  --r4-editorial-shadow: inset 0 1px rgb(255 255 255 / .05);
+}
+.r4-admin[data-visao-geral][data-tema='claro'] { background: #f4f6f9; }
+.r4-admin[data-visao-geral][data-tema='escuro'] { background: #080c14; }
+.r4-admin[data-tema='claro'] .r4-admin-sidebar { background: #f8fafc; border-color: rgb(15 23 42 / .08); color: #0f172a; }
+.r4-admin[data-tema='escuro'] .r4-admin-sidebar { background: #0c121e; border-color: rgb(255 255 255 / .06); color: #f1f5f9; }
+.r4-admin[data-tema='claro'] .r4-admin-sidebar .r4-sidebar-item[aria-current='page'] { background: rgb(15 82 186 / .08); border-color: rgb(15 82 186 / .12); }
+.r4-admin[data-tema='claro'] .r4-sidebar-item[aria-current='page'] strong { color: #0f52ba; }
+.r4-admin[data-tema='claro'] .r4-sidebar-contagem { color: #0f52ba; background: rgb(15 82 186 / .08); }
+.r4-admin[data-tema='claro'] .r4-sidebar-marca { border-color: rgb(15 23 42 / .08); }
+.r4-admin .r4-admin-sidebar :is(nav,div) { scrollbar-width: thin; }
+.r4-admin .r4-admin-topo h1 { letter-spacing: -.02em; }
+.r4-admin .r4-admin-topo button { border-radius: 999px; }
+.r4-admin .r4-feedback-quatro { grid-template-columns: repeat(4,minmax(0,1fr)); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .r4-admin .r4-feedback-quatro { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.r4-admin :is(a,button,summary):focus:not(:focus-visible) { outline: none; --tw-ring-shadow: 0 0 #0000; }
+@media (prefers-reduced-motion: no-preference) { .r4-admin-topo button:active { transform: scale(.97); } }
+@keyframes r4-perfil-entrada { from { opacity: 0; transform: translateY(25px); } }

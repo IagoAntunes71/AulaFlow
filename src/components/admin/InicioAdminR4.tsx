@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from 'motion/react';
+import { NumeroInicio } from '../portal/InicioMotion';
 import ExportacaoR4 from './ExportacaoR4';
 import AutomacoesWhatsAppR4 from './AutomacoesWhatsAppR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
@@ -25,6 +27,7 @@ const segmentos = [
 function GraficoSemana({ dias }: { dias: NonNullable<ResumoSemana['dias']> }) {
     const maximo = Math.max(1, ...dias.map((dia) => dia.total));
     const temOutros = dias.some(({ total, realizadas, marcadas, desmarcadas }) => total > realizadas + marcadas + desmarcadas);
+    const reduzir = useReducedMotion();
     return <figure className={css.grafico}>
         <figcaption>Aulas por dia</figcaption>
         <div className={css.barras} role="group" aria-label="Distribuição das aulas de segunda a domingo">
@@ -34,10 +37,10 @@ function GraficoSemana({ dias }: { dias: NonNullable<ResumoSemana['dias']> }) {
                 const resumo = diasSemana[i] + ' ' + formatarDataBR(dia.data) + ' · ' + dia.total + ' aulas · ' +
                     segmentos.map(({ id, label }) => label + ' ' + valores[id]).join(' · ');
                 return <div className={css.dia} key={dia.data}>
-                    <div className={css.trilhoDia} role="img" aria-label={resumo} title={resumo}>
+                    <motion.div className={css.trilhoDia} style={{ originY: 1 }} initial={reduzir ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ type: "spring", stiffness: 380, damping: 30 }} role="img" tabIndex={0} aria-label={resumo} title={resumo}>
                         {segmentos.map(({ id }) => valores[id] > 0 && <i key={id} data-cor={id}
                             style={{ height: (valores[id] / maximo * 100) + '%' }} />)}
-                    </div>
+                    </motion.div><span className={css.dica} aria-hidden="true">{resumo}</span>
                     <span aria-hidden="true">{diasSemana[i]}</span>
                 </div>;
             })}
