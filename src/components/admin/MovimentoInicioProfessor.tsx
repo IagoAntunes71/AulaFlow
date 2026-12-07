@@ -27,14 +27,14 @@ export function AlcaGavetaProfessor({ fechar, ocupado }: { fechar: () => void; o
     </motion.button>;
 }
 
-export function ContadorProfessor({ valor }: { valor: number }) {
+export function ContadorProfessor({ valor, formatar = Math.floor }: { valor: number; formatar?: (numero: number) => string | number }) {
     const reduzido = useReducedMotion();
     const atual = useRef(0);
     const [exibido, setExibido] = useState(0);
     useEffect(() => {
         const exibir = (numero: number) => {
             atual.current = numero;
-            setExibido(Math.floor(numero + 0.0001));
+            setExibido(numero);
         };
         if (reduzido) {
             exibir(valor);
@@ -43,5 +43,20 @@ export function ContadorProfessor({ valor }: { valor: number }) {
         const animacao = animate(atual.current, valor, { duration: 0.48, ease: 'easeOut', onUpdate: exibir });
         return () => animacao.stop();
     }, [valor, reduzido]);
-    return <><span className="sr-only">{valor}</span><span aria-hidden="true" className="tabular-nums">{reduzido ? valor : exibido}</span></>;
+    return <><span className="sr-only">{formatar(valor)}</span><span aria-hidden="true" className="tabular-nums">{formatar(reduzido ? valor : exibido)}</span></>;
+}
+
+export function IndicadorProfessor({ id, className }: { id: string; className: string }) {
+    const reduzido = useReducedMotion();
+    return <motion.span aria-hidden="true" layoutId={reduzido ? undefined : id}
+        transition={molaInicio} className={`pointer-events-none absolute inset-0 -z-10 rounded-[inherit] ${className}`} />;
+}
+
+export function useEntradaProfessor(indice = 0) {
+    const reduzido = useReducedMotion();
+    return {
+        initial: reduzido ? false as const : { opacity: 0, y: 10 },
+        animate: { opacity: 1, y: 0 },
+        transition: reduzido ? { duration: 0 } : { ...molaInicio, delay: Math.min(indice, 10) * 0.035 },
+    };
 }

@@ -207,8 +207,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
     .aulaInicio:hover .cartaoAulaInicio {
-        border-color: var(--acento);
-        box-shadow: 0 5px 18px rgb(14 165 233 / .09);
+        border-color: var(--acento); box-shadow: 0 5px 18px rgb(14 165 233 / .09);
     }
 }
 .identidadeAulaInicio, .rodapeAulaInicio { display: flex; align-items: center; gap: 8px; }

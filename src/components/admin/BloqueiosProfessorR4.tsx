@@ -1,5 +1,8 @@
 'use client';
 
+import { motion } from 'motion/react';
+import { IndicadorProfessor, useEntradaProfessor } from './MovimentoInicioProfessor';
+
 import { useRef, useState, type ReactNode, type TouchEvent } from 'react';
 import { Ban, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import { formatarDuracaoLabel } from '@/lib/agenda-status-r4';
@@ -10,7 +13,8 @@ import { ExcluirBloqueioR4, movimentoBloqueio } from './ModalBloqueioR4';
 const entrada = 'motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-[0.98]';
 const acao = `grid min-h-11 cursor-pointer place-items-center gap-1 font-semibold hover:brightness-110 ${movimentoBloqueio}`;
 
-function CardBloqueio({ bloqueio, escuro, aberto, onRevelar, onEditar, onExcluir }: {
+function CardBloqueio({ indice, bloqueio, escuro, aberto, onRevelar, onEditar, onExcluir }: {
+    indice: number;
     bloqueio: BloqueioAdmin; escuro: boolean; aberto: boolean; onRevelar: (valor: boolean) => void;
     onEditar: () => void; onExcluir: () => void;
 }) {
@@ -45,14 +49,15 @@ function CardBloqueio({ bloqueio, escuro, aberto, onRevelar, onEditar, onExcluir
         if (Math.abs(dx) >= 36) onRevelar(dx < 0);
     }
 
-    return <li className="group relative isolate overflow-hidden rounded-2xl transition-shadow duration-200 hover:shadow-md">
+    const entradaCard = useEntradaProfessor(indice);
+    return <motion.li {...entradaCard} className="group relative isolate overflow-hidden rounded-2xl transition-shadow duration-200 hover:shadow-md">
         <div onTouchStart={manual ? (e) => {
             if (e.touches.length === 1) gesto.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, horizontal: false };
         } : undefined} onTouchMove={mover} onTouchEnd={terminar} onTouchCancel={terminar}
             style={{ translate: (arrasto ?? (aberto ? -largura : 0)) + 'px 0' }}
             className={`relative z-10 flex touch-pan-y items-center gap-3 rounded-2xl border p-3 group-hover:border-sky-500/40 sm:p-4 ${
                 escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-white'
-            } ${arrasto === null ? 'motion-safe:transition-[translate,border-color] motion-safe:duration-200 motion-safe:ease-out' : ''}`}>
+            } ${arrasto === null ? 'motion-safe:transition-[translate,border-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(.22,1.18,.36,1)]' : ''}`}>
             <span className={`grid size-10 shrink-0 place-items-center rounded-xl bg-sky-500/15 ${escuro ? 'text-[#38BDF8]' : 'text-sky-700'}`}>
                 <Ban size={19} aria-hidden="true" />
             </span>
@@ -82,7 +87,7 @@ function CardBloqueio({ bloqueio, escuro, aberto, onRevelar, onEditar, onExcluir
                 <span className="grid justify-items-center gap-1"><Trash2 size={17} />Excluir</span>
             </button>
         </div>}
-    </li>;
+    </motion.li>;
 }
 
 export default function BloqueiosProfessorR4({ mes, bloqueios, escuro, carregando, erro, seletorMes,
@@ -115,19 +120,19 @@ export default function BloqueiosProfessorR4({ mes, bloqueios, escuro, carregand
         {seletorMes}
         <div role="group" aria-label="Filtrar bloqueios" className={`grid grid-cols-2 gap-1 rounded-xl border p-1 ${escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-slate-100'}`}>
             {['Próximos / Ativos', 'Anteriores'].map((rotulo, i) => <button key={rotulo} type="button" aria-pressed={anteriores === Boolean(i)}
-                className={`min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] hover:bg-sky-500/10 ${
-                    escuro ? 'aria-pressed:bg-[#38BDF8] aria-pressed:text-[#0B0F19]' : 'aria-pressed:bg-sky-700 aria-pressed:text-white'
-                }`} onClick={() => { setAnteriores(Boolean(i)); setRevelado(null); }}>{rotulo}</button>)}
+                className={`relative isolate min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] hover:bg-sky-500/10 ${
+                    escuro ? 'aria-pressed:text-[#0B0F19]' : 'aria-pressed:text-white'
+                }`} onClick={() => { setAnteriores(Boolean(i)); setRevelado(null); }}>{anteriores === Boolean(i) && <IndicadorProfessor id="bloqueiosProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}</button>)}
         </div>
         {carregando ? <p role="status">Carregando bloqueios.</p> : erro ?
             <p role="alert">{erro} <button type="button" onClick={() => void onAtualizar()} className="cursor-pointer underline">Tentar novamente</button></p> :
-            lista.length > 0 ? <ul className="grid gap-3">{lista.map((bloqueio) => <CardBloqueio
+            lista.length > 0 ? <ul key={String(anteriores)} className="grid gap-3">{lista.map((bloqueio, indice) => <CardBloqueio indice={indice}
                 key={bloqueio.ocorrencia_id ?? bloqueio.id} bloqueio={bloqueio} escuro={escuro} aberto={revelado === bloqueio.id}
                 onRevelar={(valor) => setRevelado(valor ? bloqueio.id : null)}
                 onEditar={() => { setRevelado(null); onEditar(bloqueio); }}
                 onExcluir={() => { setRevelado(null); setExcluindo(bloqueio); }} />)}</ul> :
                 <p className="text-sm">Nenhum bloqueio {anteriores ? 'anterior' : 'ativo ou próximo'} neste mês.</p>}
-        {excluindo && <ExcluirBloqueioR4 bloqueio={excluindo} escuro={escuro}
+        {excluindo && <ExcluirBloqueioR4 gaveta bloqueio={excluindo} escuro={escuro}
             onFechar={() => setExcluindo(null)} onExcluido={onAtualizar} />}
     </section>;
 }

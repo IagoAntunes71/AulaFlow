@@ -1,6 +1,8 @@
 'use client';
 
-import { useId, useRef, useState, type RefObject } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { AlcaGavetaProfessor, classeGavetaProfessor, useEntradaProfessor } from './MovimentoInicioProfessor';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import {
     Bell, ChevronLeft, ChevronRight, CircleHelp, KeyRound, Lightbulb, LogOut,
     MessageCircle, Pencil, Settings, UserRound, type LucideIcon,
@@ -40,7 +42,8 @@ const perguntas = [
 function ItemMenu({ Icone, titulo, texto, onClick, perigo = false }: {
     Icone: LucideIcon; titulo: string; texto?: string; onClick: () => void; perigo?: boolean;
 }) {
-    return <button type="button" onClick={onClick}
+    const reduzido = useReducedMotion();
+    return <motion.button whileTap={reduzido ? undefined : { scale: 0.98 }} type="button" onClick={onClick}
         className={`flex min-h-17 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left hover:bg-sky-500/5 ${movimento}
             ${perigo ? 'text-[var(--perfil-perigo)] hover:bg-rose-500/5' : 'text-[var(--perfil-texto)]'}`}>
         <span className={`grid size-10 shrink-0 place-items-center rounded-full ${perigo ? 'bg-rose-500/10' : 'bg-sky-500/10 text-[var(--perfil-destaque)]'}`}>
@@ -51,7 +54,7 @@ function ItemMenu({ Icone, titulo, texto, onClick, perigo = false }: {
             {texto && <small className="mt-0.5 block text-xs text-[var(--muted)]">{texto}</small>}
         </span>
         <ChevronRight size={17} className="shrink-0 opacity-70" aria-hidden="true" />
-    </button>;
+    </motion.button>;
 }
 
 function AjudaProfessorR4() {
@@ -112,6 +115,17 @@ export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPu
     const [tela, setTela] = useState<Tela>('menu');
     const titulo = useRef<HTMLHeadingElement>(null);
 
+    const gaveta = useRef<HTMLDialogElement>(null);
+    const aberta = tela !== 'menu';
+    const entradaPerfil = useEntradaProfessor();
+    const reduzido = useReducedMotion();
+    useEffect(() => {
+        if (!aberta) return;
+        const elemento = gaveta.current;
+        elemento?.showModal();
+        return () => elemento?.close();
+    }, [aberta]);
+
     function navegar(proxima: Tela) {
         setTela(proxima);
         requestAnimationFrame(() => {
@@ -122,7 +136,7 @@ export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPu
 
     return <section data-perfil-professor aria-labelledby="perfil-professor-titulo" className="mx-auto w-full max-w-xl">
         {tela === 'menu' ? <div key={tela} className={entrada}>
-            <header className="relative isolate pb-6 text-center">
+            <motion.header {...entradaPerfil} className="relative isolate pb-6 text-center">
                 <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-39 rounded-t-3xl rounded-b-[50%_2rem] bg-gradient-to-b from-[var(--perfil-card)] to-[var(--perfil-capa)]" aria-hidden="true" />
                 <h2 id="perfil-professor-titulo" ref={titulo} tabIndex={-1} className="pt-6 text-base font-semibold text-[var(--perfil-destaque)]">{titulos[tela]}</h2>
                 <div className="relative mx-auto mt-15 w-fit">
@@ -132,21 +146,25 @@ export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPu
                             <img src={perfil.foto_url} alt="" className="size-full object-cover" />
                         ) : obterIniciais(perfil.nome)}
                     </span>
-                    <button type="button" onClick={trocarFoto} aria-label="Alterar foto do perfil"
+                    <motion.button whileTap={reduzido ? undefined : { scale: 0.98 }} type="button" onClick={trocarFoto} aria-label="Alterar foto do perfil"
                         className={`absolute right-0 bottom-0 grid size-11 place-items-center rounded-full border-4 border-[var(--perfil-fundo)] bg-[var(--perfil-acao)] text-[var(--perfil-acao-texto)] hover:brightness-110 hover:shadow-md ${movimento}`}>
                         <Pencil size={16} aria-hidden="true" />
-                    </button>
+                    </motion.button>
                 </div>
                 <p className="mt-3 break-words px-3 text-xl font-bold tracking-tight">{perfil.nome}</p>
                 {perfil.email && <p className="mt-1 break-words px-3 text-sm text-[var(--muted)]">{perfil.email}</p>}
-            </header>
+            </motion.header>
             <ul className="divide-y divide-[var(--linha)] rounded-3xl border border-[var(--linha)] bg-[var(--perfil-card)] px-1">
                 {menu.map(({ tela: proxima, Icone, texto }) => <li key={proxima}>
                     <ItemMenu Icone={Icone} titulo={proxima === 'ajuda' ? 'Ajuda' : titulos[proxima]} texto={texto} onClick={() => navegar(proxima)} />
                 </li>)}
                 <li><ItemMenu Icone={LogOut} titulo="Sair" onClick={pedirSaida} perigo /></li>
             </ul>
-        </div> : <div key={tela} className={entrada}>
+        </div> : <dialog ref={gaveta} aria-labelledby="perfil-professor-titulo"
+            onCancel={(evento) => { evento.preventDefault(); navegar('menu'); }}
+            className={`${classeGavetaProfessor} overflow-y-auto border border-[var(--linha)] bg-[var(--perfil-card)] p-5 text-[var(--perfil-texto)] backdrop:bg-black/55`}>
+            <AlcaGavetaProfessor fechar={() => navegar('menu')} ocupado={false} />
+            <div key={tela} className={entrada}>
             <header className="mb-6 flex min-h-13 items-center gap-3 border-b border-[var(--linha)] pb-2">
                 <button type="button" onClick={() => navegar(tela === 'notificacoes' || tela === 'senha' ? 'configuracoes' : 'menu')}
                     aria-label="Voltar" className={`grid size-11 shrink-0 place-items-center rounded-full bg-[var(--perfil-card)] text-[var(--perfil-destaque)] hover:brightness-110 ${movimento}`}>
@@ -162,7 +180,8 @@ export default function PerfilProfessorR4({ perfil, onSalvo, trocarFoto, abrirPu
             {tela === 'notificacoes' && <PreferenciasProfessorR4 abrirPush={abrirPush} />}
             {tela === 'senha' && <SenhaProfessorR4 />}
             {tela === 'ajuda' && <AjudaProfessorR4 />}
-        </div>}
+            </div>
+        </dialog>}
     </section>;
 }
 
@@ -191,7 +210,7 @@ export function ConfirmarSaidaProfessorR4({ dialogo, sair }: {
         className="fixed inset-x-0 top-auto bottom-0 mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-[var(--linha)] bg-[var(--perfil-card)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--perfil-texto)] shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-sm motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:ease-out motion-safe:starting:open:translate-y-6 motion-safe:starting:open:opacity-0"
         onCancel={(evento) => { if (ocupado) evento.preventDefault(); }}
         onClose={() => setErro('')}>
-        <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-[var(--linha)]" aria-hidden="true" />
+        <AlcaGavetaProfessor fechar={() => dialogo.current?.close()} ocupado={ocupado} />
         <span className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-rose-500/10 text-[var(--perfil-perigo)]">
             <LogOut size={20} aria-hidden="true" />
         </span>

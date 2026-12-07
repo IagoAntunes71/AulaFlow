@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { molaInicio } from './MovimentoInicioProfessor';
+import { ContadorProfessor, IndicadorProfessor, molaInicio } from './MovimentoInicioProfessor';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Ban, BookOpen, CalendarDays, Camera, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleDollarSign, Clock3, Eye, EyeOff, Home, LogOut, MessageSquareText, Moon, Plus, Sun, UserRound } from 'lucide-react';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
@@ -402,7 +402,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                         <div>
                             <h3 className={`text-sm font-semibold ${textoSecundarioValores}`}>Total do mês</h3>
                             <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums sm:text-4xl">
-                                {somasMes ? formatarRepasse(somasMes.repasseApurado + somasMes.repassePrevisto) : '—'}
+                                {somasMes ? ocultarValores ? 'R$ •••••' : <ContadorProfessor valor={somasMes.repasseApurado + somasMes.repassePrevisto} formatar={real.format} /> : '—'}
                             </p>
                         </div>
                         <button type="button" aria-label={ocultarValores ? 'Exibir valores' : 'Ocultar valores'}
@@ -423,7 +423,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                                 <Icone size={15} aria-hidden="true" />{titulo}
                             </dt>
                             <dd className="mt-1 text-sm font-bold break-words tabular-nums sm:text-xl">
-                                {valor === undefined ? '—' : formatarRepasse(valor)}
+                                {valor === undefined ? '—' : ocultarValores ? 'R$ •••••' : <ContadorProfessor valor={valor} formatar={real.format} />}
                             </dd>
                         </div>)}
                     </dl>
@@ -434,14 +434,14 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                     <div role="group" aria-label="Filtrar valores por aula" className="flex flex-wrap gap-2">
                         {([
                             ['todas', 'Todas'], ['apuradas', 'Apuradas'], ['previstas', 'Previstas'],
-                        ] as const).map(([filtro, rotulo]) => <button key={filtro} type="button" aria-pressed={filtroRepasse === filtro}
+                        ] as const).map(([filtro, rotulo]) => <motion.button whileTap={toqueInicio} key={filtro} type="button" aria-pressed={filtroRepasse === filtro}
                             onClick={() => { if (filtroRepasse !== filtro) { setFiltroRepasse(filtro); setOffset(0); } }}
-                            className={`min-h-10 cursor-pointer rounded-full border px-3.5 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${
+                            className={`relative isolate min-h-10 cursor-pointer rounded-full border px-3.5 text-sm font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${
                                 filtroRepasse === filtro
-                                    ? escuro ? 'border-sky-400 bg-[#38BDF8] text-[#0B0F19]' : 'border-sky-700 bg-sky-700 text-white'
+                                    ? escuro ? 'border-sky-400 text-[#0B0F19]' : 'border-sky-700 text-white'
                                     : escuro ? 'border-slate-700 bg-[#151E32] text-slate-200 hover:border-sky-500/40'
                                         : 'border-slate-200 bg-white text-slate-700 hover:border-sky-500/40'
-                            }`}>{rotulo}</button>)}
+                            }`}>{filtroRepasse === filtro && <IndicadorProfessor id="repasseProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}</motion.button>)}
                     </div>
 
                     {!repasses ? <p role="status" className={textoSecundarioValores}>Carregando valores.</p> : repasses.erro ?
@@ -449,9 +449,9 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                             <button type="button" className={`underline ${movimento}`} onClick={() => setRevisao((valor) => valor + 1)}>Tentar novamente</button>
                         </p> : repasses.dados && <>
                             {repasses.dados.resultados.length ? <ul className="grid gap-2.5">
-                                {repasses.dados.resultados.map((item) => {
+                                {repasses.dados.resultados.map((item, indice) => {
                                     const cor = item.previsao ? tomPrevisto : tomApurado;
-                                    return <li key={item.id} className={`relative flex min-w-0 items-start gap-2.5 overflow-hidden rounded-xl border py-3 pl-3.5 pr-3 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none sm:gap-3 sm:p-4 ${
+                                    return <motion.li key={item.id} initial={reduzido ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...transicaoInicio, delay: reduzido ? 0 : Math.min(indice, 10) * 0.035 }} whileTap={reduzido ? undefined : { scale: 0.98 }} className={`relative flex min-w-0 items-start gap-2.5 overflow-hidden rounded-xl border py-3 pl-3.5 pr-3 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-sky-500/40 hover:shadow-md active:scale-[0.98] motion-reduce:transition-none sm:gap-3 sm:p-4 ${
                                         escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-white'
                                     }`}>
                                         <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${item.previsao ? 'bg-[#38BDF8]' : 'bg-emerald-500'}`} />
@@ -469,7 +469,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                                                 <span aria-hidden="true">•</span> {item.previsao ? 'Previsto' : 'Apurado'}
                                             </span>
                                         </div>
-                                    </li>;
+                                    </motion.li>;
                                 })}
                             </ul> : <p className={textoSecundarioValores}>{filtroRepasse === 'todas' ? 'Nenhum lançamento neste mês.' : 'Nenhum lançamento para este filtro.'}</p>}
                             {(offset > 0 || repasses.dados.temMais) && <div className={css.paginacao}>
@@ -491,20 +491,17 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
             <div role="group" aria-label="Filtrar feedbacks" className={`relative isolate grid grid-cols-2 rounded-xl border p-1 ${
                 escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-slate-100'
             }`}>
-                <span aria-hidden="true" className={`pointer-events-none absolute inset-y-1 left-1 -z-10 w-[calc(50%-0.25rem)] rounded-lg
-                    motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out
-                    ${filtroFeedback === 'feitos' ? 'translate-x-full' : ''} ${escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'}`} />
                 {([
                     ['faltam', 'Faltam'], ['feitos', 'Feitos'],
-                ] as const).map(([filtro, rotulo]) => <button key={filtro} type="button" aria-pressed={filtroFeedback === filtro}
+                ] as const).map(([filtro, rotulo]) => <motion.button whileTap={toqueInicio} key={filtro} type="button" aria-pressed={filtroFeedback === filtro}
                     onClick={() => selecionarFiltroFeedback(filtro)}
-                    className={`min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold transition-colors duration-200 ease-in-out
+                    className={`relative isolate min-h-11 cursor-pointer rounded-lg px-2 text-sm font-semibold transition-colors duration-200 ease-in-out
                         motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2
                         ${filtroFeedback === filtro
                         ? escuro ? 'text-[#0B0F19] focus-visible:outline-slate-900' : 'text-white focus-visible:outline-white'
                         : escuro ? 'text-slate-300 hover:text-sky-300 focus-visible:outline-sky-400' : 'text-slate-700 hover:text-sky-800 focus-visible:outline-sky-700'}`}>
-                    {rotulo}{!carregando && !erro && ` (${aulasDeFeedback[filtro].length})`}
-                </button>)}
+                    {filtroFeedback === filtro && <IndicadorProfessor id="feedbackProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}{!carregando && !erro && <> (<ContadorProfessor valor={aulasDeFeedback[filtro].length} />)</>}
+                </motion.button>)}
             </div>
             {carregando ? <p role="status">Carregando aulas.</p> : erro ?
                 <p role="alert">{erro}{' '}
@@ -512,7 +509,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                         Tentar novamente
                     </button>
                 </p> : aulasDeFeedback[filtroFeedback].length ? <ul key={filtroFeedback} className={`grid gap-3 ${entradaSecao}`}>
-                    {aulasDeFeedback[filtroFeedback].map((aula) => <CardFeedbackProfessorR4 key={aula.id}
+                    {aulasDeFeedback[filtroFeedback].map((aula, indice) => <CardFeedbackProfessorR4 indice={indice} key={aula.id}
                         aula={aula} escuro={escuro} revelado={acaoFeedbackAberta === aula.id}
                         onRevelar={(revelar) => setAcaoFeedbackAberta(revelar ? aula.id : null)}
                         onAbrir={() => {
@@ -536,19 +533,20 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
         <nav aria-label="Navegação do professor" className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--linha)] bg-[var(--r4-painel)] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_22px_rgba(0,0,0,0.09)]">
             <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-[max(0.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] py-1.5">
                 {abas.map(({ id, rotulo, Icone }) => <li key={id}>
-                    <button type="button" onClick={() => abrirAba(id)} aria-current={aba === id ? 'page' : undefined}
-                        className={`mx-auto flex min-h-12 w-full min-w-0 max-w-24 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[11px] leading-tight whitespace-nowrap font-semibold text-[var(--muted)] hover:bg-[var(--suave)] aria-[current=page]:bg-[var(--r4-botao)] aria-[current=page]:text-[var(--r4-botao-texto)] ${movimento}`}>
+                    <motion.button whileTap={reduzido ? undefined : { scale: 0.92 }} type="button" onClick={() => abrirAba(id)} aria-current={aba === id ? 'page' : undefined}
+                        className={`relative isolate mx-auto flex min-h-12 w-full min-w-0 max-w-24 flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1.5 text-[11px] leading-tight whitespace-nowrap font-semibold text-[var(--muted)] hover:bg-[var(--suave)] aria-[current=page]:text-[var(--r4-botao-texto)] ${movimento}`}>
+                        {aba === id && <IndicadorProfessor id="professorBottomNavActive" className="bg-[var(--r4-botao)]" />}
                         <Icone size={20} aria-hidden="true" />
                         {rotulo}
-                    </button>
+                    </motion.button>
                 </li>)}
             </ul>
         </nav>
         {(diaBloqueio || bloqueioEditando) && perfil.professor_id && <ModalBloqueioR4
-            gaveta={aba === 'inicio'} escuro={escuro} professorIdInicial={perfil.professor_id} professorNome={perfil.nome}
+            gaveta escuro={escuro} professorIdInicial={perfil.professor_id} professorNome={perfil.nome}
             dataInicial={diaBloqueio ?? bloqueioEditando?.data ?? hoje} bloqueio={bloqueioEditando ?? undefined}
             onFechar={() => { setDiaBloqueio(null); setBloqueioEditando(null); }} onSalvo={atualizarBloqueio} />}
-        <ModalDetalhesAulaR4 gaveta={aba === 'inicio'} aula={selecionada?.aula ?? null} iniciarNoFeedback={selecionada?.iniciarNoFeedback} roleUsuario="professor" unidades={unidades} professores={professores}
+        <ModalDetalhesAulaR4 gaveta aula={selecionada?.aula ?? null} iniciarNoFeedback={selecionada?.iniciarNoFeedback} roleUsuario="professor" unidades={unidades} professores={professores}
             alunos={alunos} escuro={escuro} onFecharAction={() => setSelecionada(null)} onAtualizadoAction={atualizarTudo} />
     </main>;
 }

@@ -202,8 +202,8 @@ export default function ModalBloqueioR4({ escuro, professorIdInicial, professorN
     </DialogoBloqueio>;
 }
 
-export function ExcluirBloqueioR4({ bloqueio, escuro, onFechar, onExcluido }: {
-    bloqueio: BloqueioAdmin; escuro: boolean; onFechar: () => void; onExcluido: () => void | Promise<void>;
+export function ExcluirBloqueioR4({ gaveta, bloqueio, escuro, onFechar, onExcluido }: {
+    gaveta?: boolean; bloqueio: BloqueioAdmin; escuro: boolean; onFechar: () => void; onExcluido: () => void | Promise<void>;
 }) {
     const [ocupado, setOcupado] = useState(false);
     const [erro, setErro] = useState('');
@@ -225,7 +225,7 @@ export function ExcluirBloqueioR4({ bloqueio, escuro, onFechar, onExcluido }: {
         onFechar();
         await onExcluido();
     }
-    return <DialogoBloqueio escuro={escuro} titulo="Excluir bloqueio?" ocupado={ocupado} onFechar={onFechar}>
+    return <DialogoBloqueio gaveta={gaveta} escuro={escuro} titulo="Excluir bloqueio?" ocupado={ocupado} onFechar={onFechar}>
         <p className="mb-4 text-sm">O bloqueio <strong>{bloqueio.motivo || 'Indisponível'}</strong> será removido desta data.</p>
         {erro && <p className="mb-3 text-sm text-rose-500" role="alert">{erro}</p>}
         <div className="grid grid-cols-2 gap-2">

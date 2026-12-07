@@ -1,5 +1,8 @@
 'use client';
 
+import { motion } from 'motion/react';
+import { useEntradaProfessor } from './MovimentoInicioProfessor';
+
 import { useRef, useState, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, MessageSquareText } from 'lucide-react';
 import { formatarDataBR, obterIniciais, type AgendamentoAdmin } from './types';
@@ -7,7 +10,8 @@ import { formatarDataBR, obterIniciais, type AgendamentoAdmin } from './types';
 const larguraAcao = 68;
 const movimento = 'transition-all duration-150 ease-out motion-safe:active:scale-[0.98] motion-reduce:transition-none';
 
-export default function CardFeedbackProfessorR4({ aula, escuro, revelado, onRevelar, onAbrir }: {
+export default function CardFeedbackProfessorR4({ indice, aula, escuro, revelado, onRevelar, onAbrir }: {
+    indice: number;
     aula: AgendamentoAdmin;
     escuro: boolean;
     revelado: boolean;
@@ -67,7 +71,8 @@ export default function CardFeedbackProfessorR4({ aula, escuro, revelado, onReve
         }
     }
 
-    return <li className="group relative isolate overflow-hidden rounded-2xl motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 hover:shadow-md"
+    const entradaCard = useEntradaProfessor(indice);
+    return <motion.li {...entradaCard} className="group relative isolate overflow-hidden rounded-2xl motion-safe:transition-all motion-safe:duration-200 motion-safe:ease-out motion-safe:hover:-translate-y-0.5 hover:shadow-md"
         onKeyDown={(e) => {
             if (e.key === 'Escape' && revelado) {
                 e.preventDefault();
@@ -77,7 +82,7 @@ export default function CardFeedbackProfessorR4({ aula, escuro, revelado, onReve
         }}>
         <div className={`relative z-10 flex items-stretch rounded-2xl border group-hover:border-sky-500/40 ${
             escuro ? 'border-slate-700 bg-[#151E32]' : 'border-slate-200 bg-white'
-        } ${arrasto === null ? 'motion-safe:transition-[translate,border-color] motion-safe:duration-200 motion-safe:ease-out' : ''}`}
+        } ${arrasto === null ? 'motion-safe:transition-[translate,border-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(.22,1.18,.36,1)]' : ''}`}
             style={{ translate: (arrasto ?? (revelado ? -larguraAcao : 0)) + 'px 0' }}>
             <button type="button" onPointerDown={iniciar} onPointerMove={mover} onPointerUp={finalizar}
                 onPointerCancel={finalizar} onLostPointerCapture={finalizar}
@@ -128,5 +133,5 @@ export default function CardFeedbackProfessorR4({ aula, escuro, revelado, onReve
             className={`absolute inset-y-0 right-0 grid place-items-center rounded-r-2xl pl-1 enabled:cursor-pointer enabled:hover:brightness-110 enabled:hover:shadow-md focus-visible:outline-2 focus-visible:-outline-offset-4 ${botaoAzul} ${movimento}`}>
             <MessageSquareText size={22} aria-hidden="true" />
         </button>
-    </li>;
+    </motion.li>;
 }
