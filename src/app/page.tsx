@@ -40,7 +40,7 @@ import {
   X,
 } from 'lucide-react';
 import PushAlunoPortal, { desligarPushAluno } from "@/components/portal/PushAlunoPortal";
-import { acaoPortal, CalendarioPortal, FolhaPortal, NavegacaoPortal, type AbaPortal } from '@/components/portal/NavegacaoPortal';
+import { IconeTemaPortal, acaoPortal, CalendarioPortal, FolhaPortal, NavegacaoPortal, type AbaPortal } from '@/components/portal/NavegacaoPortal';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { SlotAula } from '@/lib/horarios-reforco';
 import {
@@ -2059,20 +2059,20 @@ export default function PaginaAgendamentoReforco() {
   }
 
   return (
-      <main data-tema={tema} className={`r4-portal min-h-screen [--r4-portal-area-inferior:env(safe-area-inset-bottom,0px)] [@media(pointer:coarse)]:[--r4-portal-area-inferior:max(24px,env(safe-area-inset-bottom,0px))] transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
+      <main data-tema={tema} className={`r4-portal portal-editorial min-h-screen [--r4-portal-area-inferior:env(safe-area-inset-bottom,0px)] [@media(pointer:coarse)]:[--r4-portal-area-inferior:max(24px,env(safe-area-inset-bottom,0px))] transition-colors ${clsBg}`} style={variaveisCoresR4(paleta[escuro ? 'escuro' : 'claro'])}>
         {dialogoNome}
         <InstalacaoPwaR4 app="portal" />
         <header className="mx-auto grid max-w-5xl gap-3 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-2xl font-bold">Olá, <span className={escuro ? 'text-[#38BDF8]' : 'text-sky-700'}>{responsavelConfirmado.trim().split(/\s+/)[0] || 'Responsável'}</span></h1>
+            <h1 className="text-2xl font-bold">Olá, <span className={escuro ? 'text-[#38BDF8]' : 'text-[var(--editorial-accent)]'}>{responsavelConfirmado.trim().split(/\s+/)[0] || 'Responsável'}</span></h1>
             <button type="button" aria-haspopup="dialog" aria-expanded={seletorFilhosAberto}
-                className={acaoPortal + ' flex min-w-0 items-center gap-1 rounded-full px-2.5 text-xs'}
+                className={acaoPortal + ' flex min-w-0 items-center gap-1 rounded-full px-2.5 text-xs portal-aluno-pilula'}
                 onClick={() => setSeletorFilhosAberto(true)}>
-              <span className="truncate">{alunoAtivo?.nome_aluno || 'Alunos'}</span><ChevronDown size={14} className="shrink-0" />
+              <span aria-hidden="true" className="portal-aluno-avatar">{(alunoAtivo?.nome_aluno || "Alunos").trim().split(/\s+/).slice(0, 2).map((nome) => nome[0]).join("").toUpperCase()}</span><span className="truncate">{alunoAtivo?.nome_aluno || 'Alunos'}</span><ChevronDown size={14} className={`shrink-0 motion-safe:transition-transform ${seletorFilhosAberto ? "rotate-180" : ""}`} />
             </button>
             <div className="flex gap-2">
               <button type="button" className={acaoPortal} onClick={alternarTema} aria-label={escuro ? 'Tema claro' : 'Tema escuro'}>
-                {escuro ? <Sun size={17} /> : <Moon size={17} />}
+                <IconeTemaPortal escuro={escuro} />
               </button>
               <PushAlunoPortal key={telefoneConfirmado} conta={telefoneConfirmado} preferencias={preferencias} escuro={escuro}
                 mostrarControle={abaPortal === 'perfil' && perfilTela === 'avisos'}
@@ -2895,7 +2895,7 @@ export default function PaginaAgendamentoReforco() {
 
         {aulaDetalhes && <DetalhesAulaPortal aula={aulaDetalhes} escuro={escuro} fechar={() => setAulaDetalhes(null)} />}
 
-        {seletorFilhosAberto && <FolhaPortal titulo="Escolher aluno" fechar={() => setSeletorFilhosAberto(false)}>
+        {seletorFilhosAberto && <FolhaPortal editorial titulo="Escolher aluno" fechar={() => setSeletorFilhosAberto(false)}>
           <div className="grid gap-2">
             {alunos.map((aluno) => <button key={aluno.id} type="button" aria-pressed={aluno.id === alunoSelecionadoId}
                 className={acaoPortal + ' grid gap-0.5 text-left aria-pressed:border-sky-500 aria-pressed:bg-sky-500/10'}

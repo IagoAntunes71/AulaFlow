@@ -1,4 +1,6 @@
 'use client';
+import { motion, useReducedMotion } from 'motion/react';
+import { Moon, Sun } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Home, MessageSquareText, UserRound, Wallet } from 'lucide-react';
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -6,15 +8,29 @@ import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 export type AbaPortal = 'inicio' | 'agenda' | 'carteira' | 'feedbacks' | 'perfil';
 export const acaoPortal = 'min-h-11 rounded-xl border border-slate-500/30 px-3 py-2 text-sm font-semibold cursor-pointer transition-all duration-150 ease-out active:scale-[0.98] hover:border-sky-500/60 hover:shadow-md';
 
-export function NavegacaoPortal({ aba, mudar, escuro }: { aba: AbaPortal; mudar: (aba: AbaPortal) => void; escuro: boolean }) {
+const mola = { type: 'spring', stiffness: 380, damping: 30 } as const;
+
+export function IconeTemaPortal({ escuro }: { escuro: boolean }) {
+    const reduzido = useReducedMotion();
+    const Icone = escuro ? Sun : Moon;
+    return <motion.span className="inline-flex" key={String(escuro)}
+        initial={reduzido ? false : { rotate: -35, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} transition={mola}>
+        <Icone size={17} aria-hidden="true" />
+    </motion.span>;
+}
+
+export function NavegacaoPortal({ aba, mudar }: { aba: AbaPortal; mudar: (aba: AbaPortal) => void; escuro: boolean }) {
+    const reduzido = useReducedMotion();
     const abas = [['inicio', 'Início', Home], ['agenda', 'Agenda', CalendarDays], ['carteira', 'Carteira', Wallet], ['feedbacks', 'Feedbacks', MessageSquareText], ['perfil', 'Perfil', UserRound]] as const;
-    return <nav aria-label="Navegação do Portal do Aluno" className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-500/30 shadow-lg ${escuro ? 'bg-[#151E32]' : 'bg-white'}`}
-        style={{ paddingBottom: 'var(--r4-portal-area-inferior, env(safe-area-inset-bottom, 0px))' }}>
-        <ul className="mx-auto grid max-w-lg grid-cols-5 gap-1 px-2 py-1.5">
-            {abas.map(([id, rotulo, Icone]) => <li key={id}><button type="button" aria-current={aba === id ? 'page' : undefined}
-                onClick={() => mudar(id)} className={`flex min-h-12 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-full text-xs font-semibold transition-colors duration-200 ease-in-out active:scale-[0.98] ${aba === id ? escuro ? 'bg-[#38BDF8] text-[#0B0F19]' : 'bg-sky-700 text-white' : 'hover:bg-sky-500/10'}`}>
+    return <nav aria-label="Navegação do Portal do Aluno" className="portal-dock fixed inset-x-3 z-40 mx-auto max-w-lg rounded-[24px] border p-1.5">
+        <ul className="grid grid-cols-5 gap-0.5">
+            {abas.map(([id, rotulo, Icone]) => <li key={id}><motion.button type="button" aria-current={aba === id ? 'page' : undefined}
+                whileTap={reduzido ? undefined : { scale: 0.94 }} onClick={() => mudar(id)}
+                className="relative isolate flex min-h-12 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-[18px] text-[clamp(9px,2.8vw,12px)] font-semibold">
+                {aba === id && <motion.span aria-hidden="true" layoutId={reduzido ? undefined : 'portalDockAtiva'} transition={mola}
+                    className="portal-dock-ativa absolute inset-0 -z-10 rounded-[inherit]" />}
                 <Icone size={19} aria-hidden="true" />{rotulo}
-            </button></li>)}
+            </motion.button></li>)}
         </ul>
     </nav>;
 }
@@ -101,9 +117,16 @@ export function CalendarioPortal({ dia, selecionar, aulas, escuro }: {
     </section>;
 }
 
-export function FolhaPortal({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
-    return <dialog aria-label={titulo} ref={(el) => { if (el && !el.open) el.showModal(); }} onCancel={(e) => { e.preventDefault(); fechar(); }}
+export function FolhaPortal({ titulo, fechar, children, editorial }: { titulo: string; fechar: () => void; children: ReactNode; editorial?: boolean }) {
+    const reduzido = useReducedMotion();
+    return <dialog data-editorial={editorial || undefined} aria-label={titulo} ref={(el) => { if (el && !el.open) el.showModal(); }} onCancel={(e) => { e.preventDefault(); fechar(); }}
         className="r4-painel fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-lg overflow-auto rounded-t-3xl border p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop:bg-black/60 motion-safe:transition-[opacity,translate] motion-safe:duration-200 motion-safe:starting:open:translate-y-6 motion-safe:starting:open:opacity-0">
+        {editorial && <motion.button type="button" aria-label="Fechar seleção de aluno" onClick={fechar}
+            className="grid min-h-8 w-full touch-none place-items-center" drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }} dragElastic={reduzido ? 0 : 0.25} dragMomentum={false}
+            onDragEnd={(_, info) => { if (info.offset.y > 50) fechar(); }}>
+            <span className="h-1 w-10 rounded-full bg-current opacity-35" />
+        </motion.button>}
         <header className="mb-4 flex items-center justify-between gap-2"><h2 className="font-bold">{titulo}</h2>
             <button type="button" className={acaoPortal} onClick={fechar}>Fechar</button>
         </header>
