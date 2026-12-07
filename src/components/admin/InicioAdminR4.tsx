@@ -133,7 +133,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                     const personalizado = layout?.layout[id];
                     const href = destino(id, enderecoMapa(hoje, unidade.id));
                     const nome = unidade.id === 'todas' ? textoR4(unidade.nome) : unidade.nome;
-                    return href && <Link className={css.card} data-destaque={unidade.id === 'todas'} key={id} href={href}
+                    return href && <Link className={css.card} key={id} href={href}
                         target={personalizado?.modulo ? undefined : '_blank'} rel={personalizado?.modulo ? undefined : 'noopener'}
                         {...layout?.item(id, 'unidades', nome)}>
                         <span className={css.icones}><IconeLayoutR4 icone={personalizado?.icone} fallback={<Building2 size={22} />} />
@@ -155,10 +155,14 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                 const id = 'atalho_' + item.id;
                 const personalizado = layout?.layout[id];
                 const href = destino(id, enderecoAdmin(item.id));
-                return href && <Link className={css.card} data-destaque={item.id === 'agendamentos'} key={id} href={href}
+                return href && <Link className={css.card} key={id} href={href}
                     {...layout?.item(id, 'atalhos', item.rotulo)}>
                     <span className={css.icones}><IconeLayoutR4 icone={personalizado?.icone} fallback={item.icone} /><ArrowRight size={15} /></span>
-                    <strong><TextoLayoutR4 id={id} campo="titulo" texto={textoR4(item.rotulo)} /></strong>
+                    <strong>
+                        {item.id === 'agendamentos'
+                            ? textoR4(item.rotulo)
+                            : <TextoLayoutR4 id={id} campo="titulo" texto={textoR4(item.rotulo)} />}
+                    </strong>
                     <small><TextoLayoutR4 id={id} campo="descricao" texto={personalizado?.modulo ? 'Abrir módulo' : textoR4(item.subtitulo)} /></small>
                 </Link>;
             })}
