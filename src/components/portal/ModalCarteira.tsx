@@ -2,7 +2,8 @@
 
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Calendar, CircleCheck, Clock, X } from 'lucide-react';
+import { NumeroInicio } from './InicioMotion';
+import { Atom, BookOpen, Calculator, Microscope, Calendar, CircleCheck, Clock, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { descontoPosPago } from '@/utils/descontoPosPago';
 import { acaoPortal } from './NavegacaoPortal';
@@ -26,6 +27,7 @@ export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocu
     useEffect(() => {
         const el = ref.current;
         el?.showModal();
+        el?.focus({ preventScroll: true });
         el?.getBoundingClientRect();
         const quadro = requestAnimationFrame(() => abrir(true));
         return () => { cancelAnimationFrame(quadro); if (timer.current) clearTimeout(timer.current); el?.close(); };
@@ -35,10 +37,10 @@ export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocu
         abrir(false);
         timer.current = setTimeout(fechar, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300);
     }
-    return <dialog ref={ref} aria-label={titulo}
+    return <dialog ref={ref} tabIndex={-1} aria-label={titulo}
         onCancel={(e) => { e.preventDefault(); sair(); }}
         onClick={(e) => { if (e.target === e.currentTarget) sair(); }}
-        className={`fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-slate-500/30 p-0 shadow-2xl transition-[translate,opacity] duration-300 motion-reduce:transition-none backdrop:bg-black/60 backdrop:backdrop-blur-[16px] ${aberto ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'} ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'}`}>
+        className={`outline-none fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-slate-500/30 p-0 shadow-2xl transition-[translate,opacity] duration-300 motion-reduce:transition-none backdrop:bg-black/60 backdrop:backdrop-blur-[16px] ${aberto ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'} ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'}`}>
         <div className="grid gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             <motion.button type="button" aria-label="Fechar gaveta" disabled={ocupado} onClick={sair}
                 drag={ocupado ? false : 'y'} dragConstraints={{ top: 0, bottom: 0 }}
@@ -78,6 +80,7 @@ export function DetalhesCarteira({ aula, escuro, fechar, formatar }: { aula: Aul
 }
 
 export function PendenciasCarteira({ aulas, mes, escuro, fechar }: { aulas: Aula[]; mes: string; escuro: boolean; fechar: () => void }) {
+    const reduzirLista = useReducedMotion();
     const [pix, setPix] = useState<{ id: string; brCode: string } | null>(null);
     const [erro, setErro] = useState('');
     const [gerando, setGerando] = useState(false);
@@ -120,10 +123,30 @@ export function PendenciasCarteira({ aulas, mes, escuro, fechar }: { aulas: Aula
                 {whats && <a className={acaoPortal + ' text-center'} target="_blank" rel="noopener noreferrer" href={`https://wa.me/${whats}?text=${encodeURIComponent('Olá! Segue o comprovante do Pix de ' + dinheiro(total) + ' das pendências. Código: ' + pix.id)}`}>Enviar comprovante pelo WhatsApp</a>}
             </> : <p>Pix de teste. Nenhuma cobrança foi emitida.</p>}
         </> : aulas.length ? <>
-            <ul className="divide-y divide-slate-500/25 rounded-xl border border-slate-500/25 px-3">{aulas.map((aula) => <li key={aula.id} className="grid gap-1 py-3 text-sm">
-                <strong>{aula.materia} · {dinheiro(Number(aula.pendente_centavos))}</strong>
-                <span>{aula.aluno_nome} · {dataAula(aula.data)} · {estados[aula.status] || aula.status}</span>
-            </li>)}</ul>
+            <div className="rounded-2xl border border-sky-500/20 bg-sky-500/8 p-4">
+                <p className="text-sm">Total pendente</p>
+                <strong className="text-2xl"><NumeroInicio valor={total} formatar={dinheiro} /></strong>
+                <p className="text-sm"><NumeroInicio valor={aulas.length} /> {aulas.length === 1 ? 'aula pendente' : 'aulas pendentes'}</p>
+            </div>
+            <motion.ul initial={reduzirLista ? false : 'oculto'} animate="visivel"
+                variants={{ visivel: { transition: { staggerChildren: 0.03 } } }} className="grid gap-2">
+                {aulas.map(aula => {
+                    const materia = aula.materia.toLowerCase();
+                    const Icone = materia.includes('matem') ? Calculator : materia.includes('física') ? Atom : /ciências|biologia/.test(materia) ? Microscope : BookOpen;
+                    const cor = ({ realizado: 'bg-emerald-500/15', concluido: 'bg-emerald-500/15', confirmado: 'bg-blue-500/15',
+                        agendado: 'bg-sky-500/10', desmarcado_com_cobranca: 'bg-rose-500/15' } as Record<string, string>)[aula.status] || 'bg-slate-500/10';
+                    return <motion.li key={aula.id} variants={{ oculto: { opacity: 0, y: 6 }, visivel: { opacity: 1, y: 0 } }}
+                        className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 rounded-xl border border-slate-500/20 p-3 text-sm">
+                        <span className="rounded-lg bg-sky-500/10 p-2"><Icone size={17} aria-hidden="true" /></span>
+                        <div className="min-w-0"><strong>{aula.materia}</strong>
+                            <p className="text-xs tabular-nums">{dataAula(aula.data)}</p>
+                            {aula.aluno_nome && <span className="block truncate whitespace-nowrap text-xs opacity-80">{aula.aluno_nome}</span>}
+                            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs ${cor}`}>{estados[aula.status] || aula.status}</span>
+                        </div>
+                        <strong className="whitespace-nowrap tabular-nums">{dinheiro(Number(aula.pendente_centavos))}</strong>
+                    </motion.li>;
+                })}
+            </motion.ul>
             <p className="text-sm">Subtotal: {dinheiro(subtotal)}</p>
             {percentual > 0 && <span className="w-fit rounded-full bg-sky-500/15 px-2 py-1 text-xs font-semibold">Desconto pacote {percentual}%</span>}
             <strong>Total: {dinheiro(total)}</strong>

@@ -231,3 +231,10 @@ body {
   background: currentColor;
 }
 .portal-editorial[data-tema="escuro"] .inicio-disponivel { color: #6ee7b7; }
+
+/* Pointer focus must not leave a decorative ring on controls. */
+:is(button, a, summary, [role="button"]):focus:not(:focus-visible) {
+  outline: none;
+  --tw-ring-shadow: 0 0 #0000;
+}
+dialog[tabindex="-1"]:focus { outline: none; }

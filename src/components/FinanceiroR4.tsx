@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useEffect, useState, type FormEvent } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Plus, QrCode, Wallet, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ReceiptText, Clock3, RotateCcw, ChevronLeft, ChevronRight, Plus, QrCode, Wallet, X } from 'lucide-react';
 import HistoricoPix from './portal/HistoricoPix';
 import AvisosCoordenacaoR4 from './AvisosCoordenacaoR4';
 import LaunchPackageModal from './LaunchPackageModal';
@@ -44,6 +44,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const reduzido = useReducedMotion();
     const direcaoMes = useRef(1);
     const toqueCarteira = reduzido ? undefined : { scale: 0.97 };
+    const [extratoAberto, mostrarExtrato] = useState(false);
     const [mes, setMes] = useState(() => hoje().slice(0, 7));
     const [busca, setBusca] = useState('');
     const [alunos, setAlunos] = useState<Aluno[]>([]);
@@ -277,7 +278,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             </button>}
                         </section>
                         <section className="space-y-2"><h3 className="font-semibold">Cobranças e solicitações Pix</h3>
-                            {!dados.cobrancas.length && <p className="text-sm">Nenhuma cobrança nesta competência.</p>}
+                            {!dados.cobrancas.length && <p className="flex items-center gap-3 rounded-xl border border-dashed border-slate-500/25 bg-sky-500/5 p-4 text-sm"><ReceiptText size={19} strokeWidth={1.5} aria-hidden="true" />Nenhuma cobrança nesta competência.</p>}
                             {dados.chavePix && <p className="break-all rounded-lg bg-sky-500/10 p-2 text-sm"><strong>Chave Pix</strong> {dados.chavePix}</p>}
                             {dados.cobrancas.map((c) => <div key={c.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-500/25 p-3 text-sm">
                                 <strong>{rotulos[c.modelo]} #{c.id}</strong>
@@ -289,13 +290,44 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                 </>}
                             </div>)}
                         </section>
-                        <details className="rounded-xl border border-slate-500/25 p-3">
+                        {embutido ? <section className="rounded-xl border border-slate-500/25">
+                            <button type="button" aria-expanded={extratoAberto} onClick={() => mostrarExtrato(!extratoAberto)}
+                                className="flex min-h-12 w-full items-center gap-2 px-3 text-left text-sm font-semibold">
+                                <ReceiptText size={18} aria-hidden="true" /><span className="flex-1">Histórico de créditos</span>
+                                <span className="rounded-full bg-sky-500/10 px-2 tabular-nums">{dados.movimentos.length}</span>
+                                <motion.span animate={{ rotate: extratoAberto ? 180 : 0 }} transition={{ duration: reduzido ? 0 : 0.2 }}><ChevronDown size={16} /></motion.span>
+                            </button>
+                            <AnimatePresence initial={false}>{extratoAberto && <motion.div initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: reduzido ? 0 : 0.22 }} className="overflow-hidden">
+                                <motion.ul initial={reduzido ? false : 'oculto'} animate="visivel"
+                                    variants={{ visivel: { transition: { staggerChildren: 0.03 } } }} className="divide-y divide-slate-500/15 px-3 pb-2">
+                                    {!dados.movimentos.length && <li className="py-3 text-sm">Nenhum movimento registrado.</li>}
+                                    {dados.movimentos.map(m => {
+                                        const rotulo = rotulos[m.tipo] || m.tipo;
+                                        const recarga = rotulo === 'Recarga';
+                                        const liberacao = rotulo === 'Liberação';
+                                        const Icone = recarga ? Plus : liberacao ? RotateCcw : Clock3;
+                                        return <motion.li key={m.id} variants={{ oculto: { opacity: 0, y: 5 }, visivel: { opacity: 1, y: 0 } }}
+                                            className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 py-3 text-sm">
+                                            <span className={`rounded-lg p-2 ${recarga ? 'bg-emerald-500/15' : liberacao ? 'bg-blue-500/15' : 'bg-amber-500/15'}`}><Icone size={16} aria-hidden="true" /></span>
+                                            <div className="min-w-0"><strong>{rotulo}</strong>
+                                                <p className="text-xs tabular-nums opacity-80">{dataBR(m.criado_em)}</p>
+                                                {m.aula_id && <span className="rounded-full bg-sky-500/10 px-2 text-xs">Aula #{m.aula_id}</span>}
+                                                {(m.operador || m.nota) && <p className="mt-1 break-words text-xs opacity-80">{[m.operador, m.nota].filter(Boolean).join(' · ')}</p>}
+                                            </div>
+                                            <strong className="whitespace-nowrap tabular-nums">{recarga && !oculto && m.valor > 0 ? '+ ' : ''}{valorVisivel(m.valor)}</strong>
+                                        </motion.li>;
+                                    })}
+                                </motion.ul>
+                            </motion.div>}</AnimatePresence>
+                        </section> :                         <details className="rounded-xl border border-slate-500/25 p-3">
                             <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">{embutido ? "Histórico de créditos" : "Extrato recente"}</summary>
                             {!dados.movimentos.length && <p className="pt-2 text-sm">Nenhum movimento registrado.</p>}
                             {dados.movimentos.map((m) => <p key={m.id} className="py-1 text-sm">
                                 {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {valorVisivel(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
                             </p>)}
-                        </details>
+                        </details>}
                     </> : !erro && <p role="status">Carregando financeiro…</p>}
                 </>}
                 {operacao && <form key={operacao.acao + ':' + (operacao.id ?? '')} onSubmit={(e) => void executar(e)}
