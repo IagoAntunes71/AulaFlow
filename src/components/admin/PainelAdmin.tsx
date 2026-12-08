@@ -721,9 +721,11 @@ export default function PainelAdmin({
     const itensVisiveis = itensMenuLateral.filter((item) => podeAcessarModulo(perfilAtual.role, item.id));
 
     const itensPortal = itensVisiveis.filter((item) => MODULOS_PORTAL.includes(item.id));
-    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'portal'];
+    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'alunos', 'professores', 'portal'];
     const itensPrincipais = ordemPrincipal.flatMap((id) => itensVisiveis.filter((item) => item.id === id));
-    const itensGestao = itensVisiveis.filter((item) => MODULOS_GESTAO.includes(item.id));
+    const itensGestao = itensVisiveis.filter((item) =>
+        MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
+    );
     const noPortal = MODULOS_PORTAL.includes(aba);
 
     const metaAbaAtual: Record<AbaAdmin, { titulo: string }> = {
@@ -852,7 +854,7 @@ export default function PainelAdmin({
         const filtrar = (item: (typeof itensVisiveis)[number]) => (textoR4(item.rotulo) + ' ' + textoR4(item.subtitulo))
             .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(buscaSidebar.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
         const grupos = [
-            ['Visão geral', principais.filter(item => ['inicio','mapa','recepcao'].includes(item.id))],
+            ['Visão geral', principais.filter(item => item.id !== 'portal')],
             ['Operação', principais.filter(item => item.id === 'portal')],
         ] as const;
         const estrutura = itensPortal.filter(item => item.id === 'unidades');
