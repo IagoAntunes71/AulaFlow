@@ -71,7 +71,7 @@ body {
 .r4-admin-topo { box-shadow: none; }
 
 .r4-admin[data-visao-geral][data-tema='claro'] { background: #f8fafc; }
-.r4-admin[data-visao-geral][data-tema='claro'] .r4-admin-topo { background: #fff; border-color: #e0e6ef; }
+.r4-admin[data-tema='claro'] .r4-admin-topo { background: #fff; border-color: #e0e6ef; }
 .r4-admin[data-visao-geral] .r4-admin-sidebar {
   --r4-leitura: #e7edf7;
   --r4-painel: #182c49;

@@ -1034,43 +1034,43 @@ export default function PainelAdmin({
             )}
 
             <div className="flex-1 min-w-0 flex flex-col">
-                {!mapa && aba !== 'recepcao' && <header
+                {!mapa && <header
                     className="r4-admin-topo sticky top-0 z-30 border-b px-4 sm:px-6 py-2.5"
                 >
-                    <div
-                        className={`${
-                            inicio ? 'w-full max-w-none' : 'max-w-[1440px]'
-                        } mx-auto flex flex-wrap items-center gap-4 ${inicio ? "justify-start" : "justify-between"}`}
-                    >
-                        <div className="flex flex-1 items-center gap-2.5">
-                            {admin && <span
-                                className={`hidden md:inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-full border ${
+                    <div className="flex w-full flex-wrap items-center gap-2.5">
+                        <button type="button"
+                            aria-label={textoR4("Abrir menu")} aria-expanded={menuMobileAberto}
+                            onClick={() => setMenuMobileAberto(true)}
+                            className="shrink-0 rounded-md border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-2 transition-colors hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 motion-safe:active:scale-95 lg:hidden">
+                            <PanelLeft size={16} aria-hidden="true" />
+                        </button>
+                        {admin && <span
+                            className={`hidden md:inline-flex items-center gap-2 text-xs font-bold px-3 py-2 rounded-full border ${
+                                sistemaAbertoAgora
+                                    ? escuro
+                                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                                        : 'bg-emerald-100 border-emerald-300 text-emerald-800'
+                                    : escuro
+                                        ? 'bg-[#BE1E23]/15 border-[#BE1E23]/40 text-rose-300'
+                                        : 'bg-rose-100 border-rose-300 text-rose-800'
+                            }`}
+                        >
+                            <span
+                                className={`${sistemaAbertoAgora ? 'motion-safe:animate-pulse' : ''} w-2 h-2 rounded-full ${
                                     sistemaAbertoAgora
-                                        ? escuro
-                                            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                                            : 'bg-emerald-100 border-emerald-300 text-emerald-800'
-                                        : escuro
-                                            ? 'bg-[#BE1E23]/15 border-[#BE1E23]/40 text-rose-300'
-                                            : 'bg-rose-100 border-rose-300 text-rose-800'
+                                        ? 'bg-emerald-500'
+                                        : 'bg-[#BE1E23]'
                                 }`}
-                            >
-                                <span
-                                    className={`${sistemaAbertoAgora ? 'motion-safe:animate-pulse' : ''} w-2 h-2 rounded-full ${
-                                        sistemaAbertoAgora
-                                            ? 'bg-emerald-500'
-                                            : 'bg-[#BE1E23]'
-                                    }`}
-                                />
-                                {sistemaAbertoAgora ? textoR4("Link Aberto") : textoR4("Link Fechado")}
-                            </span>}
+                            />
+                            {sistemaAbertoAgora ? textoR4("Link Aberto") : textoR4("Link Fechado")}
+                        </span>}
 
-                            {inicio && admin && <motion.button type="button" whileTap={reduzirSidebar ? undefined : { scale: 0.97 }}
-                                className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold ${clsCard}`}
-                                onClick={() => { setFeedbackModalPerfil(null); setAbaModalPerfil('equipe'); setModalPerfilAberto(true); }}>
-                                <UserCog size={16} /> Gerenciar Perfis
-                            </motion.button>}
-                            <div className="ml-auto flex items-center gap-2.5">
-                            {!mapa &&
+                        {admin && <motion.button type="button" whileTap={reduzirSidebar ? undefined : { scale: 0.97 }}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold ${clsCard}`}
+                            onClick={() => { setFeedbackModalPerfil(null); setAbaModalPerfil('equipe'); setModalPerfilAberto(true); }}>
+                            <UserCog size={16} /> Gerenciar Perfis
+                        </motion.button>}
+                        <div className="ml-auto flex items-center gap-2.5">
                             <button
                                 type="button"
                                 onClick={() => void carregarDados()}
@@ -1086,44 +1086,14 @@ export default function PainelAdmin({
                                         carregandoDados ? 'motion-safe:animate-spin' : ''
                                     }`}
                                 />
-                            </button>}
+                            </button>
 
-                            {inicio ? <TopbarAdminR4 nome={perfilAtual.nome} email={perfilAtual.email}
+                            <TopbarAdminR4 nome={perfilAtual.nome} email={perfilAtual.email}
                                 foto={perfilAtual.foto_url} escuro={escuro} admin={admin}
                                 perfil={() => { setFeedbackModalPerfil(null); setAbaModalPerfil("meu"); setModalPerfilAberto(true); }} alternarTema={alternarTema} sair={handleLogout} />
-                                : <>
-                            <button
-                                type="button"
-                                onClick={alternarTema}
-                                className={`px-3.5 py-2 rounded-xl border text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
-                                    escuro
-                                        ? 'bg-[#151E32] border-[#334155] text-amber-300 hover:border-slate-600'
-                                        : 'bg-[#17232B] border-[#17232B] text-white hover:bg-slate-800 shadow-xs'
-                                }`}
-                            >
-                                {escuro ? (
-                                    <>
-                                        <Sun className="w-4 h-4" />
-                                        <span>{textoR4("Tema Claro")}</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Moon className="w-4 h-4" />
-                                        <span>{textoR4("Tema Escuro")}</span>
-                                    </>
-                                )}
-                            </button>
-                                </>}
-                            </div>
                         </div>
                     </div>
                 </header>}
-                {aba === 'recepcao' && <button type="button"
-                    aria-label={textoR4("Abrir menu")} aria-expanded={menuMobileAberto}
-                    onClick={() => setMenuMobileAberto(true)}
-                    className="ms-2.5 mt-2.5 self-start rounded-md border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-2 transition-colors hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 motion-safe:active:scale-95 lg:hidden">
-                    <PanelLeft size={16} aria-hidden="true" />
-                </button>}
                 <LayoutR4Context.Provider value={editorLayout}>
                 <div ref={setPainelLayout} data-r4-posicionando-texto={!inicio && Boolean(editorLayout.posicionarTexto) || undefined}
                     onClickCapture={!inicio ? editorLayout.colocarTexto : undefined}
