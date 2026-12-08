@@ -1,4 +1,5 @@
 'use client';
+import { motion, useReducedMotion } from 'motion/react';
 import ModalBloqueioR4 from './ModalBloqueioR4';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { SERIES_ESCOLARES } from '@/lib/cliente-helpers';
@@ -27,7 +28,7 @@ const HORAS_INICIO = Array.from({ length: 15 }, (_, i) =>
 const MINUTOS_PASSO = ['00', '10', '20', '30', '40', '50'];
 
 export default function ModalNovoAgendamentoR4({
-                                                   aberto,
+                                                   aberto, naRecepcao = false,
                                                    onFecharAction,
                                                    modoInicial = 'aula',
                                                    escuro,
@@ -44,6 +45,7 @@ export default function ModalNovoAgendamentoR4({
                                                    classes,
                                                }: {
     aberto: boolean;
+    naRecepcao?: boolean;
     onFecharAction: () => void;
     modoInicial?: 'aula' | 'bloqueio';
     escuro: boolean;
@@ -59,6 +61,7 @@ export default function ModalNovoAgendamentoR4({
     onSucessoAction: () => Promise<void>;
     classes: TemaClasses;
 }) {
+    const reduzirRecepcao = useReducedMotion();
     const textoR4 = useTextoR4();
     const { clsCard, clsSubCard, clsTitulo, clsSubtexto } = classes;
     const clsInput = `${classes.clsInput} transition-all duration-150 focus:ring-2 focus:ring-sky-500/30`;
@@ -298,9 +301,12 @@ export default function ModalNovoAgendamentoR4({
     }
 
     return (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-            <div
-                className={`border rounded-2xl max-w-xl w-full p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92dvh] overflow-y-auto motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95 ${clsCard}`}
+        <div className={`fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 ${naRecepcao ? 'backdrop-blur-[10px]' : 'backdrop-blur-xs'}`}>
+            <motion.div
+                initial={naRecepcao && !reduzirRecepcao ? { opacity: 0, scale: 0.95, y: 8 } : false}
+                animate={naRecepcao ? { opacity: 1, scale: 1, y: 0 } : undefined}
+                transition={reduzirRecepcao ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+                className={`border rounded-2xl max-w-xl w-full p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92dvh] overflow-y-auto ${naRecepcao ? '' : 'motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95'} ${clsCard}`}
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -675,7 +681,7 @@ export default function ModalNovoAgendamentoR4({
                         </button>
                     </div>
                 </form>
-            </div>
+            </motion.div>
         </div>
     );
 }

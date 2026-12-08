@@ -36,8 +36,8 @@ const rotulos: Record<string, string> = {
 const ativa = ['agendado', 'confirmado', 'reservado', 'pendente', 'realizado', 'concluido', 'desmarcado_com_cobranca'];
 type AcaoFinanceira = { acao: string; titulo: string; id?: string | number; modelo?: string; valor?: number; aulas?: number[] };
 
-export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, embutido = false, destinoCarteira, onFechar }: {
-    familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; destinoCarteira?: string; onFechar: () => void;
+export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro = false, embutido = false, destinoCarteira, onFechar, naRecepcao = false }: {
+    naRecepcao?: boolean; familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; destinoCarteira?: string; onFechar: () => void;
 }) {
     const [aluno, setAluno] = useState(alunoInicial);
     const [lancar, setLancar] = useState(false);
@@ -381,14 +381,17 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
         {aulaDetalhes && <DetalhesCarteira aula={aulaDetalhes} escuro={escuro} formatar={valorVisivel} fechar={() => setAulaDetalhes(null)} />}
     </section>;
     return (
-        <dialog ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
+        <motion.dialog initial={naRecepcao && !reduzido ? { opacity: 0, scale: 0.95, y: 8 } : false}
+            animate={naRecepcao ? { opacity: 1, scale: 1, y: 0 } : undefined}
+            transition={reduzido ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+            ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
             onCancel={(e) => { e.preventDefault(); if (salvando) return; if (operacao) setOperacao(null); else onFechar(); }}
-            className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border p-0 shadow-xl backdrop:bg-slate-950/65 transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0 ${escuro ? 'bg-slate-900 text-slate-100 [--r4-painel:#0f172a]' : 'bg-white text-slate-800'}`}>
+            className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border p-0 shadow-xl backdrop:bg-slate-950/65 ${naRecepcao ? 'backdrop:backdrop-blur-[10px]' : 'transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'} ${escuro ? 'bg-slate-900 text-slate-100 [--r4-painel:#0f172a]' : 'bg-white text-slate-800'}`}>
             <header className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-500/25 bg-[var(--r4-painel,#fff)] p-4">
                 <h2 id="financeiro-r4-titulo" className="flex items-center gap-2 text-lg font-bold"><Wallet size={20} />{familia ? 'Pagamentos e créditos' : 'Pix, créditos e fechamento'}</h2>
                 <button type="button" aria-label="Fechar" className={acao} disabled={salvando} onClick={onFechar}><X size={16} /></button>
             </header>
             {conteudo}
-        </dialog>
+        </motion.dialog>
     );
 }

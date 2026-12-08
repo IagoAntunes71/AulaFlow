@@ -5,7 +5,10 @@ import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 
 import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import { Calendar, ChevronDown, Download, Plus, SlidersHorizontal } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { NumeroInicio } from '../portal/InicioMotion';
+import { Acordeao, MenuRecepcao, DialogoLote, mola } from './ControlesRecepcaoR4';
+import { BookOpen, Calendar, Check, Clock, Download, Globe, GraduationCap, MapPin, Plus, School, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { LISTA_STATUS_AULA_R4, obterMetaStatusR4, type StatusAulaR4 } from '@/lib/agenda-status-r4';
 import { CORES_STATUS_R4, podeOperacao, type PerfilOperacao } from '@/lib/operacao-r4';
 import { consolidarRecepcao, gerarCsvRecepcao } from '@/lib/recepcao-financeiro';
@@ -20,17 +23,23 @@ type Aula = { id: number; aluno: string; aluno_id: number; aluno_cadastro?: stri
 type Resposta = { resultados: Aula[]; total: number; temMais: boolean; resumo: Record<string, number>; erro?: string;
     bloqueios: { data: string; inicio: string; fim: string; professor: string; unidade: string; motivo: string }[] };
 const financeiro = { pendente: 'Pendente', baixado: 'Baixado', isento: 'Isento' };
+const coresRecepcao: Partial<Record<StatusAulaR4, string>> = {
+    agendado: '#2563eb', confirmado: '#10b981', realizado: '#0d9488',
+    desmarcado_com_cobranca: '#eab308', desmarcado_sem_cobranca: '#64748b', cancelado: '#64748b',
+};
 const opcoesFinanceiras = Object.entries(financeiro);
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const dinheiro = (valor: number) => brl.format(valor);
 const transicaoAcao = 'transition-all duration-150 ease-out active:scale-[0.98]';
 const transicaoAba = 'transition-colors duration-200 ease-in-out active:scale-[0.98]';
-const transicaoCampo = 'transition-all duration-150 focus:ring-2 focus:ring-sky-500/30';
-const atalhosData = [[0, 'Hoje'], [6, '7 dias']] as const;
+const transicaoCampo = 'transition-all duration-150 ';
 const filtrosTexto = [
-    ['materia', 'Matéria / serviço'], ['categoria', 'Categoria'], ['professor', 'Professor'],
-    ['aluno', 'Aluno'], ['colegio', 'Escola'], ['serie', 'Série'], ['convenio', 'Convênio / parceria'], ['evento', 'Evento'],
+    ['materia', 'Matéria / serviço', BookOpen], ['professor', 'Professor', UserRound],
+    ['aluno', 'Aluno', UserRound], ['colegio', 'Escola', School], ['serie', 'Série', GraduationCap],
 ] as const;
+const dataCurta = new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'short', day: '2-digit', month: 'short', year: '2-digit', timeZone: 'UTC',
+});
 
 function filtrosPadrao() {
     const de = obterAgoraBahia().dataISO;
@@ -43,6 +52,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     unidades: UnidadeAdmin[]; professores: ProfessorAdmin[]; alunos: AlunoAdmin[];
     perfil: PerfilOperacao; escuro: boolean; classes: TemaClasses; atualizarAgenda: () => Promise<void>;
 }) {
+    const reduzir = useReducedMotion();
+    const [mostrarResumo, setMostrarResumo] = useState(true);
+    const [mostrarDetalhes, setMostrarDetalhes] = useState(true);
     const { cfg } = useOperacaoR4();
     const podeEditar = podeOperacao(cfg, perfil, 'agenda');
     const [financeiroAberto, setFinanceiroAberto] = useState(false);
@@ -70,6 +82,14 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         filtros.professorAtivo !== 'sim' || filtros.alunoAtivo !== 'sim' || filtros.acompanhamento ||
         filtros.feedback || filtros.dia || filtros.periodo || filtros.bloqueios;
     const resumo = dados?.resumo;
+    const hoje = obterAgoraBahia().dataISO;
+    const inicioMes = hoje.slice(0, 7) + '-01';
+    const proximoMes = new Date(inicioMes + 'T00:00:00Z');
+    proximoMes.setUTCMonth(proximoMes.getUTCMonth() + 1);
+    const periodos = [
+        ['Hoje', hoje, hoje], ['7 dias', hoje, adicionarDiasISO(hoje, 6)],
+        ['Este mês', inicioMes, adicionarDiasISO(proximoMes.toISOString().slice(0, 10), -1)],
+    ];
     const selecionadasPagina = aulas.filter((item) => selecionadas.includes(item.id)).length;
 
     useEffect(() => {
@@ -223,9 +243,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     }
 
     function seletor(chave: keyof typeof filtros, rotulo: string, opcoes: [string, string][]) {
-        return <label key={chave}>{rotulo}<select className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)}>
-            <option value="">Todos</option>{opcoes.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
-        </select></label>;
+        return <label key={chave}><span className="flex items-center gap-1.5">{chave === 'status' && <Check size={14} strokeWidth={1.5} />}{rotulo}</span><span className={css.campoFiltro}><select className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)}>
+            <option value="">{chave === 'unidade' ? 'Todas as unidades' : chave === 'modalidade' ? 'Todas' : 'Todos'}</option>{opcoes.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+        </select>{chave === 'status' && filtros.status && <button type="button" aria-label="Limpar status da aula" onClick={() => filtrar('status', '')}><X size={14} /></button>}</span></label>;
     }
 
     const layout = useLayoutR4();
@@ -236,56 +256,49 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         { id: 'unidade', titulo: 'Unidade e status', largura: 'minmax(112px,1fr)' },
     ].sort((a, b) => (layout?.layout['campo_' + a.id]?.order ?? 1000) - (layout?.layout['campo_' + b.id]?.order ?? 1000));
     const camposVisiveis = camposAula.filter((campo) => !layout?.layout['campo_' + campo.id]?.oculto);
-    const posicaoCampo = (id: string) => {
-        const indice = camposVisiveis.findIndex((campo) => campo.id === id);
-        return { estilo: { '--r4-coluna-aula': indice + 2 } as CSSProperties, oculto: indice < 0 || undefined };
-    };
+    const campoVisivel = (id: string) => camposVisiveis.some((campo) => campo.id === id);
     const larguraCampos = '16px ' + camposVisiveis.map((campo) => campo.largura).join(' ');
 
-    return <div className={css.recepcao} data-visao={visao} data-r4-layout-grid="recepcao" data-colunas-ordenadas={['filtros', 'agenda', 'resumo'].some((id) => layout?.layout[id]?.order !== undefined) || undefined} data-tema={escuro ? 'escuro' : 'claro'}>
+    const { onDragStart: iniciarArrasteResumo, ...propsResumo } =
+        layout?.item("resumo", "colunas", "Resumo", 0) ?? {};
+
+    return <div className={css.recepcao} data-visao={visao} data-sem-resumo={!mostrarResumo || undefined} data-r4-layout-grid="recepcao" data-colunas-ordenadas={['filtros', 'agenda', 'resumo'].some((id) => layout?.layout[id]?.order !== undefined) || undefined} data-tema={escuro ? 'escuro' : 'claro'}>
         <aside className={css.filtros} {...layout?.item("filtros", "colunas", "Filtros", 0)}>
             <div className={css.topoFiltros}><h2><SlidersHorizontal size={16} /> Filtros</h2><button type="button" onClick={() => { setFiltros(filtrosPadrao()); setOffset(0); limparSelecao(); }}>Limpar</button></div>
             <div className={css.atalhosData} role="group" aria-label="Período rápido">
-                {atalhosData.map(([dias, rotulo]) => <button type="button" key={dias} className={transicaoAba}
-                    onClick={() => {
-                        const de = obterAgoraBahia().dataISO;
-                        setFiltros((atual) => ({ ...atual, de, ate: adicionarDiasISO(de, dias) }));
-                        setOffset(0);
-                        limparSelecao();
-                    }}>{rotulo}</button>)}
-                <button type="button" className={transicaoAba} onClick={() => {
-                    const hoje = obterAgoraBahia().dataISO;
-                    const de = hoje.slice(0, 7) + '-01';
-                    const proximoMes = new Date(de + 'T00:00:00Z');
-                    proximoMes.setUTCMonth(proximoMes.getUTCMonth() + 1);
-                    setFiltros((atual) => ({ ...atual, de, ate: adicionarDiasISO(proximoMes.toISOString().slice(0, 10), -1) }));
-                    setOffset(0);
-                    limparSelecao();
-                }}>Este mês</button>
+                {periodos.map(([rotulo, de, ate]) => {
+                    const ativo = filtros.de === de && filtros.ate === ate;
+                    return <motion.button type="button" key={rotulo} aria-pressed={ativo}
+                        whileTap={reduzir ? undefined : { scale: 0.97 }}
+                        onClick={() => {
+                            setFiltros((atual) => ({ ...atual, de, ate }));
+                            setOffset(0);
+                            limparSelecao();
+                        }}>
+                        {ativo && <motion.span layoutId={reduzir ? undefined : "filtroPeriodoRecepcao"} transition={mola} />}
+                        <b>{rotulo}</b>
+                    </motion.button>;
+                })}
             </div>
             <div className={css.datas}>{(['de', 'ate'] as const).map((chave) => <label key={chave}>{chave === 'de' ? 'De' : 'Até'}
                 <input type="date" className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)} />
             </label>)}</div>
             {seletor('unidade', 'Unidade', unidades.filter((u) => !u.unidade_presencial_id).map((u) => [String(u.id), u.nome]))}
             {seletor('modalidade', 'Modalidade', [['presencial', 'Presencial'], ['online', 'Online']])}
-            {seletor('sala', 'Sala / local da aula', unidades
-                .filter((u) => (!filtros.unidade || String(u.unidade_presencial_id || u.id) === filtros.unidade) &&
-                    (!filtros.modalidade || (u.unidade_presencial_id ? 'online' : 'presencial') === filtros.modalidade))
-                .map((u) => [String(u.id), u.nome]))}
             {seletor('status', 'Status da aula', LISTA_STATUS_AULA_R4.map((s) => [s.valor, s.rotulo]))}
-            {filtrosTexto.filter(([chave]) => ['professor', 'aluno', 'materia', 'colegio', 'serie'].includes(chave)).map(([chave, rotulo]) =>
+            {filtrosTexto.map(([chave, rotulo, Icone]) =>
                 <label key={chave}>{rotulo}
-                    <input className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)} placeholder={'Buscar ' + rotulo.toLowerCase()} />
+                    <span className={css.campoFiltro} data-com-icone>
+                        <Icone size={14} strokeWidth={1.5} aria-hidden="true" />
+                        <input className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)} placeholder={'Buscar ' + rotulo.toLowerCase()} />
+                        {filtros[chave] && <button type="button" aria-label={'Limpar ' + rotulo} onClick={() => filtrar(chave, '')}><X size={14} /></button>}
+                    </span>
                 </label>)}
-            <details key={visao} className={css.grupoFiltros} open={visao === 'financeiro' ? true : undefined}>
-                <summary>Financeiro{(filtros.entrada || filtros.saida) && <span>Ativo</span>} <ChevronDown size={14} /></summary>
+            <Acordeao key={visao} titulo="Financeiro" ativo={Boolean(filtros.entrada || filtros.saida)} inicial={visao === 'financeiro'}>
                 {seletor('entrada', 'Status de entrada', opcoesFinanceiras)}
                 {seletor('saida', 'Status de saída', opcoesFinanceiras)}
-            </details>
-            <details className={css.grupoFiltros}>
-                <summary>Mais filtros{filtrosAdicionais && <span>Ativos</span>} <ChevronDown size={14} /></summary>
-                {filtrosTexto.filter(([chave]) => ['categoria', 'convenio', 'evento'].includes(chave)).map(([chave, rotulo]) =>
-                    <label key={chave}>{rotulo}<input className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)} /></label>)}
+            </Acordeao>
+            <Acordeao titulo="Mais filtros" ativo={Boolean(filtrosAdicionais)}>
                 {seletor('professorAtivo', 'Cadastro do professor', [['sim', 'Somente ativos']])}
                 {seletor('alunoAtivo', 'Cadastro do aluno', [['sim', 'Somente ativos']])}
                 {seletor('acompanhamento', 'Acompanhamento', [['sim', 'Somente acompanhamento'], ['nao', 'Somente aulas regulares']])}
@@ -293,7 +306,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 {seletor('dia', 'Dia da semana', ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].map((dia, i) => [String(i), dia]))}
                 {seletor('periodo', 'Período do dia', [['manha', 'Manhã'], ['tarde', 'Tarde'], ['noite', 'Noite']])}
             <label className={css.check}><input type="checkbox" checked={filtros.bloqueios === '1'} onChange={(e) => filtrar('bloqueios', e.target.checked ? '1' : '')} /> Exibir bloqueios</label>
-            </details>
+            </Acordeao>
         </aside>
 
         <section className={css.centro} {...layout?.item("agenda", "colunas", "Agenda da recepção", 0)} aria-label="Agenda da recepção">
@@ -305,39 +318,68 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 <div className={css.visoes} role="group" aria-label="Exibição">
                     <button type="button" className={transicaoAba} {...layout?.item("aba_aulas", "abas_recepcao", "Aulas")} aria-pressed={visao === 'aulas'} onClick={() => setVisao('aulas')}><TextoLayoutR4 id="aba_aulas" campo="titulo" texto="Aulas" /></button>
                     <button type="button" className={transicaoAba} {...layout?.item("aba_financeiro", "abas_recepcao", "Financeiro")} aria-pressed={visao === 'financeiro'} onClick={() => setVisao('financeiro')}><TextoLayoutR4 id="aba_financeiro" campo="titulo" texto="Financeiro" /></button>
-                    {podeEditar && <button type="button" className={transicaoAba} aria-haspopup="dialog"
-                        onClick={() => setArquivoAberto(true)}>Aulas excluídas</button>}
                 </div>
+            </div>
+            <div className={css.toolbar}>
+                <MenuRecepcao escuro={escuro} rotulo="Exibir">{(fechar) => <>
+                    <label><input type="checkbox" checked={mostrarResumo} onChange={(e) => setMostrarResumo(e.target.checked)} /> Indicadores do período</label>
+                    <label><input type="checkbox" checked={mostrarDetalhes} onChange={(e) => setMostrarDetalhes(e.target.checked)} /> Detalhes complementares</label>
+                    {podeEditar && <button type="button" onClick={() => { fechar(); setArquivoAberto(true); }}>Aulas excluídas</button>}
+                </>}</MenuRecepcao>
+                {podeEditar && <MenuRecepcao escuro={escuro} rotulo="Editar agenda" contador={selecionadas.length} discreto={!selecionadas.length}>{(fechar) => <>
+                    <button type="button" disabled={ocupado || selecionadas.length !== 1 || !aulas.some(a => a.id === selecionadas[0])}
+                        onClick={() => {
+                            const aula = aulas.find(a => a.id === selecionadas[0]);
+                            if (aula) { fechar(); editar(aula); }
+                        }}>Editar aula selecionada</button>
+                    <button type="button" onClick={() => { fechar(); setArquivoAberto(true); }}>Restaurar aulas excluídas</button>
+                    {selecionadas.length > 1 && <small>Horário, status, professor, matéria e exclusão são editados por aula.</small>}
+                    {(['categoria', 'convenio', 'evento'] as const).map((opcao, i) => <button type="button" key={opcao}
+                        disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo(opcao); setValor(''); }}>
+                        {['Definir categoria', 'Definir convênio', 'Definir evento'][i]}
+                    </button>)}
+                </>}</MenuRecepcao>}
+                <MenuRecepcao escuro={escuro} rotulo="$ Financeiro">{(fechar) => <>
+                    <button type="button" disabled={ocupado} onClick={() => { fechar(); void atualizar(); }}>Atualizar valores exibidos</button>
+                    <Acordeao titulo="Alunos">
+                        <button type="button" onClick={() => { fechar(); setFinanceiroAberto(true); }}>Pix e fechamento</button>
+                        <button type="button" disabled={ocupado} onClick={() => { fechar(); setVisao('financeiro'); if (!previaAtual) void consultarPrevia(); }}>Prévia de aulas por aluno</button>
+                        {podeEditar && <button type="button" disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo('entrada'); setValor(''); }}>Registrar entrada</button>}
+                    </Acordeao>
+                    <Acordeao titulo="Professores">
+                        <button type="button" onClick={() => { fechar(); setVisao('financeiro'); setMostrarResumo(true); }}>Consultar repasses</button>
+                        {podeEditar && <button type="button" disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo('saida'); setValor(''); }}>Registrar saída</button>}
+                    </Acordeao>
+                </>}</MenuRecepcao>
+                <label className={css.selecaoTotal}>
+                    <input type="checkbox" disabled={ocupado || !dados?.total} checked={!!dados?.total && selecionadas.length === dados.total}
+                        ref={(input) => { if (input) input.indeterminate = selecionadas.length > 0 && selecionadas.length !== dados?.total; }}
+                        onChange={(e) => e.target.checked ? void selecionarTudo() : limparSelecao()} />
+                    Selecionar todos <strong>{selecionadas.length}/{dados?.total ?? 0}</strong>
+                </label>
+                {selecionadas.length > 0 && <>
+                    <button type="button" className={css.linkAcao} onClick={limparSelecao}>Limpar seleção</button>
+                    <button type="button" className={css.linkAcao} disabled={ocupado} onClick={() => void exportar(true)}>Exportar seleção</button>
+                </>}
                 <div className={css.acoesPrincipais}>
-                <button type="button" className={transicaoAcao} onClick={() => setFinanceiroAberto(true)}>Pix e fechamento</button>
-                {financeiroAberto && <FinanceiroR4 escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
                 <button type="button" disabled={ocupado} className={transicaoAcao} onClick={() => void exportar()}><Download size={15} /> CSV detalhado</button>
                 {visao === 'financeiro' && <button type="button" className={transicaoAcao} disabled={ocupado}
                     aria-expanded={!!previaAtual} aria-controls={previaAtual ? 'recepcao-consolidado' : undefined}
                     onClick={() => void consultarPrevia()}>{previaAtual ? 'Fechar prévia' : 'Prévia por aluno'}</button>}
-                {podeEditar && <button type="button" className={`r4-acao ${transicaoAcao} hover:brightness-110 hover:shadow-md`} onClick={() => setNovo(true)}><Plus size={15} /> Nova aula</button>}
+                {podeEditar && <motion.button type="button" whileTap={reduzir ? undefined : { scale: 0.97 }} className="r4-acao" onClick={() => setNovo(true)}><Plus size={15} /> Nova aula</motion.button>}
                 </div>
             </div>
-            {selecionadas.length > 0 && <div className={css.selecao}>
-                <div className={css.ferramentas}>
-                    <strong aria-live="polite">{selecionadas.length} de {dados?.total ?? selecionadas.length} selecionadas</strong>
-                    <button type="button" onClick={limparSelecao}>Limpar seleção</button>
-                    {selecionadas.length < (dados?.total ?? 0) &&
-                        <button type="button" disabled={ocupado} onClick={() => void selecionarTudo()}>Selecionar todos os resultados</button>}
-                    <button type="button" disabled={ocupado} onClick={() => void exportar(true)}>Exportar seleção</button>
-                    {podeEditar && <select aria-label="Ação da seleção" value={campo} onChange={(e) => { setCampo(e.target.value); setValor(''); }}>
-                        <option value="">Ações da seleção</option><option value="entrada">Registrar entrada</option><option value="saida">Registrar saída</option>
-                        <option value="categoria">Definir categoria</option><option value="convenio">Definir convênio</option><option value="evento">Definir evento</option>
-                    </select>}
-                </div>
-                {podeEditar && campo && <form className={css.ferramentas} onSubmit={registrar}>
+            {podeEditar && campo && selecionadas.length > 0 && <DialogoLote ocupado={ocupado} fechar={() => { setCampo(''); setValor(''); }}>
+                <p>{selecionadas.length} aula(s) selecionada(s)</p>
+                {mensagem && <p role="status">{mensagem}</p>}
+                <form className={css.ferramentas} onSubmit={registrar}>
                     {['entrada', 'saida'].includes(campo)
                         ? <select required aria-label="Status do lançamento" value={valor} onChange={(e) => setValor(e.target.value)}>
                             <option value="">Escolha o status</option>{opcoesFinanceiras.map(([v, rotulo]) => <option key={v} value={v}>{rotulo}</option>)}</select>
                         : <input aria-label="Classificação" value={valor} maxLength={100} placeholder="Deixe vazio para limpar" onChange={(e) => setValor(e.target.value)} />}
                     <button type="submit" disabled={ocupado} className="r4-acao">Aplicar</button>
-                </form>}
-            </div>}
+                </form>
+            </DialogoLote>}
             {mensagem && <p role="status" className={css.mensagem}>{mensagem}</p>}
             {!dados && <p role="status" className={css.mensagem}>Carregando aulas…</p>}
             {dados?.erro && <p role="alert" className={css.mensagem}>{dados.erro} <button type="button" onClick={() => setRevisao((v) => v + 1)}>Tentar novamente</button></p>}
@@ -368,7 +410,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 </div>
             </section>}
             {aulas.length > 0 && <div className={css.lista} style={{ "--colunas": larguraCampos } as CSSProperties}>
-                <div className={css.colunas} aria-hidden={layout?.ativo ? undefined : true}>
+                {layout?.ativo && <div className={css.colunas}>
                     <span />
                     {camposVisiveis.map(({ id, titulo }) => {
                         const props = layout?.item('campo_' + id, 'campos_aula', titulo);
@@ -376,50 +418,68 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                             <TextoLayoutR4 id={'campo_' + id} campo="titulo" texto={titulo} />
                         </span>;
                     })}
-                </div>
+                </div>}
                 <label className={css.selecionarPagina} title="Selecionar aulas da página">
                     <input type="checkbox" aria-label="Selecionar aulas da página" checked={selecionadasPagina === aulas.length}
                         onChange={(e) => {
                             setSelecionadas((ids) => e.target.checked ? [...new Set([...ids, ...aulas.map((a) => a.id)])] :
                                 ids.filter((id) => !aulas.some((a) => a.id === id)));
-                        }} />
+                        }} /> Selecionar página
                 </label>
+                <motion.div className={css.cartoes} initial={reduzir ? false : 'oculto'} animate="visivel"
+                    variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.03 } } }}>
                 {aulas.map((aula) => {
                     const status = obterMetaStatusR4(aula.status);
-                    const cor = cfg.status[status.valor]?.cor || CORES_STATUS_R4[status.valor];
+                    const cor = cfg.status[status.valor]?.cor || coresRecepcao[status.valor] || CORES_STATUS_R4[status.valor];
                     const selecionada = selecionadas.includes(aula.id);
-                    return <article key={aula.id} className={css.aula} data-selecionada={selecionada} style={{ '--cor-aula': cor } as CSSProperties}>
-                        <input type="checkbox" aria-label={`Selecionar aula de ${aula.aluno}`} checked={selecionada} onChange={() => selecionar(aula.id)} />
-                        <div className={css.dataAula} data-campo-oculto={posicaoCampo("hora").oculto} style={posicaoCampo("hora").estilo}><strong>{aula.inicio}{aula.fim ? '–' + aula.fim : ''}</strong>
-                            <small><Calendar size={12} />{formatarDataBR(aula.data)}</small>
+                    const online = Boolean(unidades.find(u => u.id === aula.unidade_id)?.unidade_presencial_id) || /^online\b/i.test(aula.unidade || '');
+                    const IconeUnidade = online ? Globe : MapPin;
+                    return <motion.article key={aula.id} className={css.aula} data-selecionada={selecionada}
+                        variants={reduzir ? undefined : { oculto: { opacity: 0, y: 5 }, visivel: { opacity: 1, y: 0 } }}
+                        transition={mola} style={{ '--cor-aula': cor } as CSSProperties}>
+                        <div className={css.identificacao}>
+                            <div className={css.dataAula}>
+                                <input type="checkbox" aria-label={`Selecionar aula de ${aula.aluno}`} checked={selecionada} onChange={() => selecionar(aula.id)} />
+                                {campoVisivel('hora') && <>
+                                    <span><Calendar size={14} strokeWidth={1.5} />{aula.data ? dataCurta.format(new Date(aula.data.slice(0, 10) + 'T00:00:00Z')) : 'Sem data'}</span>
+                                    <strong><Clock size={14} strokeWidth={1.5} />{(aula.inicio || '').slice(0, 5)}{aula.fim ? ' ~ ' + aula.fim.slice(0, 5) : ''}</strong>
+                                </>}
+                            </div>
+                            {campoVisivel('aluno') && <button type="button" className={css.aluno} onClick={() => editar(aula)}>
+                                <span className={css.avatar} aria-hidden="true">{obterIniciais(aula.aluno)}</span>
+                                <span><strong>{aula.aluno}</strong>{mostrarDetalhes && <small>{[aula.serie, aula.colegio].filter(Boolean).join(' · ')}</small>}</span>
+                            </button>}
                         </div>
-                        <button type="button" className={css.aluno} data-campo-oculto={posicaoCampo("aluno").oculto} style={posicaoCampo("aluno").estilo} onClick={() => editar(aula)}>
-                            <span className={css.avatar} aria-hidden="true">{obterIniciais(aula.aluno)}</span>
-                            <span><strong>{aula.aluno}</strong><small>{[aula.serie, aula.colegio].filter(Boolean).join(' · ')}</small></span>
-                        </button>
-                        <div className={css.professor} data-campo-oculto={posicaoCampo("professor").oculto} style={posicaoCampo("professor").estilo}><strong>{aula.professor || 'Sem professor'}</strong><small>{aula.materia}</small>
-                            {(aula.acompanhamento || aula.categoria || aula.convenio || aula.evento) &&
-                                <small>{[aula.acompanhamento && 'Acompanhamento', aula.categoria, aula.convenio, aula.evento].filter(Boolean).join(' · ')}</small>}
-                        </div>
-                        <div className={css.unidade} data-campo-oculto={posicaoCampo("unidade").oculto} style={posicaoCampo("unidade").estilo}>
-                            <span>{aula.unidade || '—'}</span>
-                            <div className={css.status} data-editavel={podeEditar}>
-                                <span className={css.ponto} aria-hidden="true" />
-                                <span>{status.rotulo}</span>
-                                {podeEditar && <ChevronDown size={12} aria-hidden="true" />}
-                                {podeEditar && <select aria-label={`Status de ${aula.aluno}`} disabled={ocupado} value={status.valor}
-                                    onChange={(e) => void mudarStatus(aula, e.target.value)}>
-                                    {LISTA_STATUS_AULA_R4.filter((item) => cfg.status[item.valor]?.ativo || item.valor === status.valor)
-                                        .map((item) => <option value={item.valor} key={item.valor}>{item.rotulo}</option>)}
-                                </select>}
+                        <div className={css.dadosAula}>
+                            {campoVisivel('unidade') && (podeEditar ?
+                                <MenuRecepcao escuro={escuro} rotulo={status.rotulo} classe={css.faixaStatus} disabled={ocupado}
+                                    descricao={`Status de ${aula.aluno}: ${status.rotulo}`}>{(fechar) => <>
+                                    {LISTA_STATUS_AULA_R4.filter(item => cfg.status[item.valor]?.ativo || item.valor === status.valor).map(item =>
+                                        <button type="button" key={item.valor} aria-pressed={item.valor === status.valor} onClick={() => {
+                                            fechar();
+                                            if (item.valor !== status.valor) void mudarStatus(aula, item.valor);
+                                        }}>
+                                            <span className={css.ponto} style={{ '--cor-aula': cfg.status[item.valor]?.cor || coresRecepcao[item.valor] || CORES_STATUS_R4[item.valor] } as CSSProperties} />
+                                            {item.rotulo}{item.valor === status.valor && <Check size={15} className="ml-auto" />}
+                                        </button>)}
+                                </>}</MenuRecepcao> : <div className={css.faixaStatus}>{status.rotulo}</div>)}
+                            <div className={css.detalhesAula}>
+                                {campoVisivel('professor') && <>
+                                    <strong><UserRound size={15} strokeWidth={1.5} />{aula.professor || 'Sem professor'}</strong>
+                                    <span><BookOpen size={15} strokeWidth={1.5} />{aula.materia}{aula.duracao && !new RegExp('\\b' + aula.duracao + '\\b').test(aula.materia) ? ` · ${aula.duracao} min` : ''}</span>
+                                </>}
+                                {campoVisivel('unidade') && <span><IconeUnidade size={15} strokeWidth={1.5} />{aula.unidade || 'Sem unidade'}{aula.unidade && !online && ' · Presencial'}</span>}
+                                {mostrarDetalhes && (aula.acompanhamento || aula.categoria || aula.convenio || aula.evento) &&
+                                    <small>{[aula.acompanhamento && 'Acompanhamento', aula.categoria, aula.convenio, aula.evento].filter(Boolean).join(' · ')}</small>}
                             </div>
                         </div>
                         {visao === 'financeiro' && <dl className={css.financeiroAula}>
                             <div><dt>Família</dt><dd>{aula.modelo_cobranca === 'pre_pago' ? 'Pré-pago' : <>{dinheiro(aula.cobrar)} <small>{financeiro[aula.entrada as keyof typeof financeiro]}</small></>}</dd></div>
                             <div><dt>Repasse</dt><dd>{dinheiro(aula.repasse)} <small>{financeiro[aula.saida as keyof typeof financeiro]}</small></dd></div>
                         </dl>}
-                    </article>;
+                    </motion.article>;
                 })}
+                </motion.div>
             </div>}
             {dados?.bloqueios?.map((b, i) => <article key={i} className={css.bloqueio}>
                 <strong>{b.motivo}</strong> · {formatarDataBR(b.data)} · {b.inicio.slice(0, 5)}–{b.fim.slice(0, 5)} · {b.professor} · {b.unidade}
@@ -431,12 +491,14 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </div>}
         </section>
 
-        <aside className={css.resumo} {...layout?.item("resumo", "colunas", "Resumo", 0)}>
+        <AnimatePresence initial={false} mode="popLayout">{mostrarResumo && <motion.aside
+            initial={reduzir ? false : { opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={reduzir ? undefined : { opacity: 0 }}
+            transition={mola} className={css.resumo} {...propsResumo} onDragStartCapture={iniciarArrasteResumo}>
             <h2>Resumo do período</h2>
             <p className={css.periodoResumo}>{filtros.de && filtros.ate ? `${formatarDataBR(filtros.de)} a ${formatarDataBR(filtros.ate)}` : 'Conforme os filtros aplicados'}</p>
             <dl className={css.valores}>
-                <div><dt>A receber</dt><dd>{dados && !dados.erro ? dinheiro(resumo?.receber ?? 0) : '—'}</dd></div>
-                <div><dt>A pagar</dt><dd>{dados && !dados.erro ? dinheiro(resumo?.pagar ?? 0) : '—'}</dd></div>
+                <div><dt>A receber</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.receber ?? 0} formatar={dinheiro} /> : '—'}</dd></div>
+                <div><dt>A pagar</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.pagar ?? 0} formatar={dinheiro} /> : '—'}</dd></div>
             </dl>
             <dl className={css.indicadores}>{[
                 ['Recebido', dinheiro(resumo?.recebido ?? 0)],
@@ -445,17 +507,19 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 ['Margem estimada', dinheiro(resumo?.margem ?? 0)],
                 ['Agendamentos', dados?.total ?? 0], ['Tempo total', `${Math.floor((resumo?.minutos ?? 0) / 60)} h ${(resumo?.minutos ?? 0) % 60} min`],
                 ['Professores', resumo?.professores ?? 0], ['Matérias', resumo?.materias ?? 0],
-                ['Convênios', resumo?.convenios ?? 0], ['Alunos', resumo?.alunos ?? 0],
+                ['Alunos', resumo?.alunos ?? 0],
             ].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{dados && !dados.erro ? valor : '—'}</dd></div>)}</dl>
-        </aside>
+        </motion.aside>}</AnimatePresence>
 
+        {financeiroAberto && <FinanceiroR4 naRecepcao escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
         {arquivoAberto && <ArquivoAgendamentosR4 escuro={escuro} onFechar={() => setArquivoAberto(false)}
             onSelecionar={(aula) => { setArquivoAberto(false); setEditor(aula); }} />}
         <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
             escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />
-        {novo && <ModalNovoAgendamentoR4 aberto escuro={escuro} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}
+        {novo && <ModalNovoAgendamentoR4 naRecepcao aberto escuro={escuro} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}
             unidadeInicialId={Number(filtros.unidade) || unidades[0]?.id || 0} professorInicialId={0}
             dataInicial={filtros.de || obterAgoraBahia().dataISO} horaInicial="08:00" professores={professores} alunos={alunos}
             unidades={unidades} classes={classes} onFecharAction={() => setNovo(false)} onSucessoAction={atualizar} />}
     </div>;
 }
+
