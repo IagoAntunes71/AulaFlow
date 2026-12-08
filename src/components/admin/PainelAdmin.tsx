@@ -1097,14 +1097,13 @@ export default function PainelAdmin({
                 <LayoutR4Context.Provider value={editorLayout}>
                 <div ref={setPainelLayout} data-r4-posicionando-texto={!inicio && Boolean(editorLayout.posicionarTexto) || undefined}
                     onClickCapture={!inicio ? editorLayout.colocarTexto : undefined}
-                    className={`${
-                        mapa
-                            ? 'max-w-full px-1 py-1'
-                            : aba === 'recepcao' ? 'max-w-none p-2.5'
-                            : aba === 'professores' ? 'max-w-full px-4 sm:px-8 py-6'
-                                    : inicio ? 'max-w-none px-4 md:px-6 py-6'
-                                        : 'max-w-[1440px] px-4 sm:px-8 py-6'
-                    } w-full mx-auto transition-all`}
+                     className={`${
+                         mapa
+                             ? 'max-w-full px-1 py-1'
+                             : inicio
+                                 ? 'max-w-none px-4 md:px-6 py-6'
+                                 : 'max-w-full px-4 sm:px-8 py-6'
+                     } w-full mx-auto transition-all motion-reduce:transition-none`}
                 >
                     {aba === 'inicio' && (
                             <InicioAdminR4 perfil={perfilAtual} unidades={unidades} resumo={resumoSemana}
