@@ -265,3 +265,111 @@
 @media (prefers-reduced-motion: no-preference) {
     .recepcao :is(button, input, select, summary) { transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, filter 150ms ease-out; }
 }
+
+/* Área de trabalho da Recepção */
+.recepcao {
+    grid-template-columns: 245px minmax(0, 1fr) minmax(0, 260px);
+    grid-template-rows: 48px minmax(0, 1fr);
+    height: 100dvh;
+    gap: 0;
+    align-items: stretch;
+    overflow: hidden;
+}
+.recepcao[data-sem-resumo] { grid-template-columns: 245px minmax(0, 1fr) minmax(0, 0px); }
+.recepcao > :is(.filtros, .centro, .resumo) { order: 0 !important; }
+.recepcao .filtros, .recepcao .resumo {
+    display: block;
+    position: static;
+    min-height: 0;
+    max-height: none;
+    padding: 12px;
+    overflow: auto;
+    scrollbar-width: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+.recepcao .filtros { grid-area: 1 / 1 / 3 / 2; border-inline-end: 1px solid var(--linha); }
+.recepcao .resumo { grid-area: 2 / 3; border-inline-start: 1px solid var(--linha); }
+.recepcao[data-sem-resumo] .resumo { padding-inline: 0; border-inline-width: 0; overflow: hidden; }
+.recepcao .centro {
+    grid-area: 2 / 2;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+}
+.recepcao .centro > * { flex-shrink: 0; }
+.recepcao .cabecalhoLista h2 { font-size: 16px; font-weight: 650; }
+.recepcao .toolbar {
+    grid-area: 1 / 2 / 2 / 4;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--linha);
+    border-radius: 0;
+}
+.grupoToolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+    padding: 6px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+}
+.grupoToolbar > * { flex-shrink: 0; }
+.recepcao .toolbar > .acoesPrincipais {
+    flex: 0 0 260px;
+    height: 100%;
+    padding-inline: 12px;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    border-inline-start: 1px solid var(--linha);
+}
+.recepcao[data-sem-resumo] .toolbar > .acoesPrincipais { flex-basis: auto; }
+.recepcao .valores, .recepcao .indicadores { grid-template-columns: minmax(0, 1fr); }
+.expansaoAula { grid-column: 1 / -1; overflow: hidden; }
+.linhaExpandida { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--linha); }
+.linhaExpandida h3 { padding: 8px 12px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.linhaExpandida dl { border-inline-start: 1px solid var(--linha); padding: 8px 12px; display: grid; gap: 5px; font-variant-numeric: tabular-nums; }
+.linhaExpandida dl > div, .linhaExpandida dt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.linhaExpandida dd { font-weight: 650; }
+.linhaExpandida dd small { display: inline; font-weight: 450; }
+.linhaExpandida [data-fluxo] { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+.linhaExpandida [data-fluxo='saida'] { background: #d97706; }
+.recepcao .grupoToolbar :focus-visible { outline-offset: -2px; }
+.menuFlutuante :is(label, button):has(input:checked) { background: rgb(56 189 248 / .12); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .recepcao { transition: grid-template-columns 220ms ease-out; }
+}
+@media (max-width: 1100px) {
+    .recepcao, .recepcao[data-sem-resumo] {
+        grid-template-columns: 200px minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        height: auto;
+        overflow: visible;
+    }
+    .recepcao .toolbar { grid-area: 1 / 1 / 2 / 3; position: sticky; top: 0; z-index: 10; min-height: 48px; }
+    .recepcao .filtros { grid-area: 2 / 1 / 4 / 2; }
+    .recepcao .centro { grid-area: 2 / 2; }
+    .recepcao .resumo { grid-area: 3 / 2; border-top: 1px solid var(--linha); border-inline-start: 0; }
+    .recepcao[data-sem-resumo] .resumo { display: none; }
+}
+@media (max-width: 640px) {
+    .recepcao, .recepcao[data-sem-resumo] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+    .recepcao .toolbar, .recepcao .filtros, .recepcao .centro, .recepcao .resumo { grid-area: auto; }
+    .recepcao .toolbar { grid-row: 1; flex-wrap: wrap; }
+    .recepcao .grupoToolbar { flex-basis: 100%; padding-inline: 8px; }
+    .recepcao .toolbar > .acoesPrincipais { flex-basis: auto; min-height: 38px; border-inline-start: 0; }
+    .recepcao .filtros { border-inline-end: 0; border-bottom: 1px solid var(--linha); }
+    .recepcao .centro { padding: 12px; }
+    .linhaExpandida { grid-template-columns: minmax(0, 1fr); }
+    .linhaExpandida dl { border-inline-start: 0; padding-top: 0; }
+}

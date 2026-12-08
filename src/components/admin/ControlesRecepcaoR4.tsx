@@ -106,7 +106,7 @@ export function DialogoLote({ ocupado, fechar, children }: { ocupado: boolean; f
     }, []);
     return <motion.dialog ref={dialogo} className={css.dialogoLote} aria-labelledby={titulo}
         initial={reduzir ? false : { opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={reduzir ? { duration: 0 } : mola} onCancel={(e) => { e.preventDefault(); if (!ocupado) fechar(); }}>
+        transition={reduzir ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 30 }} onCancel={(e) => { e.preventDefault(); if (!ocupado) fechar(); }}>
         <header><h2 id={titulo}>Editar seleção</h2>
             <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}><X size={18} /></button>
         </header>

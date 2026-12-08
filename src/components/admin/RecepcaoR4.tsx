@@ -4,7 +4,7 @@ import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { Acordeao, MenuRecepcao, DialogoLote, mola } from './ControlesRecepcaoR4';
@@ -27,6 +27,10 @@ const coresRecepcao: Partial<Record<StatusAulaR4, string>> = {
     agendado: '#2563eb', confirmado: '#10b981', realizado: '#0d9488',
     desmarcado_com_cobranca: '#d97706', desmarcado_sem_cobranca: '#64748b', cancelado: '#71717a',
 };
+const rotulosPagamento: Record<string, string> = {
+    baixado: 'Pago', pendente: 'Em aberto', isento: 'Isento',
+};
+const statusPagamento = (valor: string) => rotulosPagamento[valor] || 'Sem informação';
 const opcoesFinanceiras = Object.entries(financeiro);
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const dinheiro = (valor: number) => brl.format(valor);
@@ -48,13 +52,13 @@ function filtrosPadrao() {
         entrada: '', saida: '', acompanhamento: '', feedback: '', dia: '', periodo: '', bloqueios: '' };
 }
 
-export default function RecepcaoR4({ unidades, professores, alunos, perfil, escuro, classes, atualizarAgenda }: {
+export default function RecepcaoR4({ unidades, professores, alunos, perfil, escuro, classes, atualizarAgenda, menuMobile }: {
     unidades: UnidadeAdmin[]; professores: ProfessorAdmin[]; alunos: AlunoAdmin[];
-    perfil: PerfilOperacao; escuro: boolean; classes: TemaClasses; atualizarAgenda: () => Promise<void>;
+    perfil: PerfilOperacao; escuro: boolean; classes: TemaClasses; atualizarAgenda: () => Promise<void>; menuMobile?: ReactNode;
 }) {
     const reduzir = useReducedMotion();
     const [mostrarResumo, setMostrarResumo] = useState(true);
-    const [mostrarDetalhes, setMostrarDetalhes] = useState(true);
+    const [mostrarDetalhes, setMostrarDetalhes] = useState(false);
     const { cfg } = useOperacaoR4();
     const podeEditar = podeOperacao(cfg, perfil, 'agenda');
     const [financeiroAberto, setFinanceiroAberto] = useState(false);
@@ -62,7 +66,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [previa, setPrevia] = useState<{ chave: string; aulas: Aula[] } | null>(null);
     const [offset, setOffset] = useState(0);
     const [revisao, setRevisao] = useState(0);
-    const [visao, setVisao] = useState<'aulas' | 'financeiro'>('aulas');
     const [selecionadas, setSelecionadas] = useState<number[]>([]);
     const [arquivoAberto, setArquivoAberto] = useState(false);
     const [editor, setEditor] = useState<AgendamentoAdmin | null>(null);
@@ -262,7 +265,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const { onDragStart: iniciarArrasteResumo, ...propsResumo } =
         layout?.item("resumo", "colunas", "Resumo", 0) ?? {};
 
-    return <div className={css.recepcao} data-visao={visao} data-sem-resumo={!mostrarResumo || undefined} data-r4-layout-grid="recepcao" data-colunas-ordenadas={['filtros', 'agenda', 'resumo'].some((id) => layout?.layout[id]?.order !== undefined) || undefined} data-tema={escuro ? 'escuro' : 'claro'}>
+    return <div className={css.recepcao} data-sem-resumo={!mostrarResumo || undefined} data-r4-layout-grid="recepcao" data-tema={escuro ? 'escuro' : 'claro'}>
         <aside className={css.filtros} {...layout?.item("filtros", "colunas", "Filtros", 0)}>
             <div className={css.topoFiltros}><h2><SlidersHorizontal size={16} /> Filtros</h2><button type="button" onClick={() => { setFiltros(filtrosPadrao()); setOffset(0); limparSelecao(); }}>Limpar</button></div>
             <div className={css.atalhosData} role="group" aria-label="Período rápido">
@@ -294,7 +297,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                         {filtros[chave] && <button type="button" aria-label={'Limpar ' + rotulo} onClick={() => filtrar(chave, '')}><X size={14} /></button>}
                     </span>
                 </label>)}
-            <Acordeao key={visao} titulo="Financeiro" ativo={Boolean(filtros.entrada || filtros.saida)} inicial={visao === 'financeiro'}>
+            <Acordeao titulo="Financeiro" ativo={Boolean(filtros.entrada || filtros.saida)}>
                 {seletor('entrada', 'Status de entrada', opcoesFinanceiras)}
                 {seletor('saida', 'Status de saída', opcoesFinanceiras)}
             </Acordeao>
@@ -309,22 +312,13 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </Acordeao>
         </aside>
 
-        <section className={css.centro} {...layout?.item("agenda", "colunas", "Agenda da recepção", 0)} aria-label="Agenda da recepção">
-            <div className={css.cabecalhoLista}>
-                <h2>{visao === 'aulas' ? 'Lista de aulas' : 'Agenda financeira'}</h2>
-                {dados && !dados.erro && <span>{dados.total} {dados.total === 1 ? 'aula' : 'aulas'}</span>}
-            </div>
-            <div className={css.barraPrincipal}>
-                <div className={css.visoes} role="group" aria-label="Exibição">
-                    <button type="button" className={transicaoAba} {...layout?.item("aba_aulas", "abas_recepcao", "Aulas")} aria-pressed={visao === 'aulas'} onClick={() => setVisao('aulas')}>{visao === 'aulas' && <motion.span aria-hidden="true" layoutId={reduzir ? undefined : 'visaoRecepcao'} transition={mola} />}<b><TextoLayoutR4 id="aba_aulas" campo="titulo" texto="Aulas" /></b></button>
-                    <button type="button" className={transicaoAba} {...layout?.item("aba_financeiro", "abas_recepcao", "Financeiro")} aria-pressed={visao === 'financeiro'} onClick={() => setVisao('financeiro')}>{visao === 'financeiro' && <motion.span aria-hidden="true" layoutId={reduzir ? undefined : 'visaoRecepcao'} transition={mola} />}<b><TextoLayoutR4 id="aba_financeiro" campo="titulo" texto="Financeiro" /></b></button>
-                </div>
-            </div>
             <div className={css.toolbar}>
+                <div className={css.grupoToolbar}>
+                {menuMobile}
                 <MenuRecepcao escuro={escuro} rotulo="Exibir">{(fechar) => <>
                     <label><input type="checkbox" checked={mostrarResumo} onChange={(e) => setMostrarResumo(e.target.checked)} /> Indicadores do período</label>
-                    <label><input type="checkbox" checked={mostrarDetalhes} onChange={(e) => setMostrarDetalhes(e.target.checked)} /> Detalhes complementares</label>
-                    {podeEditar && <button type="button" onClick={() => { fechar(); setArquivoAberto(true); }}>Aulas excluídas</button>}
+                    <label><input type="checkbox" checked={mostrarDetalhes} onChange={(e) => setMostrarDetalhes(e.target.checked)} /> Detalhes da aula</label>
+                    {podeEditar && <label><input type="checkbox" checked={arquivoAberto} onChange={(e) => { fechar(); setArquivoAberto(e.target.checked); }} /> Aulas excluídas</label>}
                 </>}</MenuRecepcao>
                 {podeEditar && <MenuRecepcao escuro={escuro} rotulo="Editar agenda" contador={selecionadas.length} discreto={!selecionadas.length}>{(fechar) => <>
                     <button type="button" disabled={ocupado || selecionadas.length !== 1 || !aulas.some(a => a.id === selecionadas[0])}
@@ -343,11 +337,11 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     <button type="button" disabled={ocupado} onClick={() => { fechar(); void atualizar(); }}>Atualizar valores exibidos</button>
                     <Acordeao titulo="Alunos">
                         <button type="button" onClick={() => { fechar(); setFinanceiroAberto(true); }}>Pix e fechamento</button>
-                        <button type="button" disabled={ocupado} onClick={() => { fechar(); setVisao('financeiro'); if (!previaAtual) void consultarPrevia(); }}>Prévia de aulas por aluno</button>
+                        <button type="button" disabled={ocupado} onClick={() => { fechar(); void consultarPrevia(); }}>{previaAtual ? 'Fechar prévia' : 'Prévia de aulas por aluno'}</button>
                         {podeEditar && <button type="button" disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo('entrada'); setValor(''); }}>Registrar entrada</button>}
                     </Acordeao>
                     <Acordeao titulo="Professores">
-                        <button type="button" onClick={() => { fechar(); setVisao('financeiro'); setMostrarResumo(true); }}>Consultar repasses</button>
+                        <button type="button" onClick={() => { fechar(); setMostrarResumo(true); setMostrarDetalhes(true); }}>Consultar repasses</button>
                         {podeEditar && <button type="button" disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo('saida'); setValor(''); }}>Registrar saída</button>}
                     </Acordeao>
                 </>}</MenuRecepcao>
@@ -361,13 +355,16 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     <button type="button" className={css.linkAcao} onClick={limparSelecao}>Limpar seleção</button>
                     <button type="button" className={css.linkAcao} disabled={ocupado} onClick={() => void exportar(true)}>Exportar seleção</button>
                 </>}
+                </div>
                 <div className={css.acoesPrincipais}>
                 <button type="button" disabled={ocupado} className={transicaoAcao} onClick={() => void exportar()}><Download size={15} /> CSV detalhado</button>
-                {visao === 'financeiro' && <button type="button" className={transicaoAcao} disabled={ocupado}
-                    aria-expanded={!!previaAtual} aria-controls={previaAtual ? 'recepcao-consolidado' : undefined}
-                    onClick={() => void consultarPrevia()}>{previaAtual ? 'Fechar prévia' : 'Prévia por aluno'}</button>}
                 {podeEditar && <motion.button type="button" whileTap={reduzir ? undefined : { scale: 0.97 }} className="r4-acao" onClick={() => setNovo(true)}><Plus size={15} /> Nova aula</motion.button>}
                 </div>
+            </div>
+        <section className={css.centro} {...layout?.item("agenda", "colunas", "Agenda da recepção", 0)} aria-label="Agenda da recepção">
+            <div className={css.cabecalhoLista}>
+                <h2>Lista de aulas</h2>
+                {dados && !dados.erro && <span>{dados.total} {dados.total === 1 ? 'aula' : 'aulas'}</span>}
             </div>
             {podeEditar && campo && selecionadas.length > 0 && <DialogoLote ocupado={ocupado} fechar={() => { setCampo(''); setValor(''); }}>
                 <p>{selecionadas.length} aula(s) selecionada(s)</p>
@@ -384,7 +381,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             {!dados && <p role="status" className={css.mensagem}>Carregando aulas…</p>}
             {dados?.erro && <p role="alert" className={css.mensagem}>{dados.erro} <button type="button" onClick={() => setRevisao((v) => v + 1)}>Tentar novamente</button></p>}
             {dados && !dados.erro && !aulas.length && <p className={css.mensagem}>Nenhuma aula com esses filtros.</p>}
-            {visao === 'financeiro' && previaAtual && <section id="recepcao-consolidado" aria-label="Prévia por aluno"
+            {previaAtual && <section id="recepcao-consolidado" aria-label="Prévia por aluno"
                 className="my-3 origin-top opacity-100 scale-100 rounded-xl border border-sky-500/20 p-3 transition-all duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none">
                 <div className={css.ferramentas}>
                     <strong>{consolidado.length} registros no consolidado</strong>
@@ -447,7 +444,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                             </div>
                             {campoVisivel('aluno') && <button type="button" className={css.aluno} onClick={() => editar(aula)}>
                                 <span className={css.avatar} aria-hidden="true">{obterIniciais(aula.aluno)}</span>
-                                <span><strong>{aula.aluno}</strong>{mostrarDetalhes && <small>{[aula.serie, aula.colegio].filter(Boolean).join(' · ')}</small>}</span>
+                                <span><strong>{aula.aluno}</strong><small>{[aula.serie, aula.colegio].filter(Boolean).join(' · ')}</small></span>
                             </button>}
                         </div>
                         <div className={css.dadosAula}>
@@ -469,14 +466,30 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                                     <span><BookOpen size={15} strokeWidth={1.5} />{aula.materia}{aula.duracao && !new RegExp('\\b' + aula.duracao + '\\b').test(aula.materia) ? ` · ${aula.duracao} min` : ''}</span>
                                 </>}
                                 {campoVisivel('unidade') && <span><IconeUnidade size={15} strokeWidth={1.5} />{aula.unidade || 'Sem unidade'}{aula.unidade && !online && ' · Presencial'}</span>}
-                                {mostrarDetalhes && (aula.acompanhamento || aula.categoria || aula.convenio || aula.evento) &&
-                                    <small>{[aula.acompanhamento && 'Acompanhamento', aula.categoria, aula.convenio, aula.evento].filter(Boolean).join(' · ')}</small>}
                             </div>
                         </div>
-                        {visao === 'financeiro' && <dl className={css.financeiroAula}>
-                            <div><dt>Família</dt><dd>{aula.modelo_cobranca === 'pre_pago' ? 'Pré-pago' : <>{dinheiro(aula.cobrar)} <small>{financeiro[aula.entrada as keyof typeof financeiro]}</small></>}</dd></div>
-                            <div><dt>Repasse</dt><dd>{dinheiro(aula.repasse)} <small>{financeiro[aula.saida as keyof typeof financeiro]}</small></dd></div>
-                        </dl>}
+                        <AnimatePresence initial={false}>
+                            {mostrarDetalhes && <motion.div className={css.expansaoAula}
+                                initial={reduzir ? false : { height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={reduzir ? { duration: 0 } : mola}>
+                                <div className={css.linhaExpandida}>
+                                    <h3>Financeiro</h3>
+                                    <dl>
+                                        <div><dt><span data-fluxo="entrada" />A receber</dt>
+                                            <dd>{dinheiro(aula.cobrar)} <small>{aula.modelo_cobranca === 'pre_pago' ? 'Pacote pré-pago' : statusPagamento(aula.entrada)}</small></dd></div>
+                                        <div><dt><span data-fluxo="saida" />A pagar (repasse)</dt>
+                                            <dd>{dinheiro(aula.repasse)} <small>{statusPagamento(aula.saida)}</small></dd></div>
+                                    </dl>
+                                </div>
+                                <div className={css.linhaExpandida}>
+                                    <h3>Dados da aula</h3>
+                                    <dl><div><dt>Identificador</dt><dd>#{aula.id}</dd></div>
+                                        <div><dt>Auditoria</dt><dd><small>Indisponível nesta lista</small></dd></div></dl>
+                                </div>
+                            </motion.div>}
+                        </AnimatePresence>
                     </motion.article>;
                 })}
                 </motion.div>
@@ -491,9 +504,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </div>}
         </section>
 
-        <AnimatePresence initial={false} mode="popLayout">{mostrarResumo && <motion.aside
-            initial={reduzir ? false : { opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={reduzir ? undefined : { opacity: 0 }}
-            transition={mola} className={css.resumo} {...propsResumo} onDragStartCapture={iniciarArrasteResumo}>
+        <AnimatePresence initial={false}>{mostrarResumo && <motion.aside
+            initial={reduzir ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={reduzir ? { duration: 0 } : mola} className={css.resumo} {...propsResumo} onDragStartCapture={iniciarArrasteResumo}>
             <h2>Resumo do período</h2>
             <p className={css.periodoResumo}>{filtros.de && filtros.ate ? `${formatarDataBR(filtros.de)} a ${formatarDataBR(filtros.ate)}` : 'Conforme os filtros aplicados'}</p>
             <dl className={css.valores}>
