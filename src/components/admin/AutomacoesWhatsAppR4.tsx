@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { ConfiguracoesOperacaoR4 } from './OperacaoPainelR4';
 import { ArrowLeft, ArrowUpRight, Bell, FileText, MessageSquare, X, Zap } from 'lucide-react';
 import {
     EVENTOS_WHATSAPP, TITULOS_MODELO, VARIAVEIS_MODELO, renderizarModelo, validarModelo,
@@ -15,12 +17,17 @@ const gatilhos = {
 };
 const status = { padrao: 'Fluxo atual', piloto: 'Em teste', ativo: 'Texto do painel' };
 const borda = 'border border-[var(--r4-borda)]';
-const botao = 'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] disabled:opacity-50';
+const foco = ' focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500';
+const mola = { type: 'spring', stiffness: 380, damping: 30 } as const;
+const entrada = { oculta: { opacity: 0, y: 6 }, visivel: { opacity: 1, y: 0, transition: mola } };
+const botao = 'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] disabled:opacity-50' + foco;
 const principal = botao + ' r4-acao hover:brightness-110 hover:shadow-md';
-const campo = borda + ' w-full rounded-lg bg-[var(--r4-painel)] p-2.5 text-sm transition-all duration-150 focus:ring-2 focus:ring-sky-500/30';
+const campo = borda + ' w-full rounded-lg bg-[var(--r4-painel)] p-2.5 text-sm transition-all duration-150 ' + foco;
 
 export default function AutomacoesWhatsAppR4({ className }: { className: string }) {
     const dialogo = useRef<HTMLDialogElement>(null);
+    const reduzir = useReducedMotion();
+    const [aberto, setAberto] = useState(false);
     const editor = useRef<HTMLTextAreaElement>(null);
     const [modelos, setModelos] = useState<Record<EventoWhatsApp, ModeloWhatsApp> | null>(null);
     const [evento, setEvento] = useState<EventoWhatsApp | null>(null);
@@ -80,15 +87,17 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
     }
 
     return <>
-        <button type="button" className={className + ' text-left transition-all duration-200 active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40'}
-            onClick={() => { setEvento(null); setAviso(''); dialogo.current?.showModal(); void carregar(); }}>
+        <button type="button" className={className + ' text-left transition-all duration-200 active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40' + foco}
+            onClick={() => { setEvento(null); setAviso(''); dialogo.current?.showModal(); setAberto(true); void carregar(); }}>
             <span className="flex w-full items-center justify-between"><Zap size={20} /><ArrowUpRight size={16} /></span>
             <strong>Automações</strong>
             <small>Mensagens de confirmação, lembrete e evolução</small>
         </button>
-        <dialog ref={dialogo} aria-labelledby="automacoes-r4-titulo"
+        <motion.dialog ref={dialogo} onClose={() => setAberto(false)} initial={false}
+            animate={aberto && !reduzir ? { opacity: 1, scale: 1, y: 0 } : { opacity: reduzir ? 1 : 0, scale: reduzir ? 1 : 0.95, y: reduzir ? 0 : 8 }}
+            transition={reduzir ? { duration: 0 } : mola} aria-labelledby="automacoes-r4-titulo"
             onCancel={(e) => { if (ocupado) e.preventDefault(); }}
-            className={borda + ' fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-5xl overflow-auto rounded-2xl bg-[var(--r4-painel)] text-[var(--r4-leitura)] shadow-2xl backdrop:bg-slate-950/65 transition-all duration-150 ease-out open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0'}>
+            className={borda + ' fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-auto rounded-2xl bg-[var(--r4-painel)] text-[var(--r4-leitura)] shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-[12px]'}>
             <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-[var(--r4-borda)] bg-[var(--r4-painel)] px-4 py-3 sm:px-6">
                 {evento && <button type="button" aria-label="Voltar às automações" className={botao} disabled={ocupado}
                     onClick={() => { setEvento(null); setErro(''); setAviso(''); }}><ArrowLeft size={18} /></button>}
@@ -99,12 +108,18 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
             <div className="space-y-4 p-4 sm:p-6">
                 {erro && <p role="alert" className="rounded-lg bg-rose-500/10 p-3 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm">{aviso}</p>}
+                {aberto && <div hidden={Boolean(evento)}>
+                    <ConfiguracoesOperacaoR4 somentePortal />
+                </div>}
+                {!evento && <h3 className="border-t border-[var(--r4-borda)] pt-4 text-sm font-semibold">Fluxos e modelos de mensagens</h3>}
                 {!evento && (ocupado ? <p role="status">Carregando automações…</p> : modelos ? (
-                    <div className="grid gap-3 sm:grid-cols-3">{EVENTOS_WHATSAPP.map((chave) => {
+                    <motion.div className="grid gap-3 sm:grid-cols-3" initial={reduzir ? false : 'oculta'} animate="visivel"
+                        variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.04 } } }}>{EVENTOS_WHATSAPP.map((chave) => {
                         const Icone = icones[chave];
                         const config = modelos[chave];
-                        return <button type="button" key={chave}
-                            className={borda + ' space-y-2 rounded-xl p-4 text-left transition-all duration-200 ease-out active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40'}
+                        return <motion.button type="button" key={chave} variants={reduzir ? undefined : entrada}
+                            whileHover={reduzir ? undefined : { y: -2 }} whileTap={reduzir ? undefined : { scale: 0.98 }} transition={mola}
+                            className={borda + ' space-y-2 rounded-xl p-4 text-left transition-all duration-200 ease-out active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40' + foco}
                             onClick={() => { setEvento(chave); setRascunho(config); setErro(''); }}>
                             <span className="flex items-center justify-between gap-2">
                                 <span className="rounded-lg bg-sky-500/10 p-2"><Icone size={18} /></span>
@@ -112,9 +127,13 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
                             </span>
                             <strong className="block text-sm">{TITULOS_MODELO[chave]}</strong>
                             <span className="block text-xs">{gatilhos[chave]}</span>
-                            <span className="line-clamp-2 text-xs opacity-75">{config.modelo}</span>
-                        </button>;
-                    })}</div>
+                            <span className="line-clamp-3 break-words text-xs opacity-80">
+                                {config.modelo.split(/(\{\{[^{}]+\}\})/).map((parte, i) => i % 2
+                                    ? <code key={i} className="rounded bg-sky-500/10 px-0.5">{parte}</code>
+                                    : parte)}
+                            </span>
+                        </motion.button>;
+                    })}</motion.div>
                 ) : <button className={principal} type="button" onClick={() => void carregar()}>Tentar novamente</button>)}
 
                 {evento && rascunho && (
@@ -125,7 +144,7 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
                                 <div className="flex flex-wrap gap-1.5">
                                     {Object.keys(VARIAVEIS_MODELO).filter((chave) => chave !== 'evolucao' || evento === 'evolucao').map((chave) => (
                                         <button type="button" key={chave} onClick={() => inserir(chave)}
-                                            className={borda + ' rounded-md px-2 py-1 text-xs transition-colors duration-200 ease-in-out hover:bg-sky-500/10 active:scale-[0.98]'}>{chave}</button>
+                                            className={borda + ' rounded-md px-2 py-1 text-xs transition-colors duration-200 ease-in-out hover:bg-sky-500/10 active:scale-[0.98]' + foco}>{chave}</button>
                                     ))}
                                 </div>
                                 <textarea id="r4-modelo-texto" ref={editor} rows={9} maxLength={4000} className={campo}
@@ -160,7 +179,7 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
                                     <input type="number" min={2} max={168} className={campo} value={rascunho.antecedencia}
                                         onChange={(e) => setRascunho({ ...rascunho, antecedencia: Number(e.target.value) })} />
                                 </label>
-                                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rascunho.pausado}
+                                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className={foco} checked={rascunho.pausado}
                                     onChange={(e) => setRascunho({ ...rascunho, pausado: e.target.checked })} />Pausar lembretes automáticos</label>
                             </>}
                         </div>
@@ -172,6 +191,6 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
                     </form>
                 )}
             </div>
-        </dialog>
+        </motion.dialog>
     </>;
 }

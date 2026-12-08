@@ -662,7 +662,7 @@ export default function PainelAdmin({
         { id: 'portal-regras', rotulo: 'Regras e automação', subtitulo: 'Antecedência e confirmação', icone: <ClipboardCheck className="w-4 h-4" /> },
         { id: 'configuracoes', rotulo: 'Configurações', subtitulo: 'Agenda e permissões', icone: <LayoutGrid className="w-4 h-4" /> },
         { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <Users className="w-4 h-4" /> },
-        { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <CalendarDays className="w-4 h-4" /> },
+        { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
         { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <ClipboardCheck className="w-4 h-4" /> },
         {
             id: 'agendamentos',
@@ -848,14 +848,14 @@ export default function PainelAdmin({
     }
 
     function renderConteudoSidebar(recolhida = false) {
-        const principais = [...itensPrincipais, ...itensPortal.filter(item => item.id !== 'portal')];
+        const principais = itensPrincipais;
         const filtrar = (item: (typeof itensVisiveis)[number]) => (textoR4(item.rotulo) + ' ' + textoR4(item.subtitulo))
             .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(buscaSidebar.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
         const grupos = [
             ['Visão geral', principais.filter(item => ['inicio','mapa','recepcao'].includes(item.id))],
-            ['Operação', principais.filter(item => ['portal','portal-textos','portal-regras','datas'].includes(item.id))],
+            ['Operação', principais.filter(item => item.id === 'portal')],
         ] as const;
-        const estrutura = principais.filter(item => !grupos.some(([, itens]) => itens.includes(item)));
+        const estrutura = itensPortal.filter(item => item.id === 'unidades');
         return <div className="r4-sidebar-shell">
             <div className="r4-sidebar-scroll overflow-x-hidden! overflow-y-auto! [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!" onScroll={() => setDicaSidebar(undefined)}>
                     <div className="r4-sidebar-marca flex items-center justify-between w-full">

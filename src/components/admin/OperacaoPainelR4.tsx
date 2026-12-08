@@ -10,6 +10,7 @@ import MetaFeedbackR4 from './MetaFeedbackR4';
 import DetalhesFeedbackR4 from './MetaFeedbackDashboardR4';
 import feedbackCss from './MetaFeedbackDashboardR4.module.css';
 import Link from 'next/link';
+import { ArrowUpRight } from 'lucide-react';
 import { CORES_STATUS_R4, OPERACAO_PADRAO, PERMISSOES_R4, podeOperacao, type OperacaoR4, type PermissaoR4, type PerfilOperacao } from '@/lib/operacao-r4';
 import { LISTA_STATUS_AULA_R4, obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -50,6 +51,7 @@ function Opcao({ texto, valor, mudar }: { texto: string; valor: boolean; mudar: 
 }
 
 export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePortal?: boolean }) {
+    const reduzir = useReducedMotion();
     const { cfg, setCfg, carregado, erro } = useOperacaoR4();
     const [aviso, setAviso] = useState('');
     const [salvando, setSalvando] = useState(false);
@@ -129,17 +131,36 @@ export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePort
             <Opcao texto="Permitir que atendentes cadastrem alunos" valor={cfg.recepcaoCadastra} mudar={(v) => alterar('recepcaoCadastra', v)} />
         </Secao>
         </>}
-        {somentePortal && <Secao id="automacao" titulo="Central de automação">
-            <p className="text-sm">A confirmação por WhatsApp aguarda a conexão de um número exclusivo de automação. A antecedência já é usada no portal do aluno e será usada também nas respostas recebidas pelo WhatsApp.</p>
-            <label className="flex gap-2 items-center py-2 text-sm">
-                <input type="checkbox" disabled /> Envio automático de mensagens · aguardando integração
-            </label>
-            <label className="grid gap-1 text-sm max-w-sm mt-2">Antecedência mínima para desmarcar sem cobrança (horas)
-                <input className={campo} type="number" min={0} max={168} value={cfg.antecedencia} onChange={(e) => alterar('antecedencia', Number(e.target.value))} />
-            </label>
-            <Link className="inline-block underline mt-2 text-sm" href="/admin/whatsapp">Abrir configuração do WhatsApp</Link>
-        </Secao>}
-        <button className={acao + " order-last self-start"} type="submit" disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar configurações'}</button>
+        {somentePortal ? <Secao id="automacao" titulo="Central de automação">
+            <div className="grid gap-4">
+                <label className="r4-painel-secundario flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
+                    <span className="grid gap-1">
+                        <strong>Envio automático de mensagens</strong>
+                        <span className="w-fit rounded-full bg-sky-500/10 px-2 py-0.5 text-xs">Aguardando integração</span>
+                    </span>
+                    <span className="relative inline-flex shrink-0">
+                        <input type="checkbox" role="switch" aria-label="Envio automático de mensagens" disabled className="peer sr-only" />
+                        <span aria-hidden="true" className="relative h-6 w-11 rounded-full border border-[var(--r4-borda)] bg-slate-500/25 after:absolute after:left-1 after:top-[3px] after:size-4 after:rounded-full after:bg-slate-400 after:content-[''] motion-safe:after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-500" />
+                    </span>
+                </label>
+                <label className="grid gap-1 text-sm">
+                    <span className="font-medium">Antecedência mínima para desmarcar sem cobrança</span>
+                    <span className="relative block max-w-40">
+                        <input className={campo + ' w-full pr-16 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500'}
+                            type="number" min={0} max={168} value={cfg.antecedencia} onChange={(e) => alterar('antecedencia', Number(e.target.value))} />
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs opacity-70">horas</span>
+                    </span>
+                    <span className="text-xs opacity-80">Prazo aplicado no Portal do Aluno, previsto também para as respostas do WhatsApp após a integração.</span>
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--r4-borda)] pt-3">
+                    <Link className="inline-flex items-center gap-1 rounded text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500" href="/admin/whatsapp">
+                        Abrir configuração do WhatsApp <ArrowUpRight size={14} aria-hidden="true" />
+                    </Link>
+                    <motion.button whileTap={reduzir ? undefined : { scale: 0.97 }} className={acao + ' focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500'}
+                        type="submit" disabled={salvando}>{salvando ? 'Salvando.' : 'Salvar configurações'}</motion.button>
+                </div>
+            </div>
+        </Secao> : <button className={acao + " order-last self-start"} type="submit" disabled={salvando}>{salvando ? 'Salvando.' : 'Salvar configurações'}</button>}
         {aviso && <p role="status">{aviso}</p>}
     </form>;
 }
