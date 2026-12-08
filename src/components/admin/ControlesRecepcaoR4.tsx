@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronDown, X } from 'lucide-react';
 import css from './RecepcaoR4.module.css';
 
-export const mola = { type: 'spring', stiffness: 380, damping: 30 } as const;
+export const mola = { type: 'spring', stiffness: 420, damping: 32 } as const;
 
 export function Acordeao({ titulo, ativo, inicial = false, children }: {
     titulo: string; ativo?: boolean; inicial?: boolean; children: ReactNode;
@@ -74,7 +74,7 @@ export function MenuRecepcao({ rotulo, escuro, contador, discreto, classe, descr
     return <>
         <motion.button type="button" ref={botao} className={classe || css.menuTrigger} data-discreto={discreto}
             aria-expanded={aberto} aria-controls={aberto ? id : undefined} aria-label={descricao} disabled={disabled}
-            whileTap={reduzir ? undefined : { scale: 0.97 }} onClick={() => {
+            whileTap={reduzir ? undefined : { scale: 0.97 }} transition={reduzir ? { duration: 0 } : mola} onClick={() => {
                 if (aberto) { fechar(); return; }
                 const rect = botao.current?.getBoundingClientRect();
                 if (!rect) return;
@@ -106,7 +106,7 @@ export function DialogoLote({ ocupado, fechar, children }: { ocupado: boolean; f
     }, []);
     return <motion.dialog ref={dialogo} className={css.dialogoLote} aria-labelledby={titulo}
         initial={reduzir ? false : { opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={mola} onCancel={(e) => { e.preventDefault(); if (!ocupado) fechar(); }}>
+        transition={reduzir ? { duration: 0 } : mola} onCancel={(e) => { e.preventDefault(); if (!ocupado) fechar(); }}>
         <header><h2 id={titulo}>Editar seleção</h2>
             <button type="button" aria-label="Fechar" disabled={ocupado} onClick={fechar}><X size={18} /></button>
         </header>

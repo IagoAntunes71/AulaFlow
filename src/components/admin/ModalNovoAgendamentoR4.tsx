@@ -305,7 +305,7 @@ export default function ModalNovoAgendamentoR4({
             <motion.div
                 initial={naRecepcao && !reduzirRecepcao ? { opacity: 0, scale: 0.95, y: 8 } : false}
                 animate={naRecepcao ? { opacity: 1, scale: 1, y: 0 } : undefined}
-                transition={reduzirRecepcao ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+                transition={reduzirRecepcao ? { duration: 0 } : { type: 'spring', stiffness: naRecepcao ? 420 : 380, damping: naRecepcao ? 32 : 30 }}
                 className={`border rounded-2xl max-w-xl w-full p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92dvh] overflow-y-auto ${naRecepcao ? '' : 'motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95'} ${clsCard}`}
             >
                 <div className="flex items-center justify-between">

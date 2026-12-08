@@ -16,7 +16,7 @@ import { padraoEscolarR4 } from '../padrao-escolar-r4';
 import { useRouter } from 'next/navigation';
 import type { SessaoAdmin } from '@/lib/admin-auth';
 import { enderecoAdmin, MODULOS_GESTAO, MODULOS_PORTAL, podeAcessarModulo } from '@/lib/admin-navegacao';
-import { BarraLayoutR4, BotoesLayoutR4, LayoutR4Context, useEditorLayoutR4 } from './EditorLayoutR4';
+import { BarraLayoutR4, LayoutR4Context, useEditorLayoutR4 } from './EditorLayoutR4';
 import { CardsLayoutR4, TextosLivresR4, TextoLayoutR4 } from './ConteudoLayoutR4';
 import InicioAdminR4, { type ResumoSemana } from './InicioAdminR4';
 import {
@@ -46,6 +46,7 @@ import {
     Power,
     RefreshCw,
     Search,
+    PanelLeft,
     Sun,
     UserCog,
     Users,
@@ -1033,15 +1034,12 @@ export default function PainelAdmin({
             )}
 
             <div className="flex-1 min-w-0 flex flex-col">
-                {!mapa && <header
+                {!mapa && aba !== 'recepcao' && <header
                     className="r4-admin-topo sticky top-0 z-30 border-b px-4 sm:px-6 py-2.5"
                 >
                     <div
                         className={`${
-                            mapa || inicio
-                                ? 'w-full max-w-none'
-                                : aba === 'recepcao' ? 'max-w-[1680px]'
-                                    : 'max-w-[1440px]'
+                            inicio ? 'w-full max-w-none' : 'max-w-[1440px]'
                         } mx-auto flex flex-wrap items-center gap-4 ${inicio ? "justify-start" : "justify-between"}`}
                     >
                         <div className="flex flex-1 items-center gap-2.5">
@@ -1115,19 +1113,24 @@ export default function PainelAdmin({
                                     </>
                                 )}
                             </button>
-                                    {admin && <BotoesLayoutR4 editor={editorLayout} />}
                                 </>}
                             </div>
                         </div>
                     </div>
                 </header>}
+                {aba === 'recepcao' && <button type="button"
+                    aria-label={textoR4("Abrir menu")} aria-expanded={menuMobileAberto}
+                    onClick={() => setMenuMobileAberto(true)}
+                    className="ms-2.5 mt-2.5 self-start rounded-md border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-2 transition-colors hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 motion-safe:active:scale-95 lg:hidden">
+                    <PanelLeft size={16} aria-hidden="true" />
+                </button>}
                 <LayoutR4Context.Provider value={editorLayout}>
                 <div ref={setPainelLayout} data-r4-posicionando-texto={!inicio && Boolean(editorLayout.posicionarTexto) || undefined}
                     onClickCapture={!inicio ? editorLayout.colocarTexto : undefined}
                     className={`${
                         mapa
                             ? 'max-w-full px-1 py-1'
-                            : aba === 'recepcao' ? 'max-w-[1728px] px-4 sm:px-6 py-5'
+                            : aba === 'recepcao' ? 'max-w-none p-2.5'
                             : aba === 'professores' ? 'max-w-full px-4 sm:px-8 py-6'
                                     : inicio ? 'max-w-none px-4 md:px-6 py-6'
                                         : 'max-w-[1440px] px-4 sm:px-8 py-6'

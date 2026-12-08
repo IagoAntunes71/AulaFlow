@@ -25,13 +25,13 @@ type Resposta = { resultados: Aula[]; total: number; temMais: boolean; resumo: R
 const financeiro = { pendente: 'Pendente', baixado: 'Baixado', isento: 'Isento' };
 const coresRecepcao: Partial<Record<StatusAulaR4, string>> = {
     agendado: '#2563eb', confirmado: '#10b981', realizado: '#0d9488',
-    desmarcado_com_cobranca: '#eab308', desmarcado_sem_cobranca: '#64748b', cancelado: '#64748b',
+    desmarcado_com_cobranca: '#d97706', desmarcado_sem_cobranca: '#64748b', cancelado: '#71717a',
 };
 const opcoesFinanceiras = Object.entries(financeiro);
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const dinheiro = (valor: number) => brl.format(valor);
-const transicaoAcao = 'transition-all duration-150 ease-out active:scale-[0.98]';
-const transicaoAba = 'transition-colors duration-200 ease-in-out active:scale-[0.98]';
+const transicaoAcao = 'transition-colors duration-150 ease-out motion-safe:active:scale-[0.98]';
+const transicaoAba = 'transition-colors duration-150 ease-out motion-safe:active:scale-[0.98]';
 const transicaoCampo = 'transition-all duration-150 ';
 const filtrosTexto = [
     ['materia', 'Matéria / serviço', BookOpen], ['professor', 'Professor', UserRound],
@@ -316,8 +316,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </div>
             <div className={css.barraPrincipal}>
                 <div className={css.visoes} role="group" aria-label="Exibição">
-                    <button type="button" className={transicaoAba} {...layout?.item("aba_aulas", "abas_recepcao", "Aulas")} aria-pressed={visao === 'aulas'} onClick={() => setVisao('aulas')}><TextoLayoutR4 id="aba_aulas" campo="titulo" texto="Aulas" /></button>
-                    <button type="button" className={transicaoAba} {...layout?.item("aba_financeiro", "abas_recepcao", "Financeiro")} aria-pressed={visao === 'financeiro'} onClick={() => setVisao('financeiro')}><TextoLayoutR4 id="aba_financeiro" campo="titulo" texto="Financeiro" /></button>
+                    <button type="button" className={transicaoAba} {...layout?.item("aba_aulas", "abas_recepcao", "Aulas")} aria-pressed={visao === 'aulas'} onClick={() => setVisao('aulas')}>{visao === 'aulas' && <motion.span aria-hidden="true" layoutId={reduzir ? undefined : 'visaoRecepcao'} transition={mola} />}<b><TextoLayoutR4 id="aba_aulas" campo="titulo" texto="Aulas" /></b></button>
+                    <button type="button" className={transicaoAba} {...layout?.item("aba_financeiro", "abas_recepcao", "Financeiro")} aria-pressed={visao === 'financeiro'} onClick={() => setVisao('financeiro')}>{visao === 'financeiro' && <motion.span aria-hidden="true" layoutId={reduzir ? undefined : 'visaoRecepcao'} transition={mola} />}<b><TextoLayoutR4 id="aba_financeiro" campo="titulo" texto="Financeiro" /></b></button>
                 </div>
             </div>
             <div className={css.toolbar}>
@@ -427,10 +427,10 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                         }} /> Selecionar página
                 </label>
                 <motion.div className={css.cartoes} initial={reduzir ? false : 'oculto'} animate="visivel"
-                    variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.03 } } }}>
+                    variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.02 } } }}>
                 {aulas.map((aula) => {
                     const status = obterMetaStatusR4(aula.status);
-                    const cor = cfg.status[status.valor]?.cor || coresRecepcao[status.valor] || CORES_STATUS_R4[status.valor];
+                    const cor = coresRecepcao[status.valor] || cfg.status[status.valor]?.cor || CORES_STATUS_R4[status.valor];
                     const selecionada = selecionadas.includes(aula.id);
                     const online = Boolean(unidades.find(u => u.id === aula.unidade_id)?.unidade_presencial_id) || /^online\b/i.test(aula.unidade || '');
                     const IconeUnidade = online ? Globe : MapPin;
@@ -459,7 +459,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                                             fechar();
                                             if (item.valor !== status.valor) void mudarStatus(aula, item.valor);
                                         }}>
-                                            <span className={css.ponto} style={{ '--cor-aula': cfg.status[item.valor]?.cor || coresRecepcao[item.valor] || CORES_STATUS_R4[item.valor] } as CSSProperties} />
+                                            <span className={css.ponto} style={{ '--cor-aula': coresRecepcao[item.valor] || cfg.status[item.valor]?.cor || CORES_STATUS_R4[item.valor] } as CSSProperties} />
                                             {item.rotulo}{item.valor === status.valor && <Check size={15} className="ml-auto" />}
                                         </button>)}
                                 </>}</MenuRecepcao> : <div className={css.faixaStatus}>{status.rotulo}</div>)}

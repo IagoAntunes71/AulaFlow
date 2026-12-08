@@ -383,7 +383,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     return (
         <motion.dialog initial={naRecepcao && !reduzido ? { opacity: 0, scale: 0.95, y: 8 } : false}
             animate={naRecepcao ? { opacity: 1, scale: 1, y: 0 } : undefined}
-            transition={reduzido ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 30 }}
+            transition={reduzido ? { duration: 0 } : { type: 'spring', stiffness: naRecepcao ? 420 : 380, damping: naRecepcao ? 32 : 30 }}
             ref={(el) => { if (el && !el.open) el.showModal(); }} aria-labelledby="financeiro-r4-titulo"
             onCancel={(e) => { e.preventDefault(); if (salvando) return; if (operacao) setOperacao(null); else onFechar(); }}
             className={`fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-3xl overflow-y-auto rounded-2xl border p-0 shadow-xl backdrop:bg-slate-950/65 ${naRecepcao ? 'backdrop:backdrop-blur-[10px]' : 'transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'} ${escuro ? 'bg-slate-900 text-slate-100 [--r4-painel:#0f172a]' : 'bg-white text-slate-800'}`}>
