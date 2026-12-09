@@ -207,7 +207,7 @@
     width: 100%; justify-content: space-between; text-align: left; font-weight: 600; border-top-right-radius: 5px;
     background: var(--cor-aula); color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .65);
 }
-.detalhesAula { display: grid; gap: 8px; padding: 12px 14px; overflow-wrap: anywhere; }
+.detalhesAula { display: grid; gap: 10px; padding: 14px 16px; overflow-wrap: anywhere; }
 .detalhesAula svg, .dataAula svg { flex: none; color: var(--acento); }
 .cartoes .aula .financeiroAula { grid-column: 1/-1; padding: 8px 12px; }
 .valores > div, .indicadores > div { border: 1px solid var(--linha); border-radius: 8px; }
@@ -485,3 +485,61 @@
 @media (max-width: 640px) {
     .metadadosAula { border-inline-start: 0; padding-top: 0; }
 }
+
+.menuAgendaLote > button {
+    min-height: 38px;
+    white-space: normal;
+}
+.menuAgendaLote > button + button { border-top: 1px solid var(--linha); }
+.menuAgendaLote svg { color: var(--acento); flex: none; }
+.acaoDestrutiva, .menuAgendaLote .acaoDestrutiva svg { color: #be123c; }
+[data-tema='escuro'] .acaoDestrutiva, [data-tema='escuro'] .menuAgendaLote .acaoDestrutiva svg { color: #fb7185; }
+
+.edicaoLote {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(540px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 24px;
+    background: #fff;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 16px 42px rgb(0 0 0 / .22);
+}
+.edicaoLote[data-tema='escuro'] { background: #151e32; color: #f8fafc; border-color: #334155; color-scheme: dark; }
+.edicaoLote::backdrop { background: rgb(0 0 0 / .4); backdrop-filter: blur(4px); }
+.edicaoLote form, .camposLote, .opcoesStatusLote { display: grid; gap: 12px; min-width: 0; }
+.edicaoLote header, .edicaoLote footer, .avisoLote { display: flex; gap: 10px; align-items: center; }
+.edicaoLote header h2 { flex: 1; font-size: 16px; font-weight: 700; }
+.edicaoLote header > svg { color: var(--acento); flex: none; }
+.edicaoLote[data-excluir] header > svg { color: #e11d48; }
+.avisoLote { padding: 12px 16px; border: 1px solid #bae6fd; border-radius: 12px; color: #0369a1; background: #f0f9ff; font-size: 12px; }
+.avisoLote svg { flex: none; }
+[data-tema='escuro'] .avisoLote { color: #38bdf8; background: rgb(8 47 73 / .5); border-color: #075985; }
+.camposLote label { display: grid; gap: 6px; }
+.camposLote :is(select, input[type='time']), .opcoesStatusLote label, .edicaoLote footer button {
+    min-height: 42px;
+    padding: 8px 12px;
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+}
+.camposLote select { width: 100%; background: var(--superficie); }
+.horariosLote { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.opcoesStatusLote legend { margin-bottom: 8px; }
+.opcoesStatusLote label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.opcoesStatusLote label:has(:checked) { border-color: var(--acento); background: rgb(56 189 248 / .10); }
+.pontoStatusLote { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.edicaoLote footer { padding-top: 12px; border-top: 1px solid var(--linha); }
+.edicaoLote footer button { display: inline-flex; gap: 8px; align-items: center; }
+.edicaoLote footer button[type='submit'] { color: white; background: #0369a1; }
+.edicaoLote footer button[type='submit']:hover:not(:disabled) { background: #075985; }
+.edicaoLote[data-excluir] footer button[type='submit'] { background: #dc2626; }
+.edicaoLote[data-excluir] footer button[type='submit']:hover:not(:disabled) { background: #b91c1c; }
+.errosLote { overflow: auto; max-height: 150px; padding: 8px; border: 1px solid var(--linha); border-radius: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+    .edicaoLote :is(button, label), .menuAgendaLote button { transition: background-color 150ms, border-color 150ms; }
+}
+@media (max-width: 420px) { .horariosLote { grid-template-columns: minmax(0, 1fr); } }

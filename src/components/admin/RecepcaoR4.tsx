@@ -1,5 +1,6 @@
 'use client';
 import ArquivoAgendamentosR4 from './ArquivoAgendamentosR4';
+import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './EditarAgendaLoteR4';
 import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -8,7 +9,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { Acordeao, MenuRecepcao, DialogoLote, mola } from './ControlesRecepcaoR4';
-import { BookOpen, Calendar, Check, Clock, Download, Globe, MapPin, Plus, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { BookOpen, Calendar, Check, Clock, Download, Globe, MapPin, Plus, RotateCcw, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { LISTA_STATUS_AULA_R4, obterMetaStatusR4, type StatusAulaR4 } from '@/lib/agenda-status-r4';
 import { CORES_STATUS_R4, podeOperacao, type PerfilOperacao } from '@/lib/operacao-r4';
 import { consolidarRecepcao, gerarCsvRecepcao } from '@/lib/recepcao-financeiro';
@@ -87,6 +88,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [arquivoAberto, setArquivoAberto] = useState(false);
     const [editor, setEditor] = useState<AgendamentoAdmin | null>(null);
     const [novo, setNovo] = useState(false);
+    const [acaoLote, setAcaoLote] = useState<AcaoAgendaLote | null>(null);
     const [campo, setCampo] = useState('');
     const [valor, setValor] = useState('');
     const [ocupado, setOcupado] = useState(false);
@@ -137,6 +139,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     function limparSelecao() {
         setPrevia(null);
         setSelecionadas([]);
+        setAcaoLote(null);
         setCampo('');
         setValor('');
     }
@@ -335,17 +338,22 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     {podeEditar && <label><input type="checkbox" checked={arquivoAberto} onChange={(e) => { fechar(); setArquivoAberto(e.target.checked); }} /> Aulas excluídas</label>}
                 </>}</MenuRecepcao>
                 {podeEditar && <MenuRecepcao escuro={escuro} rotulo="Editar agenda" contador={selecionadas.length} discreto={!selecionadas.length}>{(fechar) => <>
-                    <button type="button" disabled={ocupado || selecionadas.length !== 1 || !aulas.some(a => a.id === selecionadas[0])}
-                        onClick={() => {
-                            const aula = aulas.find(a => a.id === selecionadas[0]);
-                            if (aula) { fechar(); editar(aula); }
-                        }}>Editar aula selecionada</button>
-                    <button type="button" onClick={() => { fechar(); setArquivoAberto(true); }}>Restaurar aulas excluídas</button>
-                    {selecionadas.length > 1 && <small>Horário, status, professor, matéria e exclusão são editados por aula.</small>}
-                    {(['categoria', 'convenio', 'evento'] as const).map((opcao, i) => <button type="button" key={opcao}
-                        disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo(opcao); setValor(''); }}>
-                        {['Definir categoria', 'Definir convênio', 'Definir evento'][i]}
-                    </button>)}
+                    <div className={css.menuAgendaLote}>
+                        {(['horario', 'status', 'professor', 'unidade'] as const).map(acao => {
+                            const { titulo, Icone } = acoesAgendaLote[acao];
+                            return <button key={acao} type="button" disabled={ocupado || !selecionadas.length}
+                                onClick={() => { fechar(); setAcaoLote(acao); }}>
+                                <Icone size={16} aria-hidden="true" />{titulo}
+                            </button>;
+                        })}
+                        <button type="button" disabled={ocupado} onClick={() => { fechar(); setArquivoAberto(true); }}>
+                            <RotateCcw size={16} aria-hidden="true" />Restaurar aulas excluídas
+                        </button>
+                        {perfil !== 'professor' && <button type="button" className={css.acaoDestrutiva}
+                            disabled={ocupado || !selecionadas.length} onClick={() => { fechar(); setAcaoLote('excluir'); }}>
+                            <acoesAgendaLote.excluir.Icone size={16} aria-hidden="true" />{acoesAgendaLote.excluir.titulo}
+                        </button>}
+                    </div>
                 </>}</MenuRecepcao>}
                 <MenuRecepcao escuro={escuro} rotulo="$ Financeiro">{(fechar) => <>
                     <button type="button" disabled={ocupado} onClick={() => { fechar(); void atualizar(); }}>Atualizar valores exibidos</button>
@@ -380,6 +388,20 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 <h2>Lista de aulas</h2>
                 {dados && !dados.erro && <span>{dados.total} {dados.total === 1 ? 'aula' : 'aulas'}</span>}
             </div>
+            {podeEditar && acaoLote && selecionadas.length > 0 && <EditarAgendaLoteR4
+                acao={acaoLote} ids={selecionadas} professores={professores} unidades={unidades} escuro={escuro}
+                status={LISTA_STATUS_AULA_R4.filter(item => cfg.status[item.valor]?.ativo &&
+                    (perfil !== 'professor' || item.valor === 'realizado')).map(item => ({
+                    valor: item.valor, rotulo: item.rotulo,
+                    cor: item.valor === 'desmarcado_sem_cobranca' ? '#fb7185' : coresRecepcao[item.valor] || CORES_STATUS_R4[item.valor],
+                }))}
+                fechar={() => setAcaoLote(null)}
+                concluir={(sucessos, falhas) => {
+                    setSelecionadas(falhas);
+                    if (!falhas.length) setAcaoLote(null);
+                    setMensagem(`${sucessos} aula(s) ${acaoLote === 'excluir' ? 'excluída(s)' : 'atualizada(s)'}.`);
+                    if (sucessos) void atualizar().catch(() => setMensagem('As alterações foram salvas. Atualize o painel para conferir.'));
+                }} />}
             {podeEditar && campo && selecionadas.length > 0 && <DialogoLote ocupado={ocupado} fechar={() => { setCampo(''); setValor(''); }}>
                 <p>{selecionadas.length} aula(s) selecionada(s)</p>
                 {mensagem && <p role="status">{mensagem}</p>}
@@ -543,7 +565,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         </motion.aside>}</AnimatePresence>
 
         {financeiroAberto && <FinanceiroR4 naRecepcao escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
-        {arquivoAberto && <ArquivoAgendamentosR4 escuro={escuro} onFechar={() => setArquivoAberto(false)}
+        {arquivoAberto && <ArquivoAgendamentosR4 escuro={escuro} onFechar={() => { setArquivoAberto(false); setRevisao(v => v + 1); }}
             onSelecionar={(aula) => { setArquivoAberto(false); setEditor(aula); }} />}
         <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
             escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />

@@ -558,7 +558,14 @@ export async function PATCH(req: NextRequest) {
             return erro('Status inválido.', 400);
         }
         const camposAgenda = ['professor_id', 'unidade_id', 'aluno_id', 'data', 'hora_inicio', 'materia', 'duracao_minutos', 'observacoes'];
-        const edicao = camposAgenda.some((campo) => campo in body);
+        const horarioLote = body.acao === 'horarioLote';
+        const edicao = horarioLote || camposAgenda.some((campo) => campo in body);
+        const horaValida = (hora: unknown) => typeof hora === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(hora);
+        if (horarioLote && (
+            (body.hora_inicio === undefined && body.hora_fim === undefined) ||
+            (body.hora_inicio !== undefined && !horaValida(body.hora_inicio)) ||
+            (body.hora_fim !== undefined && !horaValida(body.hora_fim))
+        )) return erro('Informe pelo menos um horário válido.', 400);
         if (sessao.role === 'professor' &&
             status !== undefined && status !== 'realizado') return erro('Seu perfil não permite essa alteração.', 403);
 
@@ -602,7 +609,9 @@ export async function PATCH(req: NextRequest) {
         const inicio = String(body.hora_inicio ?? aula.inicio);
         const duracaoOriginal = aula.fim && aula.inicio
             ? horaParaMinutos(aula.fim) - horaParaMinutos(aula.inicio) : 0;
-        const duracao = Number(body.duracao_minutos ?? (duracaoOriginal > 0 ? duracaoOriginal : aula.duracao_minutos || 100));
+        const duracao = horarioLote
+            ? horaParaMinutos(String(body.hora_fim ?? aula.fim ?? '')) - horaParaMinutos(inicio)
+            : Number(body.duracao_minutos ?? (duracaoOriginal > 0 ? duracaoOriginal : aula.duracao_minutos || 100));
         const fimMinutos = horaParaMinutos(inicio) + duracao;
         if (edicao) {
             const dataValida = new Date(data + 'T12:00:00Z');
@@ -625,7 +634,7 @@ export async function PATCH(req: NextRequest) {
             }
             if (professor !== aula.professor_id || data !== aula.data_iso || inicio !== aula.inicio ||
                 duracao !== duracaoOriginal || alunoId !== aula.aluno_id) {
-                const conflito = await buscarConflitoAgenda(professor, alunoId === null ? [] : [alunoId], [data],
+                const conflito = await buscarConflitoAgenda(professor, (alunoId ?? aula.aluno_id) == null ? [] : [Number(alunoId ?? aula.aluno_id)], [data],
                     inicio, minutosParaHora(fimMinutos), !podeOperacao(cfg, sessao.role, 'simultaneos'), id);
                 if (conflito) return erro(conflito, 409);
             }
@@ -678,6 +687,10 @@ export async function PATCH(req: NextRequest) {
                 status = coalesce(${status ?? null}, a.status)
             WHERE a.id = ${id} AND a.excluido_em IS NULL AND a.professor_id IS NOT DISTINCT FROM ${aula.professor_id}
               AND (${!status} OR a.status IS NOT DISTINCT FROM ${aula.status})
+              AND (${!horarioLote} OR (
+                  to_char(coalesce(a.hora_inicio, a.horario), 'HH24:MI') IS NOT DISTINCT FROM ${aula.inicio}
+                  AND to_char(a.hora_fim, 'HH24:MI') IS NOT DISTINCT FROM ${aula.fim}
+              ))
               AND a.versao_whatsapp = ${aula.versao_whatsapp}
               AND (${!estruturada} OR a.evolucao_versao = ${aula.evolucao_versao ?? 0})
             RETURNING a.id, a.status, a.evolucao_versao
