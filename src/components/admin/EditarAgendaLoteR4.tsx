@@ -8,11 +8,11 @@ import type { ProfessorAdmin, UnidadeAdmin } from './types';
 import css from './RecepcaoR4.module.css';
 
 export const acoesAgendaLote = {
-    horario: { titulo: 'Alterar início e fim das aulas selecionadas', Icone: Clock },
-    status: { titulo: 'Alterar status das aulas selecionadas', Icone: RefreshCw },
-    professor: { titulo: 'Alterar professores e matérias das aulas selecionadas', Icone: UserCog },
-    unidade: { titulo: 'Alterar unidade das aulas selecionadas', Icone: Building2 },
-    excluir: { titulo: 'Excluir aulas selecionadas', Icone: Trash2 },
+    horario: { titulo: 'Alterar Início e Fim', Icone: Clock },
+    status: { titulo: 'Alterar Status', Icone: RefreshCw },
+    professor: { titulo: 'Alterar Professores e Matérias', Icone: UserCog },
+    unidade: { titulo: 'Alterar Unidade', Icone: Building2 },
+    excluir: { titulo: 'Excluir Aulas', Icone: Trash2 },
 } as const;
 export type AcaoAgendaLote = keyof typeof acoesAgendaLote;
 
