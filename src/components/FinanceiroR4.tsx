@@ -5,6 +5,7 @@ import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronDown, ReceiptText, Clock3, RotateCcw, ChevronLeft, ChevronRight, Plus, QrCode, Wallet, X } from 'lucide-react';
 import { AtividadePixR4, GraficosPixR4, IndicadoresPixR4, type DadosPixR4 } from './admin/VisaoPixR4';
 import { NumeroInicio } from './portal/InicioMotion';
+import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
 import HistoricoPix from './portal/HistoricoPix';
 import LaunchPackageModal from './LaunchPackageModal';
 import ConferenciaPixR4 from './ConferenciaPixR4';
@@ -162,9 +163,39 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
         mudarCompetencia(data.toISOString().slice(0, 7));
     }
     const superficie = escuro ? 'bg-[#151E32]' : 'bg-white';
+    const formularioOperacao = operacao && <form key={operacao.acao + ':' + (operacao.id ?? '')} onSubmit={(e) => void executar(e)}
+                    className={pagina ? "grid gap-3" : "sticky bottom-0 grid gap-2 rounded-xl border border-slate-500/35 bg-[var(--r4-painel,#fff)] p-3 shadow-lg"}>
+                    {!pagina && <h3 className="font-semibold">{operacao.titulo}</h3>}
+                    {pagina && erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
+                    {operacao.modelo && <p className="text-sm">Novo padrão do aluno · {rotulos[operacao.modelo]}</p>}
+                    {operacao.valor !== undefined && !pedeValor && operacao.acao !== 'cobrir' && <p className="text-sm">Valor {valorVisivel(operacao.valor)}</p>}
+                    {pedeVencimento && <label className="grid gap-1 text-sm">Vencimento<input className={campo} name="vencimento" type="date" min={hoje()} defaultValue={hoje()} required /></label>}
+                    {familia && operacao.acao === 'solicitarPix' && <p className="text-sm">O desconto fica válido até o fim de hoje.</p>}
+                    {pedeValor && <>
+                        <label className="grid gap-1 text-sm">Valor em reais<input className={campo} name="valor" inputMode="decimal"
+                            defaultValue={operacao.valor === undefined ? undefined : (operacao.valor / 100).toFixed(2)} required /></label>
+                        <label className="grid gap-1 text-sm">{operacao.acao === 'correcao' ? 'Referência do ajuste' : 'Referência do comprovante'}
+                            <input className={campo} name="referencia" maxLength={120} required /></label>
+                    </>}
+                    {operacao.acao === 'baixar' && <label className="grid gap-1 text-sm">Data efetiva de pagamento
+                        <input className={campo} name="dataPagamento" type="date" max={hoje()} defaultValue={hoje()} required /></label>}
+                    {operacao.acao === 'cobrir' && !!dados?.reposicoes.length && (
+                        <label className="grid gap-1 text-sm">Crédito para reposição de aula da mesma duração
+                            <select name="reposicao" className={campo} defaultValue="">
+                                <option value="">Usar saldo pelo preço avulso</option>
+                                {dados.reposicoes.map((r) => <option key={r.id} value={r.id}>Aula #{r.aula_id} · {reais(r.valor)}</option>)}
+                            </select>
+                        </label>
+                    )}
+                    {pedeMotivo && <label className="grid gap-1 text-sm">Motivo<input className={campo} name="nota" maxLength={250} required /></label>}
+                    <div className="flex justify-end gap-2">
+                        <button className={acao} type="button" disabled={salvando} onClick={() => setOperacao(null)}>Voltar</button>
+                        <button className={acao + ' bg-sky-700 text-white hover:brightness-110'} disabled={salvando}>{salvando ? 'Registrando…' : 'Confirmar'}</button>
+                    </div>
+                </form>;
     const conteudo = (
             <div className="space-y-4 p-4">
-                {erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
+                {erro && (!pagina || !operacao) && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
                 {!familia && !pagina && <>
                     <button type="button" className={acao} onClick={() => setLancar(true)}>Lançar Pacote de Aulas</button>
@@ -368,35 +399,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                         </details>}
                     </> : !erro && <p role="status">Carregando financeiro…</p>}
                 </>}
-                {operacao && <form key={operacao.acao + ':' + (operacao.id ?? '')} onSubmit={(e) => void executar(e)}
-                    className="sticky bottom-0 grid gap-2 rounded-xl border border-slate-500/35 bg-[var(--r4-painel,#fff)] p-3 shadow-lg">
-                    <h3 className="font-semibold">{operacao.titulo}</h3>
-                    {operacao.modelo && <p className="text-sm">Novo padrão do aluno · {rotulos[operacao.modelo]}</p>}
-                    {operacao.valor !== undefined && !pedeValor && operacao.acao !== 'cobrir' && <p className="text-sm">Valor {valorVisivel(operacao.valor)}</p>}
-                    {pedeVencimento && <label className="grid gap-1 text-sm">Vencimento<input className={campo} name="vencimento" type="date" min={hoje()} defaultValue={hoje()} required /></label>}
-                    {familia && operacao.acao === 'solicitarPix' && <p className="text-sm">O desconto fica válido até o fim de hoje.</p>}
-                    {pedeValor && <>
-                        <label className="grid gap-1 text-sm">Valor em reais<input className={campo} name="valor" inputMode="decimal"
-                            defaultValue={operacao.valor === undefined ? undefined : (operacao.valor / 100).toFixed(2)} required /></label>
-                        <label className="grid gap-1 text-sm">{operacao.acao === 'correcao' ? 'Referência do ajuste' : 'Referência do comprovante'}
-                            <input className={campo} name="referencia" maxLength={120} required /></label>
-                    </>}
-                    {operacao.acao === 'baixar' && <label className="grid gap-1 text-sm">Data efetiva de pagamento
-                        <input className={campo} name="dataPagamento" type="date" max={hoje()} defaultValue={hoje()} required /></label>}
-                    {operacao.acao === 'cobrir' && !!dados?.reposicoes.length && (
-                        <label className="grid gap-1 text-sm">Crédito para reposição de aula da mesma duração
-                            <select name="reposicao" className={campo} defaultValue="">
-                                <option value="">Usar saldo pelo preço avulso</option>
-                                {dados.reposicoes.map((r) => <option key={r.id} value={r.id}>Aula #{r.aula_id} · {reais(r.valor)}</option>)}
-                            </select>
-                        </label>
-                    )}
-                    {pedeMotivo && <label className="grid gap-1 text-sm">Motivo<input className={campo} name="nota" maxLength={250} required /></label>}
-                    <div className="flex justify-end gap-2">
-                        <button className={acao} type="button" disabled={salvando} onClick={() => setOperacao(null)}>Voltar</button>
-                        <button className={acao + ' bg-sky-700 text-white hover:brightness-110'} disabled={salvando}>{salvando ? 'Registrando…' : 'Confirmar'}</button>
-                    </div>
-                </form>}
+                {!pagina && formularioOperacao}
             </div>
     );
     const pixPendente = dados?.cobrancas.some((cobranca) => cobranca.estado === 'pendente');
@@ -445,13 +448,19 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4"><h2 className="font-bold">Fechamento por Aluno</h2>{abrirPacote}</div>
                 {conteudo}
             </section>
-            {lancar && <LaunchPackageModal mes={mes} escuro={escuro} fechar={() => setLancar(false)}
+            <AnimatePresence>
+                {operacao && <ModalFinanceiroAdminR4 key={operacao.acao + ':' + (operacao.id ?? '')}
+                    titulo={operacao.titulo} escuro={escuro} ocupado={salvando} fechar={() => setOperacao(null)}>
+                    {formularioOperacao}
+                </ModalFinanceiroAdminR4>}
+            </AnimatePresence>
+            <AnimatePresence>{lancar && <LaunchPackageModal mes={mes} escuro={escuro} fechar={() => setLancar(false)}
                 atualizar={() => setRevisao(v => v + 1)} onFechamento={(id, competencia) => {
                     selecionarAluno(id);
                     mudarCompetencia(competencia);
                     setAbaFinanceira('fechamento');
                     setLancar(false);
-                }} />}
+                }} />}</AnimatePresence>
         </motion.section>;
     }
     if (embutido) return <section className="grid min-w-0 gap-2">

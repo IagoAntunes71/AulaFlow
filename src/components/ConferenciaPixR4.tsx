@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ModalCarteira } from './portal/ModalCarteira';
+import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
 import { Copy } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -125,10 +125,10 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                     animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: reduzir ? 0 : 0.2 }}>{formulario}</motion.div>}</AnimatePresence>
             </li>)}</ul>}
-        {pagina && selecionado && <ModalCarteira titulo="Confirmar recebimento" subtitulo={selecionado.nome}
+        <AnimatePresence>{pagina && selecionado && <ModalFinanceiroAdminR4 key={selecionado.txid} titulo="Confirmar recebimento" subtitulo={selecionado.nome}
             escuro={escuro} ocupado={salvando} fechar={() => selecionar(null)}>
             {mensagem && <p role="status" className="rounded-lg bg-sky-500/10 p-3">{mensagem}</p>}
             {formulario}
-        </ModalCarteira>}
+        </ModalFinanceiroAdminR4>}</AnimatePresence>
     </section>;
 }

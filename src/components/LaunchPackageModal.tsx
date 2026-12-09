@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CircleCheck, CreditCard, Landmark, QrCode, Wallet } from 'lucide-react';
 import { cotarPacote, pacotesPix } from '@/services/pixWalletService';
+import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
 import { ModalCarteira } from './portal/ModalCarteira';
 
 type Familia = { id: number; nome: string; telefone: string; alunos: string[]; alunos_ids?: number[] };
@@ -137,7 +138,7 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
             { titulo: 'Cartão de Débito', valor: 'Cartão de Débito', Icone: CreditCard },
             { titulo: 'Transferência / Outro', valor: 'Dinheiro / Transferência', Icone: Landmark },
         ];
-        return <ModalCarteira titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>
+        return <ModalFinanceiroAdminR4 titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>
             {sair => <>
                 {!concluido && <ol className="grid grid-cols-3 gap-2 border-b border-current/10 pb-4 text-xs" aria-label="Etapas">
                     {['Aluno & Pacote', 'Pagamento', 'Revisão'].map((nome, indice) =>
@@ -215,7 +216,7 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
                     </motion.div>
                 </AnimatePresence>
             </>}
-        </ModalCarteira>;
+        </ModalFinanceiroAdminR4>;
     }
     return inline ? <div className="space-y-3">{conteudo}</div> :
         <ModalCarteira titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>{conteudo}</ModalCarteira>;
