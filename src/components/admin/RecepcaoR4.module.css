@@ -207,7 +207,7 @@
     width: 100%; justify-content: space-between; text-align: left; font-weight: 600; border-top-right-radius: 5px;
     background: var(--cor-aula); color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .65);
 }
-.detalhesAula { display: grid; gap: 10px; padding: 14px 16px; overflow-wrap: anywhere; }
+.detalhesAula { display: grid; gap: 8px; padding: 12px 14px; overflow-wrap: anywhere; }
 .detalhesAula svg, .dataAula svg { flex: none; color: var(--acento); }
 .cartoes .aula .financeiroAula { grid-column: 1/-1; padding: 8px 12px; }
 .valores > div, .indicadores > div { border: 1px solid var(--linha); border-radius: 8px; }
