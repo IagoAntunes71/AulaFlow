@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CircleCheck, CreditCard, Landmark, QrCode, Wallet } from 'lucide-react';
 import { cotarPacote, pacotesPix } from '@/services/pixWalletService';
+import SeletorCompetenciaR4, { formatarMesCompetencia } from './admin/SeletorCompetenciaR4';
 import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
 import { ModalCarteira } from './portal/ModalCarteira';
 
@@ -181,7 +182,9 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
                                 {pacotesPix.map(p => <option key={p.aulas} value={p.aulas}>{p.titulo}</option>)}<option value="personalizado">Personalizado</option>
                             </select></label>
                             {pacote === 'personalizado' && <label className="grid gap-1">Quantidade de aulas<input type="number" min={1} max={100} required className={campo} value={quantidade} onChange={e => setQuantidade(e.target.value)} /></label>}
-                            <label className="grid gap-1">Competência<input type="month" required className={campo} value={competencia} onChange={e => setCompetencia(e.target.value)} /></label>
+                            <div className="grid gap-1">Competência
+                                <SeletorCompetenciaR4 valor={competencia} alterar={setCompetencia} escuro={escuro} />
+                            </div>
                             <button type="submit" className={principal} disabled={!familia || !alunoEscolhido}>Continuar</button>
                         </form> : etapa === 2 ? <form className="grid gap-3 text-sm" onSubmit={e => {
                             e.preventDefault();
@@ -205,7 +208,7 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
                             <input type="hidden" name="mes" value={competencia} /><input type="hidden" name="forma" value={forma} />
                             <input type="hidden" name="observacao" value={observacao} />
                             <dl className="divide-y divide-current/10 rounded-xl border border-current/15 px-4">
-                                {[['Aluno', alunoNome], ['Carteira', familia?.nome], ['Pacote', nomePacote], ['Competência', competencia], ['Pagamento', forma], ['Valor', valorBR], ['Observação', observacao]].filter(([, valor]) => valor).map(([rotulo, valor]) =>
+                                {[['Aluno', alunoNome], ['Carteira', familia?.nome], ['Pacote', nomePacote], ['Competência', formatarMesCompetencia(competencia)], ['Pagamento', forma], ['Valor', valorBR], ['Observação', observacao]].filter(([, valor]) => valor).map(([rotulo, valor]) =>
                                     <div key={rotulo} className="flex flex-wrap justify-between gap-2 py-2"><dt>{rotulo}</dt><dd className="min-w-0 break-all font-semibold">{valor}</dd></div>)}
                             </dl>
                             <div className="flex justify-between gap-2">

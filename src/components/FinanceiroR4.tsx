@@ -6,6 +6,7 @@ import { BookOpen, ChevronDown, ReceiptText, Clock3, RotateCcw, ChevronLeft, Che
 import { AtividadePixR4, GraficosPixR4, IndicadoresPixR4, type DadosPixR4 } from './admin/VisaoPixR4';
 import { NumeroInicio } from './portal/InicioMotion';
 import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
+import SeletorCompetenciaR4, { competenciaAtualR4, formatarMesCompetencia } from './admin/SeletorCompetenciaR4';
 import HistoricoPix from './portal/HistoricoPix';
 import LaunchPackageModal from './LaunchPackageModal';
 import ConferenciaPixR4 from './ConferenciaPixR4';
@@ -52,7 +53,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const direcaoMes = useRef(1);
     const toqueCarteira = reduzido ? undefined : { scale: 0.97 };
     const [extratoAberto, mostrarExtrato] = useState(false);
-    const [mes, setMes] = useState(() => hoje().slice(0, 7));
+    const [mes, setMes] = useState(() => pagina ? competenciaAtualR4() : hoje().slice(0, 7));
     const [busca, setBusca] = useState('');
     const [alunos, setAlunos] = useState<Aluno[]>([]);
     const [recentes, setRecentes] = useState<Aviso[]>([]);
@@ -255,10 +256,11 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             <div><strong className="block">{dados.cadastro.nome_aluno}</strong><small className="opacity-75">{[dados.cadastro.serie, dados.cadastro.colegio_nome].filter(Boolean).join(' · ')}</small></div>
                         </div>}
                         {!familia && <button type="button" className={acao} disabled={salvando} onClick={() => selecionarAluno(0)}>Trocar aluno</button>}
-                        <label className="grid gap-1 text-sm">Competência
+                        {pagina ? <SeletorCompetenciaR4 valor={mes} alterar={mudarCompetencia} escuro={escuro} disabled={salvando} /> :
+                            <label className="grid gap-1 text-sm">Competência
                             <input type="month" required className={campo} value={mes} disabled={salvando}
                                 onChange={(e) => { if (e.target.value) { setMes(e.target.value); setDados(null); setOperacao(null); setSelecao([]); } }} />
-                        </label>
+                        </label>}
                     </div>}
                     {dados ? <>
                         {!embutido && (pagina ? <section className="grid gap-3 sm:grid-cols-3" aria-label="Resumo de crédito">
@@ -405,8 +407,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const pixPendente = dados?.cobrancas.some((cobranca) => cobranca.estado === 'pendente');
     if (pagina) {
         const card = superficie + ' min-w-0 rounded-2xl border border-[var(--r4-borda)] p-5';
-        const periodo = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-            .format(new Date(mes + '-01T12:00:00Z'));
+        const periodo = formatarMesCompetencia(mes);
         const abrirPacote = <motion.button type="button" whileTap={toqueCarteira}
             className={acao + ' inline-flex items-center gap-2 rounded-full! bg-sky-700 text-white'} onClick={() => setLancar(true)}>
             <Plus size={16} aria-hidden="true" /> Lançar Pacote de Aulas
@@ -416,7 +417,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
             <header className="flex flex-wrap items-center justify-between gap-4">
                 <div><h1 className="text-2xl font-bold">Pix &amp; Fechamento</h1>
                     <p className="mt-1 text-sm opacity-80">Confira recebimentos, lance pacotes e acompanhe o fechamento por aluno.</p></div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <SeletorCompetenciaR4 valor={mes} alterar={mudarCompetencia} escuro={escuro} disabled={salvando} />
                     <motion.button type="button" whileTap={toqueCarteira} className={acao + ' rounded-full!'}
                         onClick={() => setRevisaoFila(v => v + 1)}>Atualizar fila</motion.button>
                     {abrirPacote}
