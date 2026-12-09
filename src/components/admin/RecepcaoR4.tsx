@@ -1,5 +1,4 @@
 'use client';
-import ArquivoAgendamentosR4 from './ArquivoAgendamentosR4';
 import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './EditarAgendaLoteR4';
 import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
@@ -22,6 +21,7 @@ import FiltroPessoaRecepcaoR4 from './FiltroPessoaRecepcaoR4';
 import css from './RecepcaoR4.module.css';
 
 type Aula = {
+    excluidoEm?: string | null;
     criadoPor?: string | null;
     createdAt?: string | null;
     updatedAt?: string | null;
@@ -85,7 +85,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [offset, setOffset] = useState(0);
     const [revisao, setRevisao] = useState(0);
     const [selecionadas, setSelecionadas] = useState<number[]>([]);
-    const [arquivoAberto, setArquivoAberto] = useState(false);
+    const [showDeleted, setShowDeleted] = useState(false);
     const [editor, setEditor] = useState<AgendamentoAdmin | null>(null);
     const [novo, setNovo] = useState(false);
     const [acaoLote, setAcaoLote] = useState<AcaoAgendaLote | null>(null);
@@ -93,7 +93,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [valor, setValor] = useState('');
     const [ocupado, setOcupado] = useState(false);
     const [mensagem, setMensagem] = useState('');
-    const escopo = new URLSearchParams({ ...filtros, painel: 'recepcao', revisao: String(revisao) }).toString();
+    const escopo = new URLSearchParams({ ...filtros, painel: 'recepcao', excluidas: showDeleted ? '1' : '0', revisao: String(revisao) }).toString();
     const consulta = escopo + '&offset=' + offset;
     const previaAtual = previa?.chave === escopo ? previa : null;
     const consolidado = useMemo(() => previaAtual ? consolidarRecepcao(previaAtual.aulas) : [], [previaAtual]);
@@ -154,6 +154,39 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         setOffset(0);
     }
 
+    async function restaurarSelecionadas() {
+        if (!showDeleted || ocupado || !selecionadas.length) return;
+        setOcupado(true);
+        const falhas: number[] = [];
+        const motivos = new Set<string>();
+        try {
+            for (const id of selecionadas) {
+                try {
+                    const res = await fetch('/api/admin/agendamentos', {
+                        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id, acao: 'restaurar' }),
+                    });
+                    if (!res.ok) {
+                        const json = await res.json().catch(() => null);
+                        throw new Error(json?.error || 'Falha ao restaurar.');
+                    }
+                } catch (erro) {
+                    falhas.push(id);
+                    motivos.add(erro instanceof Error ? erro.message : 'Falha ao restaurar.');
+                }
+            }
+            setSelecionadas(falhas);
+            setOffset(0);
+            setMensagem(`${selecionadas.length - falhas.length} aula(s) restaurada(s).` +
+                (falhas.length ? ` ${falhas.length} pendente(s). ${[...motivos].join(' ')}` : ''));
+            await atualizar();
+        } catch {
+            setMensagem('A restauração foi processada. Atualize o painel para conferir a agenda.');
+        } finally {
+            setOcupado(false);
+        }
+    }
+
     function selecionar(id: number) {
         setSelecionadas((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
     }
@@ -165,6 +198,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             hora_inicio: aula.inicio, hora_fim: aula.fim, horario: aula.inicio, duracao_minutos: aula.duracao,
             status: aula.status, serie_aluno: aula.serie, colegio_aluno: aula.colegio, nome_responsavel: '',
             whatsapp_responsavel: '', observacoes: null, criado_em_formatado: '',
+            excluido_em: aula.excluidoEm ?? null,
         });
     }
 
@@ -332,30 +366,49 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
 
             <div className={css.toolbar}>
                 <div className={css.grupoToolbar}>
-                <MenuRecepcao escuro={escuro} rotulo="Exibir">{(fechar) => <>
+                <MenuRecepcao escuro={escuro} rotulo="Exibir">{() => <>
                     <label><input type="checkbox" checked={mostrarResumo} onChange={(e) => setMostrarResumo(e.target.checked)} /> Indicadores do período</label>
                     <label><input type="checkbox" checked={mostrarDetalhes} onChange={(e) => setMostrarDetalhes(e.target.checked)} /> Detalhes da aula</label>
-                    {podeEditar && <label><input type="checkbox" checked={arquivoAberto} onChange={(e) => { fechar(); setArquivoAberto(e.target.checked); }} /> Aulas excluídas</label>}
+                    {podeEditar && perfil !== 'professor' && <button type="button" className={css.verExcluidas}
+                        aria-pressed={showDeleted} disabled={ocupado} onClick={() => {
+                            setShowDeleted(atual => !atual);
+                            setOffset(0);
+                            limparSelecao();
+                            setMensagem('');
+                        }}>
+                        Aulas excluídas{showDeleted && <Check size={16} aria-hidden="true" />}
+                    </button>}
                 </>}</MenuRecepcao>
                 {podeEditar && <MenuRecepcao escuro={escuro} rotulo="Editar agenda" contador={selecionadas.length} discreto={!selecionadas.length}>{(fechar) => <>
                     <div className={css.menuAgendaLote}>
-                        {(['horario', 'status', 'professor', 'unidade'] as const).map(acao => {
+                        {!showDeleted && (['horario', 'status', 'professor', 'unidade'] as const).map(acao => {
                             const { titulo, Icone } = acoesAgendaLote[acao];
                             return <button key={acao} type="button" disabled={ocupado || !selecionadas.length}
                                 onClick={() => { fechar(); setAcaoLote(acao); }}>
                                 <Icone size={16} aria-hidden="true" />{titulo}
                             </button>;
                         })}
-                        <button type="button" disabled={ocupado} onClick={() => { fechar(); setArquivoAberto(true); }}>
+                        <button type="button" disabled={ocupado || perfil === 'professor' || (showDeleted && !selecionadas.length)}
+                            onClick={() => {
+                                fechar();
+                                if (showDeleted) {
+                                    void restaurarSelecionadas();
+                                } else {
+                                    setShowDeleted(true);
+                                    setOffset(0);
+                                    limparSelecao();
+                                    setMensagem('');
+                                }
+                            }}>
                             <RotateCcw size={16} aria-hidden="true" />Restaurar aulas excluídas
                         </button>
-                        {perfil !== 'professor' && <button type="button" className={css.acaoDestrutiva}
+                        {!showDeleted && perfil !== 'professor' && <button type="button" className={css.acaoDestrutiva}
                             disabled={ocupado || !selecionadas.length} onClick={() => { fechar(); setAcaoLote('excluir'); }}>
                             <acoesAgendaLote.excluir.Icone size={16} aria-hidden="true" />{acoesAgendaLote.excluir.titulo}
                         </button>}
                     </div>
                 </>}</MenuRecepcao>}
-                <MenuRecepcao escuro={escuro} rotulo="$ Financeiro">{(fechar) => <>
+                <MenuRecepcao escuro={escuro} rotulo="$ Financeiro" disabled={showDeleted}>{(fechar) => <>
                     <button type="button" disabled={ocupado} onClick={() => { fechar(); void atualizar(); }}>Atualizar valores exibidos</button>
                     <Acordeao titulo="Alunos">
                         <button type="button" onClick={() => { fechar(); setFinanceiroAberto(true); }}>Pix e fechamento</button>
@@ -374,7 +427,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     Selecionar todos <strong>{selecionadas.length}/{dados?.total ?? 0}</strong>
                 </label>
                 {selecionadas.length > 0 && <>
-                    <button type="button" className={css.linkAcao} onClick={limparSelecao}>Limpar seleção</button>
+                    <button type="button" className={css.linkAcao} disabled={ocupado} onClick={limparSelecao}>Limpar seleção</button>
                     <button type="button" className={css.linkAcao} disabled={ocupado} onClick={() => void exportar(true)}>Exportar seleção</button>
                 </>}
                 </div>
@@ -385,7 +438,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </div>
         <section className={css.centro} {...layout?.item("agenda", "colunas", "Agenda da recepção", 0)} aria-label="Agenda da recepção">
             <div className={css.cabecalhoLista}>
-                <h2>Lista de aulas</h2>
+                <h2>{showDeleted ? 'Aulas excluídas' : 'Lista de aulas'}</h2>
                 {dados && !dados.erro && <span>{dados.total} {dados.total === 1 ? 'aula' : 'aulas'}</span>}
             </div>
             {podeEditar && acaoLote && selecionadas.length > 0 && <EditarAgendaLoteR4
@@ -416,7 +469,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             {mensagem && <p role="status" className={css.mensagem}>{mensagem}</p>}
             {!dados && <p role="status" className={css.mensagem}>Carregando aulas…</p>}
             {dados?.erro && <p role="alert" className={css.mensagem}>{dados.erro} <button type="button" onClick={() => setRevisao((v) => v + 1)}>Tentar novamente</button></p>}
-            {dados && !dados.erro && !aulas.length && <p className={css.mensagem}>Nenhuma aula com esses filtros.</p>}
+            {dados && !dados.erro && !aulas.length && <p className={css.mensagem}>{showDeleted ? 'Nenhuma aula excluída com esses filtros.' : 'Nenhuma aula com esses filtros.'}</p>}
             {previaAtual && <section id="recepcao-consolidado" aria-label="Prévia por aluno"
                 className="my-3 origin-top opacity-100 scale-100 rounded-xl border border-sky-500/20 p-3 transition-all duration-150 ease-out starting:scale-95 starting:opacity-0 motion-reduce:transition-none">
                 <div className={css.ferramentas}>
@@ -456,7 +509,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.02 } } }}>
                 {aulas.map((aula) => {
                     const status = obterMetaStatusR4(aula.status);
-                    const cor = coresRecepcao[status.valor] || cfg.status[status.valor]?.cor || CORES_STATUS_R4[status.valor];
+                    const cor = showDeleted ? '#94a3b8' : coresRecepcao[status.valor] || cfg.status[status.valor]?.cor || CORES_STATUS_R4[status.valor];
                     const selecionada = selecionadas.includes(aula.id);
                     const online = Boolean(unidades.find(u => u.id === aula.unidade_id)?.unidade_presencial_id) || /^online\b/i.test(aula.unidade || '');
                     const IconeUnidade = online ? Globe : MapPin;
@@ -469,7 +522,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                         transition={mola} style={{ '--cor-aula': cor } as CSSProperties}>
                         <div className={css.identificacao}>
                             <div className={css.dataAula}>
-                                <input type="checkbox" aria-label={`Selecionar aula de ${aula.aluno}`} checked={selecionada} onChange={() => selecionar(aula.id)} />
+                                <input type="checkbox" disabled={ocupado} aria-label={`Selecionar aula de ${aula.aluno}`} checked={selecionada} onChange={() => selecionar(aula.id)} />
                                 {campoVisivel('hora') && <>
                                     <span><Calendar size={14} strokeWidth={1.5} />{aula.data ? dataCurta.format(new Date(aula.data.slice(0, 10) + 'T00:00:00Z')) : 'Sem data'}</span>
                                     <strong><Clock size={14} strokeWidth={1.5} />{(aula.inicio || '').slice(0, 5)}{aula.fim ? ' ~ ' + aula.fim.slice(0, 5) : ''}</strong>
@@ -481,7 +534,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                             </button>}
                         </div>
                         <div className={css.dadosAula}>
-                            {campoVisivel('unidade') && (podeEditar ?
+                            {showDeleted ? <div className={css.faixaExcluida}>EXCLUÍDO</div> : campoVisivel('unidade') && (podeEditar ?
                                 <MenuRecepcao escuro={escuro} rotulo={status.rotulo} classe={css.faixaStatus} disabled={ocupado}
                                     descricao={`Status de ${aula.aluno}: ${status.rotulo}`}>{(fechar) => <>
                                     {LISTA_STATUS_AULA_R4.filter(item => cfg.status[item.valor]?.ativo || item.valor === status.valor).map(item =>
@@ -565,8 +618,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         </motion.aside>}</AnimatePresence>
 
         {financeiroAberto && <FinanceiroR4 naRecepcao escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
-        {arquivoAberto && <ArquivoAgendamentosR4 escuro={escuro} onFechar={() => { setArquivoAberto(false); setRevisao(v => v + 1); }}
-            onSelecionar={(aula) => { setArquivoAberto(false); setEditor(aula); }} />}
         <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
             escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />
         {novo && <ModalNovoAgendamentoR4 naRecepcao aberto escuro={escuro} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}

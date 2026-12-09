@@ -269,7 +269,7 @@
 /* Área de trabalho da Recepção */
 .recepcao {
     grid-template-columns: 245px minmax(0, 1fr) minmax(0, 260px);
-    grid-template-rows: 48px minmax(0, 1fr);
+    grid-template-rows: 54px minmax(0, 1fr);
     height: 100dvh;
     gap: 0;
     align-items: stretch;
@@ -543,3 +543,32 @@
     .edicaoLote :is(button, label), .menuAgendaLote button { transition: background-color 150ms, border-color 150ms; }
 }
 @media (max-width: 420px) { .horariosLote { grid-template-columns: minmax(0, 1fr); } }
+
+.recepcao .grupoToolbar { padding-block: 4px; }
+.recepcao .grupoToolbar > .menuTrigger {
+    height: 44px;
+    padding-inline: 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+}
+.recepcao .selecaoTotal { min-height: 44px; align-items: center; }
+.menuFlutuante .verExcluidas { justify-content: space-between; transition: background-color 150ms, color 150ms; }
+.menuFlutuante .verExcluidas[aria-pressed='true'] { background: #e0f2fe; color: #0369a1; }
+.menuFlutuante[data-tema='escuro'] .verExcluidas[aria-pressed='true'] { background: rgb(12 74 110 / .4); color: #38bdf8; }
+
+.faixaExcluida {
+    min-height: 30px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    border-start-end-radius: 5px;
+    background: rgb(226 232 240 / .9);
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+}
+[data-tema='escuro'] .faixaExcluida { background: rgb(51 65 85 / .8); color: #cbd5e1; }
+@media (prefers-reduced-motion: reduce) {
+    .menuFlutuante .verExcluidas { transition: none; }
+}

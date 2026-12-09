@@ -537,6 +537,32 @@ export async function PATCH(req: NextRequest) {
         const body = await req.json();
         const id = Number(body?.id);
         if (!body || typeof body !== 'object' || !idValido(id)) return erro('Agendamento inválido.', 400);
+        if (body.acao === 'restaurar') {
+            const cfg = await lerOperacaoR4();
+            if (sessao.role === 'professor' || !podeOperacao(cfg, sessao.role, 'agenda')) return erro('Não autorizado.', 403);
+            if (!cfg.status.agendado?.ativo) return erro('O status Agendado está desativado.', 409);
+            await garantirColunasExtrasAgendamento();
+            const verificarProfessor = !podeOperacao(cfg, sessao.role, 'simultaneos');
+            const resultados = await sql.transaction([
+                sql`LOCK TABLE agendamentos IN SHARE ROW EXCLUSIVE MODE`,
+                sql`LOCK TABLE r4_bloqueios_agenda IN SHARE MODE`,
+                ator(sessao),
+                sql`
+                    UPDATE agendamentos a SET excluido_em = NULL, status = 'agendado'
+                    WHERE a.id = ${id} AND a.excluido_em IS NOT NULL
+                      AND a.professor_id IS NOT NULL
+                      AND coalesce(a.hora_inicio, a.horario) < a.hora_fim
+                      AND NOT EXISTS (
+                          SELECT 1 FROM r4_conflitos_mapa(a.professor_id,
+                              array_remove(ARRAY[a.aluno_id]::int[], NULL), ARRAY[a.data]::date[],
+                              coalesce(a.hora_inicio, a.horario), a.hora_fim, ${verificarProfessor}, a.id)
+                      )
+                    RETURNING id
+                `,
+            ]);
+            return resultados[3].length ? NextResponse.json({ sucesso: true })
+                : erro('A aula não está excluída, tem dados incompletos ou conflita com a agenda atual.', 409);
+        }
         const topicos = body.evolucao_topicos;
         const estruturada = topicos !== undefined;
         if (estruturada) {

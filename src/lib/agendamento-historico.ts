@@ -46,6 +46,7 @@ export function garantirHistoricoAgendamento() {
                 WHERE anterior->campo IS DISTINCT FROM atual->campo;
                 IF cardinality(campos_alterados) = 0 THEN RETURN NEW; END IF;
                 tipo := CASE
+                    WHEN 'excluido_em' = ANY(campos_alterados) AND NEW.excluido_em IS NULL THEN 'Agendamento restaurado'
                     WHEN 'excluido_em' = ANY(campos_alterados) THEN 'Agendamento excluído'
                     WHEN 'status' = ANY(campos_alterados) THEN
                         'Status: ' || coalesce(anterior->>'status', '—') || ' → ' || coalesce(atual->>'status', '—')

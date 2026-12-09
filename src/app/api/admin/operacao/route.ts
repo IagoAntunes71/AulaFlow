@@ -67,6 +67,8 @@ export async function GET(req: NextRequest) {
         const status = req.nextUrl.searchParams.get('status') || '';
         const recepcao = painel === 'recepcao' && sessao.role !== 'professor';
         const params = req.nextUrl.searchParams;
+        const excluidas = params.get('excluidas') === '1';
+        if (excluidas && (!recepcao || !podeOperacao(cfg, sessao.role, 'agenda'))) return erro('Sem acesso às aulas excluídas.', 403);
         const termo = (chave: string) => recepcao ? (params.get(chave) || '').trim().slice(0, 100).toLowerCase() : '';
         const idsRecepcao = (chave: string) => recepcao
             ? (params.get(chave) || '').split(',').filter(id => /^[1-9][0-9]{0,15}$/.test(id)).join(',')
@@ -107,7 +109,7 @@ export async function GET(req: NextRequest) {
                 LEFT JOIN alunos al ON al.id = a.aluno_id
                 LEFT JOIN r4_recepcao_registros r ON r.agendamento_id = a.id
                 LEFT JOIN r4_planos_alunos plano ON plano.aluno_id = a.aluno_id
-            WHERE a.excluido_em IS NULL AND a.data >= coalesce(nullif(${de}, '')::date, ${inicio}::date)
+            WHERE (a.excluido_em IS NOT NULL) = ${excluidas} AND a.data >= coalesce(nullif(${de}, '')::date, ${inicio}::date)
               AND a.data < coalesce(nullif(${ate}, '')::date + 1, (${inicio}::date + interval '1 month')::date)
               AND (${termo('professorAtivo')} <> 'sim' OR coalesce(p.ativo,true))
               AND (${termo('alunoAtivo')} <> 'sim' OR coalesce(al.ativo,true))
@@ -160,7 +162,7 @@ export async function GET(req: NextRequest) {
                         THEN CASE WHEN duracao >= 100 THEN 200 ELSE 100 END ELSE 0 END AS cobrar
                 FROM escopo
             )
-            SELECT pagina.*, resumo.*,
+            SELECT pagina.*, resumo.*, registro.excluido_em,
                 coalesce(nullif(trim(to_jsonb(registro)->>'criado_por_nome'), ''), criacao.responsavel) AS criado_por,
                 coalesce(nullif(to_jsonb(registro)->>'criado_em', '')::timestamptz, criacao.criado_em) AS criado_em,
                 edicao.criado_em AS modificado_em
@@ -223,7 +225,7 @@ export async function GET(req: NextRequest) {
                 serie: linha.serie, colegio: linha.colegio, categoria: linha.categoria, convenio: linha.convenio,
                 evento: linha.evento, entrada: linha.entrada, saida: linha.saida,
                 ...(recepcao && limite === 51 ? {
-                    criadoPor: linha.criado_por, createdAt: linha.criado_em, updatedAt: linha.modificado_em,
+                    excluidoEm: linha.excluido_em, criadoPor: linha.criado_por, createdAt: linha.criado_em, updatedAt: linha.modificado_em,
                 } : {}) };
         });
         const primeira = linhas[0];
@@ -243,7 +245,7 @@ export async function GET(req: NextRequest) {
             professores: primeira?.professores ?? 0, materias: primeira?.materias ?? 0,
             alunos: primeira?.alunos ?? 0, convenios: primeira?.convenios ?? 0,
         } : undefined;
-        const bloqueios = recepcao && params.get('bloqueios') === '1' && limite === 51 && !deslocamento ? await sql`
+        const bloqueios = recepcao && !excluidas && params.get('bloqueios') === '1' && limite === 51 && !deslocamento ? await sql`
             SELECT DISTINCT b.data::text AS data, b.hora_inicio::text AS inicio, b.hora_fim::text AS fim,
                 p.nome AS professor, u.nome AS unidade,
                 b.motivo AS motivo
