@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import AvisosCoordenacaoR4 from '../AvisosCoordenacaoR4';
 import { ConfiguracoesOperacaoR4 } from './OperacaoPainelR4';
 import { ArrowLeft, ArrowUpRight, Bell, FileText, MessageSquare, X, Zap } from 'lucide-react';
 import {
@@ -24,7 +25,7 @@ const botao = 'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-
 const principal = botao + ' r4-acao hover:brightness-110 hover:shadow-md';
 const campo = borda + ' w-full rounded-lg bg-[var(--r4-painel)] p-2.5 text-sm transition-all duration-150 ' + foco;
 
-export default function AutomacoesWhatsAppR4({ className }: { className: string }) {
+export default function AutomacoesWhatsAppR4({ className, escuro }: { className: string; escuro: boolean }) {
     const dialogo = useRef<HTMLDialogElement>(null);
     const reduzir = useReducedMotion();
     const [aberto, setAberto] = useState(false);
@@ -97,7 +98,7 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
             animate={aberto && !reduzir ? { opacity: 1, scale: 1, y: 0 } : { opacity: reduzir ? 1 : 0, scale: reduzir ? 1 : 0.95, y: reduzir ? 0 : 8 }}
             transition={reduzir ? { duration: 0 } : mola} aria-labelledby="automacoes-r4-titulo"
             onCancel={(e) => { if (ocupado) e.preventDefault(); }}
-            className={borda + ' fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-3xl overflow-auto rounded-2xl bg-[var(--r4-painel)] text-[var(--r4-leitura)] shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-[12px]'}>
+            className={borda + ' fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%_-_2rem)] max-w-5xl overflow-auto rounded-2xl bg-[var(--r4-painel)] text-[var(--r4-leitura)] shadow-2xl backdrop:bg-slate-950/65 backdrop:backdrop-blur-[12px]'}>
             <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-[var(--r4-borda)] bg-[var(--r4-painel)] px-4 py-3 sm:px-6">
                 {evento && <button type="button" aria-label="Voltar às automações" className={botao} disabled={ocupado}
                     onClick={() => { setEvento(null); setErro(''); setAviso(''); }}><ArrowLeft size={18} /></button>}
@@ -112,9 +113,11 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
                     <ConfiguracoesOperacaoR4 somentePortal />
                 </div>}
                 {!evento && <h3 className="border-t border-[var(--r4-borda)] pt-4 text-sm font-semibold">Fluxos e modelos de mensagens</h3>}
-                {!evento && (ocupado ? <p role="status">Carregando automações…</p> : modelos ? (
-                    <motion.div className="grid gap-3 sm:grid-cols-3" initial={reduzir ? false : 'oculta'} animate="visivel"
-                        variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.04 } } }}>{EVENTOS_WHATSAPP.map((chave) => {
+                {!evento && <>
+                    {ocupado && !modelos && <p role="status">Carregando automações.</p>}
+                    {!ocupado && !modelos && <button className={principal} type="button" onClick={() => void carregar()}>Tentar novamente</button>}
+                    <motion.div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" initial={reduzir ? false : 'oculta'} animate="visivel"
+                        variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.04 } } }}>{modelos && EVENTOS_WHATSAPP.map((chave) => {
                         const Icone = icones[chave];
                         const config = modelos[chave];
                         return <motion.button type="button" key={chave} variants={reduzir ? undefined : entrada}
@@ -133,8 +136,12 @@ export default function AutomacoesWhatsAppR4({ className }: { className: string 
                                     : parte)}
                             </span>
                         </motion.button>;
-                    })}</motion.div>
-                ) : <button className={principal} type="button" onClick={() => void carregar()}>Tentar novamente</button>)}
+                    })}
+                        <motion.div variants={reduzir ? undefined : entrada}>
+                            <AvisosCoordenacaoR4 escuro={escuro} classeCartao={borda + ' h-full w-full space-y-2 rounded-xl p-4 text-left transition-[border-color,box-shadow,transform] duration-200 hover:border-sky-500/40 hover:shadow-md motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.98]' + foco} />
+                        </motion.div>
+                    </motion.div>
+                </>}
 
                 {evento && rascunho && (
                     <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void salvar(); }}>

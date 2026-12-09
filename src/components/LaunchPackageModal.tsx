@@ -5,8 +5,8 @@ import { ModalCarteira } from './portal/ModalCarteira';
 
 type Familia = { id: number; nome: string; telefone: string; alunos: string[] };
 
-export default function LaunchPackageModal({ mes, escuro, fechar, atualizar }: {
-    mes: string; escuro: boolean; fechar: () => void; atualizar: () => void;
+export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inline = false }: {
+    inline?: boolean; mes: string; escuro: boolean; fechar: () => void; atualizar: () => void;
 }) {
     const [busca, buscar] = useState('');
     const [familias, listar] = useState<Familia[]>([]);
@@ -60,9 +60,13 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar }: {
         finally { envio.current = false; salvar(false); }
     }
 
-    return <ModalCarteira titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>
+    const conteudo = <>
         {erro && <p role="alert">{erro}</p>}
-        {concluido ? <p role="status">Pacote creditado na carteira da família.</p> : !familia ? <>
+        {concluido ? <div className="space-y-3">
+            <p role="status">Pacote creditado na carteira da família.</p>
+            {inline && <button type="button" className="rounded-lg border border-slate-500/30 px-3 py-2 text-sm transition-colors hover:bg-sky-500/10"
+                onClick={() => { concluir(false); escolher(null); buscar(''); listar([]); selecionar('1'); referencia.current = null; }}>Lançar outro pacote</button>}
+        </div> : !familia ? <>
             <label className="grid gap-1 text-sm">Nome do responsável, aluno ou WhatsApp
                 <input value={busca} className={campo} onChange={(e) => { buscar(e.target.value); listar([]); avisar(''); }} />
             </label>
@@ -90,5 +94,7 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar }: {
                 {ocupado ? 'Lançando…' : 'Confirmar lançamento'}
             </button>
         </form>}
-    </ModalCarteira>;
+    </>;
+    return inline ? <div className="space-y-3">{conteudo}</div> :
+        <ModalCarteira titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>{conteudo}</ModalCarteira>;
 }

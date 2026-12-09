@@ -166,7 +166,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                     <small><TextoLayoutR4 id={id} campo="descricao" texto={personalizado?.modulo ? 'Abrir módulo' : textoR4(item.subtitulo)} /></small>
                 </Link>;
             })}
-                {perfil.role === 'admin' && <AutomacoesWhatsAppR4 className={css.card} />}
+                {perfil.role === 'admin' && <AutomacoesWhatsAppR4 className={css.card} escuro={escuro} />}
                 {perfil.role === 'admin' && <ExportacaoR4 className={css.card} />}
                 <CardsLayoutR4 grupo="atalhos" perfil={perfil.role} />
             </div>

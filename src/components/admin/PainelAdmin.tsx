@@ -72,6 +72,8 @@ import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import DiretorioProfessoresR4 from './DiretorioProfessoresR4';
 import AbaProfessores from './AbaProfessores';
 import { ConfiguracoesOperacaoR4, RelatorioOperacaoR4, useOperacaoR4 } from './OperacaoPainelR4';
+import FinanceiroR4 from '../FinanceiroR4';
+import { Wallet } from 'lucide-react';
 import RecepcaoR4 from './RecepcaoR4';
 import EditorCoresInterface from './EditorCoresInterface';
 import { useCoresR4, variaveisCoresR4 } from '@/components/CoresInterfaceR4';
@@ -664,6 +666,7 @@ export default function PainelAdmin({
         { id: 'configuracoes', rotulo: 'Configurações', subtitulo: 'Agenda e permissões', icone: <LayoutGrid className="w-4 h-4" /> },
         { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <Users className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
+        { id: 'pix-fechamento', rotulo: 'Pix e Fechamento', subtitulo: 'Conferência Pix, pacotes e fechamento', icone: <Wallet size={16} strokeWidth={1.5} /> },
         { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <ClipboardCheck className="w-4 h-4" /> },
         {
             id: 'agendamentos',
@@ -722,7 +725,7 @@ export default function PainelAdmin({
     const itensVisiveis = itensMenuLateral.filter((item) => podeAcessarModulo(perfilAtual.role, item.id));
 
     const itensPortal = itensVisiveis.filter((item) => MODULOS_PORTAL.includes(item.id));
-    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'alunos', 'professores', 'portal'];
+    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'pix-fechamento', 'alunos', 'professores', 'portal'];
     const itensPrincipais = ordemPrincipal.flatMap((id) => itensVisiveis.filter((item) => item.id === id));
     const itensGestao = itensVisiveis.filter((item) =>
         MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
@@ -735,6 +738,7 @@ export default function PainelAdmin({
         'portal-regras': { titulo: 'Regras e automação' },
         configuracoes: { titulo: 'Configurações' },
         'controle-alunos': { titulo: 'Controle dos Alunos' },
+        'pix-fechamento': { titulo: 'Pix & Fechamento' },
         recepcao: { titulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção' },
         metas: { titulo: 'Metas de feedback' },
         inicio: { titulo: 'Visão geral' },
@@ -1196,6 +1200,7 @@ export default function PainelAdmin({
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
+                    {aba === 'pix-fechamento' && <FinanceiroR4 pagina escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
                     {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}

@@ -15,7 +15,7 @@ const explicacoes = {
     especificos: 'Selecione alunos com acesso ao Portal e professores da equipe. Cada comunicado aparece apenas nas contas selecionadas.',
 };
 
-export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
+export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boolean; classeCartao?: string}) {
     const [aberto, abrir] = useState(false);
     const [titulo, definirTitulo] = useState('');
     const [mensagem, definirMensagem] = useState('');
@@ -72,8 +72,17 @@ export default function AvisosCoordenacaoR4({escuro}: {escuro: boolean}) {
     }
 
     return <>
-        <button type="button" className={acaoPortal + ' inline-flex items-center gap-2'} onClick={() => {publicar(false); definirErro(''); abrir(true);}}>
-            <Megaphone size={17} aria-hidden="true" /> Avisos da coordenação
+        <button type="button" className={classeCartao ?? (acaoPortal + ' inline-flex items-center gap-2')}
+            onClick={() => { publicar(false); definirErro(''); abrir(true); }}>
+            {classeCartao ? <>
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="rounded-lg bg-sky-500/10 p-2 text-[#0284C7] dark:text-[#38BDF8]"><Megaphone size={18} aria-hidden="true" /></span>
+                    <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-[#0284C7] dark:text-[#38BDF8]">Portal e Push</span>
+                </span>
+                <strong className="block text-sm">Avisos da coordenação</strong>
+                <span className="block text-xs">Portal do Aluno e Professor · Push</span>
+                <span className="block text-xs opacity-80">Publique comunicados gerais ou direcionados com notificação na tela de bloqueio.</span>
+            </> : <><Megaphone size={17} aria-hidden="true" /> Avisos da coordenação</>}
         </button>
         {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} fecharArredondado ocupado={ocupado} fechar={() => abrir(false)}>
             {publicado ? <p role="status">Comunicado publicado.</p> :

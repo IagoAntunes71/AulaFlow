@@ -1,6 +1,5 @@
 'use client';
 import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './EditarAgendaLoteR4';
-import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 
@@ -79,7 +78,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [mostrarDetalhes, setMostrarDetalhes] = useState(false);
     const { cfg } = useOperacaoR4();
     const podeEditar = podeOperacao(cfg, perfil, 'agenda');
-    const [financeiroAberto, setFinanceiroAberto] = useState(false);
     const [filtros, setFiltros] = useState(filtrosPadrao);
     const [previa, setPrevia] = useState<{ chave: string; aulas: Aula[] } | null>(null);
     const [offset, setOffset] = useState(0);
@@ -411,7 +409,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 <MenuRecepcao escuro={escuro} rotulo="$ Financeiro" disabled={showDeleted}>{(fechar) => <>
                     <button type="button" disabled={ocupado} onClick={() => { fechar(); void atualizar(); }}>Atualizar valores exibidos</button>
                     <Acordeao titulo="Alunos">
-                        <button type="button" onClick={() => { fechar(); setFinanceiroAberto(true); }}>Pix e fechamento</button>
                         <button type="button" disabled={ocupado} onClick={() => { fechar(); void consultarPrevia(); }}>{previaAtual ? 'Fechar prévia' : 'Prévia de aulas por aluno'}</button>
                         {podeEditar && <button type="button" disabled={!selecionadas.length || ocupado} onClick={() => { fechar(); setCampo('entrada'); setValor(''); }}>Registrar entrada</button>}
                     </Acordeao>
@@ -617,7 +614,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </dl>)}</div>
         </motion.aside>}</AnimatePresence>
 
-        {financeiroAberto && <FinanceiroR4 naRecepcao escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
         <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
             escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />
         {novo && <ModalNovoAgendamentoR4 naRecepcao aberto escuro={escuro} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}

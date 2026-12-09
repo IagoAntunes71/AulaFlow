@@ -1,6 +1,6 @@
 import type { RoleSistema } from './admin-auth';
 
-export const MODULOS_ADMIN = ['mapa', 'agendamentos', 'alunos', 'textos', 'datas', 'professores', 'unidades', 'whatsapp', 'configuracoes', 'controle-alunos', 'recepcao', 'metas', 'portal', 'portal-textos', 'portal-regras'] as const;
+export const MODULOS_ADMIN = ['mapa', 'agendamentos', 'alunos', 'textos', 'datas', 'professores', 'unidades', 'whatsapp', 'configuracoes', 'controle-alunos', 'recepcao', 'pix-fechamento', 'metas', 'portal', 'portal-textos', 'portal-regras'] as const;
 export type ModuloAdmin = (typeof MODULOS_ADMIN)[number];
 export type PaginaAdmin = 'inicio' | ModuloAdmin;
 
@@ -10,7 +10,7 @@ export const MODULOS_GESTAO: readonly PaginaAdmin[] = ['agendamentos', 'alunos',
 export function podeAcessarModulo(role: RoleSistema, pagina: PaginaAdmin) {
     if (pagina === 'inicio' || role === 'admin') return true;
     if (role === 'professor') return ['mapa', 'alunos', 'controle-alunos', 'recepcao', 'metas'].includes(pagina);
-    return pagina === 'mapa' || pagina === 'agendamentos' || pagina === 'alunos' || pagina === 'professores' || pagina === 'controle-alunos' || pagina === 'recepcao';
+    return pagina === 'mapa' || pagina === 'agendamentos' || pagina === 'alunos' || pagina === 'professores' || pagina === 'controle-alunos' || pagina === 'recepcao' || pagina === 'pix-fechamento';
 }
 
 export function enderecoAdmin(pagina: PaginaAdmin) {
