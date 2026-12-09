@@ -68,6 +68,11 @@ export async function GET(req: NextRequest) {
         const recepcao = painel === 'recepcao' && sessao.role !== 'professor';
         const params = req.nextUrl.searchParams;
         const termo = (chave: string) => recepcao ? (params.get(chave) || '').trim().slice(0, 100).toLowerCase() : '';
+        const idsRecepcao = (chave: string) => recepcao
+            ? (params.get(chave) || '').split(',').filter(id => /^[1-9][0-9]{0,15}$/.test(id)).join(',')
+            : '';
+        const professoresIds = idsRecepcao('professoresIds');
+        const alunosIds = idsRecepcao('alunosIds');
         const diaValido = (valor: string) => /^20\d{2}-\d{2}-\d{2}$/.test(valor) &&
             Number.isFinite(Date.parse(valor)) && new Date(valor + 'T00:00:00Z').toISOString().slice(0, 10) === valor;
         const de = termo('de');
@@ -107,6 +112,8 @@ export async function GET(req: NextRequest) {
               AND (${termo('professorAtivo')} <> 'sim' OR coalesce(p.ativo,true))
               AND (${termo('alunoAtivo')} <> 'sim' OR coalesce(al.ativo,true))
               AND (strpos(lower(coalesce(p.nome,'')), ${termo('professor')}) > 0)
+              AND (${professoresIds} = '' OR a.professor_id = ANY(string_to_array(${professoresIds}, ',')::bigint[]))
+              AND (${alunosIds} = '' OR a.aluno_id = ANY(string_to_array(${alunosIds}, ',')::bigint[]))
               AND (strpos(lower(concat_ws(' ', a.aluno_nome,a.nome_aluno,al.nome_aluno)), ${termo('aluno')}) > 0)
               AND (strpos(lower(coalesce(a.materia,'')), ${termo('materia')}) > 0)
               AND strpos(lower(coalesce(al.serie,a.serie,a.serie_aluno,'')), ${termo('serie')}) > 0
@@ -224,6 +231,7 @@ export async function GET(req: NextRequest) {
                 AND coalesce(nullif(${ate},'')::date, (${inicio}::date + interval '1 month - 1 day')::date)
                 AND (${unidade} = 0 OR COALESCE(u.unidade_presencial_id, p.unidade_id) = ${unidade})
                 AND strpos(lower(p.nome), ${termo('professor')}) > 0
+                AND (${professoresIds} = '' OR b.professor_id = ANY(string_to_array(${professoresIds}, ',')::bigint[]))
             ORDER BY data, inicio LIMIT 200
         ` : [];
         return NextResponse.json({ resultados, somas, resumo, bloqueios, total: primeira?.total ?? 0, temMais: limite === 51 && linhasPagina.length > 50 });

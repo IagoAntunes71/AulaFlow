@@ -49,7 +49,7 @@ const dataCurta = new Intl.DateTimeFormat('pt-BR', {
 function filtrosPadrao() {
     const de = obterAgoraBahia().dataISO;
     return { de, ate: adicionarDiasISO(de, 10), unidade: '', sala: '', modalidade: '', colegio: '', serie: '', status: '', professorAtivo: 'sim',
-        alunoAtivo: 'sim', materia: '', categoria: '', professor: '', aluno: '', convenio: '', evento: '',
+        alunoAtivo: 'sim', materia: '', categoria: '', professoresIds: '', alunosIds: '', convenio: '', evento: '',
         entrada: '', saida: '', acompanhamento: '', feedback: '', dia: '', periodo: '', bloqueios: '' };
 }
 
@@ -290,9 +290,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             {seletor('modalidade', 'Modalidade', [['presencial', 'Presencial'], ['online', 'Online']])}
             {seletor('status', 'Status da aula', LISTA_STATUS_AULA_R4.map((s) => [s.valor, s.rotulo]))}
             {seletor('materia', 'Matéria / serviço', ordenarOpcoes(professores.flatMap(p => p.materias ?? [])), 'Todas as matérias')}
-            <FiltroPessoaRecepcaoR4 rotulo="Professor" valor={filtros.professor} selecionar={valor => filtrar('professor', valor)}
+            <FiltroPessoaRecepcaoR4 rotulo="Professor" selecionados={filtros.professoresIds.split(',').filter(Boolean).map(Number)} alterar={ids => filtrar('professoresIds', ids.join(','))}
                 opcoes={professores.map(p => ({ id: p.id, nome: p.nome, detalhe: (p.materias ?? []).join(' · ') }))} />
-            <FiltroPessoaRecepcaoR4 rotulo="Aluno" valor={filtros.aluno} selecionar={valor => filtrar('aluno', valor)}
+            <FiltroPessoaRecepcaoR4 rotulo="Aluno" selecionados={filtros.alunosIds.split(',').filter(Boolean).map(Number)} alterar={ids => filtrar('alunosIds', ids.join(','))} mostrarDetalheNoChip
                 opcoes={alunos.map(a => ({ id: a.id, nome: a.nome_aluno, detalhe: [a.serie, a.colegio_nome].filter(Boolean).join(' · ') }))} />
             {seletor('colegio', 'Escola', ordenarOpcoes(alunos.map(a => a.colegio_nome)), 'Todas as escolas')}
             {seletor('serie', 'Série', ordenarOpcoes(alunos.map(a => a.serie)), 'Todas as séries')}
@@ -501,8 +501,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             <h2>Resumo do período</h2>
             <p className={css.periodoResumo}>{filtros.de && filtros.ate ? `${formatarDataBR(filtros.de)} a ${formatarDataBR(filtros.ate)}` : 'Conforme os filtros aplicados'}</p>
             <dl className={css.valores}>
-                <div><dt>A receber</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.receber ?? 0} formatar={dinheiro} /> : '—'}</dd></div>
-                <div><dt>A pagar</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.pagar ?? 0} formatar={dinheiro} /> : '—'}</dd></div>
+                <div><dt>A receber:</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.receber ?? 0} formatar={dinheiro} /> : '—'}</dd><dd className={css.descricaoValor}>Valores a receber no período</dd></div>
+                <div><dt>A pagar:</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.pagar ?? 0} formatar={dinheiro} /> : '—'}</dd><dd className={css.descricaoValor}>Repasses a pagar no período</dd></div>
             </dl>
             <div className={css.gruposResumo}>{[[
                 ['Recebido', dinheiro(resumo?.recebido ?? 0)],

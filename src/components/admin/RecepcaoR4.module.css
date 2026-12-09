@@ -406,3 +406,69 @@
     background: color-mix(in srgb, var(--acento) 16%, var(--superficie));
 }
 .sugestoes small { display: block; color: var(--muted); }
+
+.recepcao .toolbar > .acoesPrincipais > button,
+.recepcao .toolbar > .acoesPrincipais > button:global(.r4-acao) {
+    height: 36px;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.acoesPrincipais button svg, .chip svg { flex-shrink: 0; }
+
+.campoMultiplo {
+    padding: 8px;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: var(--superficie);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips:not(:empty) { margin-bottom: 4px; }
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: #f1f5f9;
+    text-align: start;
+    font-size: 12px;
+}
+.chip span { overflow-wrap: anywhere; }
+.chip:hover { background: #e2e8f0; }
+.recepcao[data-tema='escuro'] .chip { background: #1e293b; }
+.recepcao[data-tema='escuro'] .chip:hover { background: #334155; }
+.recepcao .campoMultiplo .campoFiltro input { border-color: transparent; background: transparent; }
+.recepcao .campoMultiplo .campoFiltro input:focus-visible { outline-offset: 0; }
+
+.recepcao .resumo { --valor-resumo: #0284c7; }
+.recepcao[data-tema='escuro'] .resumo { --valor-resumo: #38bdf8; }
+.recepcao .resumo .valores { gap: 10px; margin: 12px 0 24px; }
+.recepcao .gruposResumo { gap: 24px; }
+.recepcao .indicadores { gap: 10px; }
+.recepcao .resumo :is(.valores, .indicadores) > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 8px;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 2px rgb(15 23 42 / .06);
+}
+.recepcao .resumo .indicadores > div { background: var(--superficie); }
+.recepcao .resumo .valores > div { padding: 16px; }
+.recepcao .resumo .valores > div:last-child { background: rgb(56 189 248 / .10); }
+.recepcao .resumo :is(.valores, .indicadores) dt { font-size: 13px; font-weight: 500; }
+.recepcao .resumo :is(.valores, .indicadores) dd {
+    color: var(--valor-resumo);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: normal;
+    text-align: end;
+}
+.recepcao .resumo .valores dd { font-size: 16px; }
+.recepcao .resumo .valores .descricaoValor { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-weight: 400; text-align: start; }

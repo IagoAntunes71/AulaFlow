@@ -11,10 +11,11 @@ function normalizar(texto: string) {
     return texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 }
 
-export default function FiltroPessoaRecepcaoR4({ rotulo, valor, selecionar, opcoes }: {
+export default function FiltroPessoaRecepcaoR4({ rotulo, selecionados, alterar, opcoes, mostrarDetalheNoChip }: {
     rotulo: string;
-    valor: string;
-    selecionar: (nome: string) => void;
+    selecionados: number[];
+    alterar: (ids: number[]) => void;
+    mostrarDetalheNoChip?: boolean;
     opcoes: Pessoa[];
 }) {
     const id = useId();
@@ -24,7 +25,7 @@ export default function FiltroPessoaRecepcaoR4({ rotulo, valor, selecionar, opco
     const [indice, setIndice] = useState(-1);
     const termo = normalizar(busca?.trim() ?? '');
     const aberto = busca !== null && termo.length > 0;
-    const sugestoes = aberto ? opcoes.filter(p => normalizar(p.nome).includes(termo)).slice(0, 10) : [];
+    const sugestoes = aberto ? opcoes.filter(p => !selecionados.includes(p.id) && normalizar(p.nome).includes(termo)).slice(0, 10) : [];
     const ativo = sugestoes[indice];
 
     function fechar() {
@@ -33,18 +34,36 @@ export default function FiltroPessoaRecepcaoR4({ rotulo, valor, selecionar, opco
     }
 
     function escolher(pessoa: Pessoa) {
-        selecionar(pessoa.nome);
+        alterar([...selecionados, pessoa.id]);
         fechar();
     }
 
     return <div className={css.autocomplete}>
         <label htmlFor={id}>{rotulo}</label>
+        <div className={css.campoMultiplo}>
+            <div className={css.chips}>
+                <AnimatePresence initial={false}>
+                    {selecionados.map(idPessoa => {
+                        const pessoa = opcoes.find(opcao => opcao.id === idPessoa);
+                        const nome = pessoa?.nome ?? '#' + idPessoa;
+                        return <motion.button type="button" key={idPessoa} className={css.chip}
+                            aria-label={'Remover ' + nome}
+                            initial={reduzir ? false : { opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
+                            transition={{ duration: reduzir ? 0 : 0.15 }}
+                            onClick={() => { alterar(selecionados.filter(id => id !== idPessoa)); campo.current?.focus(); }}>
+                            <X size={12} aria-hidden="true" />
+                            <span>{nome}{mostrarDetalheNoChip && pessoa?.detalhe ? ' · ' + pessoa.detalhe : ''}</span>
+                        </motion.button>;
+                    })}
+                </AnimatePresence>
+            </div>
         <div className={css.campoFiltro} data-com-icone>
             <UserRound size={14} strokeWidth={1.5} aria-hidden="true" />
             <input ref={campo} id={id} role="combobox" autoComplete="off" aria-autocomplete="list"
                 aria-expanded={aberto} aria-controls={aberto ? id + '-lista' : undefined}
                 aria-activedescendant={ativo ? id + '-opcao-' + ativo.id : undefined}
-                placeholder={'Buscar ' + rotulo.toLowerCase()} value={busca ?? valor}
+                placeholder={'Buscar ' + rotulo.toLowerCase()} value={busca ?? ''}
                 onChange={evento => { setBusca(evento.target.value); setIndice(-1); }}
                 onBlur={fechar}
                 onKeyDown={evento => {
@@ -63,9 +82,7 @@ export default function FiltroPessoaRecepcaoR4({ rotulo, valor, selecionar, opco
                         document.getElementById(id + '-opcao-' + sugestoes[proximo].id)?.scrollIntoView({ block: 'nearest' });
                     }
                 }} />
-            {(valor || busca) && <button type="button" aria-label={'Limpar ' + rotulo}
-                onMouseDown={evento => evento.preventDefault()}
-                onClick={() => { selecionar(''); fechar(); campo.current?.focus(); }}><X size={14} /></button>}
+        </div>
         </div>
         <AnimatePresence>
             {aberto && <motion.div className={css.sugestoes}
