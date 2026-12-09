@@ -207,7 +207,7 @@
     width: 100%; justify-content: space-between; text-align: left; font-weight: 600; border-top-right-radius: 5px;
     background: var(--cor-aula); color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / .65);
 }
-.detalhesAula { display: grid; gap: 2px; padding: 8px 12px; overflow-wrap: anywhere; }
+.detalhesAula { display: grid; gap: 10px; padding: 14px 16px; overflow-wrap: anywhere; }
 .detalhesAula svg, .dataAula svg { flex: none; color: var(--acento); }
 .cartoes .aula .financeiroAula { grid-column: 1/-1; padding: 8px 12px; }
 .valores > div, .indicadores > div { border: 1px solid var(--linha); border-radius: 8px; }
@@ -472,3 +472,16 @@
 }
 .recepcao .resumo .valores dd { font-size: 16px; }
 .recepcao .resumo .valores .descricaoValor { grid-column: 1 / -1; color: var(--muted); font-size: 11px; font-weight: 400; text-align: start; }
+
+.metadadosAula {
+    display: grid;
+    gap: 8px;
+    padding: 14px 16px;
+    border-inline-start: 1px solid var(--linha);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+    .metadadosAula { border-inline-start: 0; padding-top: 0; }
+}

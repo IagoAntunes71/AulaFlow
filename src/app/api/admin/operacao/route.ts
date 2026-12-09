@@ -160,7 +160,10 @@ export async function GET(req: NextRequest) {
                         THEN CASE WHEN duracao >= 100 THEN 200 ELSE 100 END ELSE 0 END AS cobrar
                 FROM escopo
             )
-            SELECT pagina.*, resumo.*
+            SELECT pagina.*, resumo.*,
+                coalesce(nullif(trim(to_jsonb(registro)->>'criado_por_nome'), ''), criacao.responsavel) AS criado_por,
+                coalesce(nullif(to_jsonb(registro)->>'criado_em', '')::timestamptz, criacao.criado_em) AS criado_em,
+                edicao.criado_em AS modificado_em
             FROM (
                 SELECT (count(*) FILTER (WHERE ${condicaoRepasse}))::int AS total,
                     coalesce(sum(repasse) FILTER (WHERE previsao),0)::int AS repasse_previsto,
@@ -184,6 +187,21 @@ export async function GET(req: NextRequest) {
                 ORDER BY data DESC, inicio, id
                 LIMIT ${limite} OFFSET ${limite === 51 ? deslocamento : 0}
             ) pagina ON true
+            LEFT JOIN agendamentos registro ON ${recepcao && limite === 51} AND registro.id = pagina.id
+            LEFT JOIN LATERAL (
+                SELECT nullif(trim(h.responsavel), '') AS responsavel, h.criado_em
+                FROM r4_agendamento_historico h
+                WHERE h.agendamento_id = registro.id AND h.acao = 'Agendamento criado'
+                ORDER BY h.id ASC
+                LIMIT 1
+            ) criacao ON true
+            LEFT JOIN LATERAL (
+                SELECT max(h.criado_em) AS criado_em
+                FROM r4_agendamento_historico h
+                WHERE h.agendamento_id = registro.id
+                    AND cardinality(array_remove(h.campos, 'notificado_whatsapp')) > 0
+                    AND h.criado_em > coalesce(nullif(to_jsonb(registro)->>'criado_em', '')::timestamptz, criacao.criado_em)
+            ) edicao ON true
             ORDER BY pagina.data DESC, pagina.inicio, pagina.id
         `;
         const linhasPagina = linhas.filter((linha) => linha.id != null);
@@ -203,7 +221,10 @@ export async function GET(req: NextRequest) {
                 cobrar: linha.cobrar, modelo_cobranca: linha.modelo_cobranca, acompanhamento: linha.acompanhamento, aluno_id: linha.aluno_id,
                 professor_id: linha.professor_id, unidade_id: linha.unidade_id, duracao: linha.duracao,
                 serie: linha.serie, colegio: linha.colegio, categoria: linha.categoria, convenio: linha.convenio,
-                evento: linha.evento, entrada: linha.entrada, saida: linha.saida };
+                evento: linha.evento, entrada: linha.entrada, saida: linha.saida,
+                ...(recepcao && limite === 51 ? {
+                    criadoPor: linha.criado_por, createdAt: linha.criado_em, updatedAt: linha.modificado_em,
+                } : {}) };
         });
         const primeira = linhas[0];
         const somas = filtro ? undefined : {

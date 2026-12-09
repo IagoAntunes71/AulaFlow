@@ -20,7 +20,11 @@ import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
 import FiltroPessoaRecepcaoR4 from './FiltroPessoaRecepcaoR4';
 import css from './RecepcaoR4.module.css';
 
-type Aula = { id: number; aluno: string; aluno_id: number; aluno_cadastro?: string | null; professor: string; professor_id: number; unidade: string; unidade_id: number; materia: string; data: string; inicio: string; fim: string; serie: string; colegio: string; status: StatusAulaR4; modelo_cobranca?: string; cobrar: number; repasse: number; entrada: string; saida: string; categoria: string; convenio: string; evento: string; duracao: number; acompanhamento: boolean; previsao: boolean };
+type Aula = {
+    criadoPor?: string | null;
+    createdAt?: string | null;
+    updatedAt?: string | null;
+    id: number; aluno: string; aluno_id: number; aluno_cadastro?: string | null; professor: string; professor_id: number; unidade: string; unidade_id: number; materia: string; data: string; inicio: string; fim: string; serie: string; colegio: string; status: StatusAulaR4; modelo_cobranca?: string; cobrar: number; repasse: number; entrada: string; saida: string; categoria: string; convenio: string; evento: string; duracao: number; acompanhamento: boolean; previsao: boolean };
 type Resposta = { resultados: Aula[]; total: number; temMais: boolean; resumo: Record<string, number>; erro?: string;
     bloqueios: { data: string; inicio: string; fim: string; professor: string; unidade: string; motivo: string }[] };
 const financeiro = { pendente: 'Pendente', baixado: 'Baixado', isento: 'Isento' };
@@ -45,6 +49,18 @@ const ordenarOpcoes = (valores: (string | null | undefined)[]): [string, string]
 const dataCurta = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'short', day: '2-digit', month: 'short', year: '2-digit', timeZone: 'UTC',
 });
+
+const dataAuditoria = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Bahia', day: '2-digit', month: '2-digit', year: 'numeric',
+});
+const horaAuditoria = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Bahia', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function formatarRegistro(timestamp: string) {
+    const data = new Date(timestamp);
+    return Number.isNaN(data.getTime()) ? null : `${horaAuditoria.format(data)} de ${dataAuditoria.format(data)}`;
+}
 
 function filtrosPadrao() {
     const de = obterAgoraBahia().dataISO;
@@ -422,6 +438,10 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     const selecionada = selecionadas.includes(aula.id);
                     const online = Boolean(unidades.find(u => u.id === aula.unidade_id)?.unidade_presencial_id) || /^online\b/i.test(aula.unidade || '');
                     const IconeUnidade = online ? Globe : MapPin;
+                    const criacao = mostrarDetalhes && aula.createdAt ? formatarRegistro(aula.createdAt) : null;
+                    const modificacao = criacao && aula.updatedAt && aula.createdAt
+                        && Date.parse(aula.updatedAt) > Date.parse(aula.createdAt)
+                        ? formatarRegistro(aula.updatedAt) : null;
                     return <motion.article key={aula.id} className={css.aula} data-selecionada={selecionada}
                         variants={reduzir ? undefined : { oculto: { opacity: 0, y: 5 }, visivel: { opacity: 1, y: 0 } }}
                         transition={mola} style={{ '--cor-aula': cor } as CSSProperties}>
@@ -476,8 +496,11 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                                 </div>
                                 <div className={css.linhaExpandida}>
                                     <h3>Dados da aula</h3>
-                                    <dl><div><dt>Identificador</dt><dd>#{aula.id}</dd></div>
-                                        <div><dt>Auditoria</dt><dd><small>Indisponível nesta lista</small></dd></div></dl>
+                                    <div className={css.metadadosAula}>
+                                        <p>Criado por: {aula.criadoPor || 'Responsável não registrado'}</p>
+                                        {criacao && <p>Criado às <time dateTime={aula.createdAt ?? undefined}>{criacao}</time></p>}
+                                        {modificacao && <p>Modificado em: <time dateTime={aula.updatedAt ?? undefined}>{modificacao}</time></p>}
+                                    </div>
                                 </div>
                             </motion.div>}
                         </AnimatePresence>
