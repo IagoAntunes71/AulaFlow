@@ -1,18 +1,21 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ModalCarteira } from './portal/ModalCarteira';
 import { Copy } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
-type Pedido = { tipo: 'pacote' | 'pendencias'; txid: string; aulas: number; valor_centavos: number; nome: string };
+type Pedido = { tipo: 'pacote' | 'pendencias'; txid: string; aulas: number; valor_centavos: number; nome: string; pago_em?: string | null };
 const botao = 'rounded-xl border border-sky-500/40 px-3 py-2 font-semibold transition-all duration-150 ease-out hover:bg-sky-500/10 active:scale-[0.98] disabled:opacity-50';
 
-export default function ConferenciaPixR4({ pagina = false, escuro = false, revisaoExterna = 0, onResumo, onConfirmado }: {
-    pagina?: boolean; escuro?: boolean; revisaoExterna?: number;
+export default function ConferenciaPixR4({ pagina = false, escuro = false, revisaoExterna = 0, mes, onResumo, onConfirmado }: {
+    pagina?: boolean; escuro?: boolean; revisaoExterna?: number; mes?: string;
     onResumo?: (resumo: { quantidade: number; total: number } | null) => void;
     onConfirmado?: () => void;
 } = {}) {
     const reduzir = useReducedMotion();
+    const [busca, buscar] = useState('');
+    const [filtro, filtrar] = useState('Pendentes');
     const [pedidos, setPedidos] = useState<Pedido[]>([]);
     const [revisao, atualizar] = useState(0);
     const [selecionado, selecionar] = useState<Pedido | null>(null);
@@ -22,14 +25,15 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
     useEffect(() => {
         const controle = new AbortController();
         carregar(true);
-        fetch('/api/financeiro-r4/conferencia', { signal: controle.signal, cache: 'no-store' })
+        fetch('/api/financeiro-r4/conferencia' + (mes ? '?mes=' + encodeURIComponent(mes) : ''), { signal: controle.signal, cache: 'no-store' })
             .then(async (res) => {
                 const dados = await res.json();
                 if (!res.ok) throw new Error(dados.error);
                 if (!controle.signal.aborted) {
                     const fila: Pedido[] = dados.pedidos;
                     setPedidos(fila);
-                    onResumo?.({ quantidade: fila.length, total: fila.reduce((soma, pedido) => soma + Number(pedido.valor_centavos), 0) });
+                    const pendentes = fila.filter(pedido => !pedido.pago_em);
+                    onResumo?.({ quantidade: pendentes.length, total: pendentes.reduce((soma, pedido) => soma + Number(pedido.valor_centavos), 0) });
                 }
             }).catch((erro: Error) => {
                 if (!controle.signal.aborted) {
@@ -41,7 +45,7 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                 if (!controle.signal.aborted) carregar(false);
             });
         return () => controle.abort();
-    }, [revisao, revisaoExterna, onResumo]);
+    }, [revisao, revisaoExterna, onResumo, mes]);
 
     async function confirmar(evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
@@ -67,15 +71,35 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
         } finally { salvar(false); }
     }
 
+    const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    const visiveis = pedidos.filter(pedido => !pagina ||
+        ((filtro === 'Todos' || Boolean(pedido.pago_em) === (filtro === 'Liberados')) &&
+        (pedido.nome + ' ' + pedido.txid).toLocaleLowerCase('pt-BR').includes(termo)));
+    const formulario = selecionado && (<form onSubmit={confirmar} className="grid gap-2 rounded-xl border border-slate-500/30 p-3">
+                    <label className="grid gap-1">Valor recebido<input required name="valor" inputMode="decimal" className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
+                    <label className="grid gap-1">ID End-to-End do Pix<input required name="referencia" maxLength={32} className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
+                    <div className="flex flex-wrap gap-2">
+                        <button type="submit" className={botao} disabled={salvando}>{salvando ? 'Confirmando…' : selecionado.tipo === 'pendencias' ? 'Confirmar e quitar aulas' : 'Confirmar e liberar créditos'}</button>
+                        <button type="button" className={botao} disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
+                    </div>
+                </form>);
     return <section className="space-y-3 rounded-2xl border border-slate-500/25 p-3 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold">Créditos Pix</h3>
             {!pagina && <button type="button" className={botao} disabled={carregando || salvando} onClick={() => atualizar((v) => v + 1)}>Atualizar fila</button>}
         </div>
         <p>Confirme o recebimento pelo extrato do Nubank antes de liberar o crédito.</p>
-        {mensagem && <p role="status">{mensagem}</p>}
-        {carregando ? <p>Carregando cobranças…</p> : pedidos.length === 0 ? <p>Nenhuma cobrança pendente.</p> :
-            <ul className={pagina ? "grid gap-3" : "divide-y divide-slate-500/25"}>{pedidos.map((pedido) => <li key={pedido.txid} className={pagina ? 'grid min-w-0 gap-2 rounded-2xl border border-[var(--r4-borda)] p-4 ' + (escuro ? 'bg-[#151E32]' : 'bg-white') : 'grid gap-2 py-3'}>
+        {pagina && <div className="flex flex-wrap gap-2">
+            <input type="search" aria-label="Buscar recebimentos" placeholder="Buscar responsável ou código"
+                className="min-w-0 flex-1 rounded-xl border border-current/15 px-3 py-2" value={busca} onChange={e => buscar(e.target.value)} />
+            <select aria-label="Status da fila" className={'rounded-xl border border-current/15 px-3 py-2 ' + (escuro ? 'bg-[#151E32]' : 'bg-white')}
+                value={filtro} onChange={e => filtrar(e.target.value)}>
+                {['Pendentes', 'Liberados', 'Todos'].map(item => <option key={item}>{item}</option>)}
+            </select>
+        </div>}
+        {mensagem && (!pagina || !selecionado) && <p role="status">{mensagem}</p>}
+        {carregando ? <p>Carregando cobranças…</p> : visiveis.length === 0 ? <p>Nenhuma cobrança para este filtro.</p> :
+            <ul className={pagina ? "grid gap-3" : "divide-y divide-slate-500/25"}>{visiveis.map((pedido) => <li key={pedido.txid} className={pagina ? 'grid min-w-0 gap-2 rounded-2xl border border-[var(--r4-borda)] p-4 ' + (escuro ? 'bg-[#151E32]' : 'bg-white') : 'grid gap-2 py-3'}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><strong>{pedido.nome}</strong>
                         <p className="text-xs opacity-80">{pedido.tipo === 'pendencias' ? 'Pendências' : 'Pacote'} · {pedido.aulas} aula(s)</p>
@@ -92,18 +116,19 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                             catch { avisar('Não foi possível copiar o código.'); }
                         }}><Copy size={14} /></button>}
                 </div>
-                <button type="button" className={botao + ' justify-self-start'} disabled={salvando} onClick={() => { selecionar(pedido); avisar(''); }}>Confirmar recebimento</button>
-                <AnimatePresence initial={false}>{selecionado?.txid === pedido.txid && <motion.div
+                {pagina && <span className={'justify-self-start rounded-full px-2 py-1 text-xs font-semibold ' + (pedido.pago_em ? 'bg-emerald-500/15' : 'bg-amber-500/15')}>
+                    {pedido.pago_em ? 'Liberado' : 'Pendente'}
+                </span>}
+                {!pedido.pago_em && <button type="button" className={botao + ' justify-self-start'} disabled={salvando} onClick={() => { selecionar(pedido); avisar(''); }}>Confirmar recebimento</button>}
+                <AnimatePresence initial={false}>{!pagina && selecionado?.txid === pedido.txid && <motion.div
                     className="overflow-hidden" initial={reduzir ? false : { height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: reduzir ? 0 : 0.2 }}><form onSubmit={confirmar} className="grid gap-2 rounded-xl border border-slate-500/30 p-3">
-                    <label className="grid gap-1">Valor recebido<input required name="valor" inputMode="decimal" className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
-                    <label className="grid gap-1">ID End-to-End do Pix<input required name="referencia" maxLength={32} className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
-                    <div className="flex flex-wrap gap-2">
-                        <button type="submit" className={botao} disabled={salvando}>{salvando ? 'Confirmando…' : selecionado.tipo === 'pendencias' ? 'Confirmar e quitar aulas' : 'Confirmar e liberar créditos'}</button>
-                        <button type="button" className={botao} disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
-                    </div>
-                </form></motion.div>}</AnimatePresence>
+                    transition={{ duration: reduzir ? 0 : 0.2 }}>{formulario}</motion.div>}</AnimatePresence>
             </li>)}</ul>}
+        {pagina && selecionado && <ModalCarteira titulo="Confirmar recebimento" subtitulo={selecionado.nome}
+            escuro={escuro} ocupado={salvando} fechar={() => selecionar(null)}>
+            {mensagem && <p role="status" className="rounded-lg bg-sky-500/10 p-3">{mensagem}</p>}
+            {formulario}
+        </ModalCarteira>}
     </section>;
 }

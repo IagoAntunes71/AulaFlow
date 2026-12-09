@@ -17,11 +17,17 @@ async function equipe() {
 export async function GET(req: Request) {
     try {
         if (!await equipe()) return resposta({ error: 'Acesso restrito.' }, 403);
+        const params = new URL(req.url).searchParams;
+        if (params.get('cotacao') === '1') {
+            const [{ avulso }] = await sql`SELECT r4_valor_aula_centavos(100) AS avulso`;
+            return resposta({ avulso: Number(avulso) });
+        }
         const busca = new URL(req.url).searchParams.get('busca')?.trim().slice(0,100) ?? '';
         if (busca.length < 2) return resposta({ familias: [] });
         const digitos = busca.replace(/\D/g, '');
         const familias = await sql`SELECT r.id,r.nome,r.telefone_formatado AS telefone,
-            ARRAY(SELECT a.nome_aluno FROM alunos a WHERE a.responsavel_id=r.id AND a.ativo ORDER BY a.nome_aluno) AS alunos
+            ARRAY(SELECT a.id FROM alunos a WHERE a.responsavel_id=r.id AND a.ativo ORDER BY a.nome_aluno,a.id) AS alunos_ids,
+            ARRAY(SELECT a.nome_aluno FROM alunos a WHERE a.responsavel_id=r.id AND a.ativo ORDER BY a.nome_aluno,a.id) AS alunos
             FROM responsaveis r WHERE EXISTS (SELECT 1 FROM alunos a WHERE a.responsavel_id=r.id AND a.ativo)
             AND (strpos(lower(r.nome),lower(${busca}))>0
               OR (length(${digitos})>=3 AND strpos(regexp_replace(r.telefone,'[^0-9]','','g'),${digitos})>0)
@@ -67,6 +73,6 @@ export async function POST(req: Request) {
                 AND aulas=${aulas} AND pago_centavos=${pago} AND forma=${d.forma} AND operador=${operador}) AS ok`,
         ]);
         if (lancamento?.ok) after(() => despacharPushAluno(`pacote:${d.id}`));
-        return lancamento?.ok ? resposta({ ok: true }) : resposta({ error: 'Família indisponível ou lançamento divergente.' }, 409);
+        return lancamento?.ok ? resposta({ ok: true, pagoCentavos: pago }) : resposta({ error: 'Família indisponível ou lançamento divergente.' }, 409);
     } catch { return resposta({ error: 'Falha ao lançar o pacote.' }, 503); }
 }

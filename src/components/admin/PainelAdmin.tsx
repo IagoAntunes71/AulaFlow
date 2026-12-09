@@ -72,7 +72,7 @@ import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import DiretorioProfessoresR4 from './DiretorioProfessoresR4';
 import AbaProfessores from './AbaProfessores';
 import { ConfiguracoesOperacaoR4, RelatorioOperacaoR4, useOperacaoR4 } from './OperacaoPainelR4';
-import FinanceiroR4 from '../FinanceiroR4';
+import PixFechamentoAdminR4 from './PixFechamentoAdminR4';
 import { Wallet } from 'lucide-react';
 import RecepcaoR4 from './RecepcaoR4';
 import EditorCoresInterface from './EditorCoresInterface';
@@ -1092,7 +1092,7 @@ export default function PainelAdmin({
                                 />
                             </button>
 
-                            <TopbarAdminR4 nome={perfilAtual.nome} email={perfilAtual.email}
+                            <TopbarAdminR4 contaId={perfilAtual.id} nome={perfilAtual.nome} email={perfilAtual.email}
                                 foto={perfilAtual.foto_url} escuro={escuro} admin={admin}
                                 perfil={() => { setFeedbackModalPerfil(null); setAbaModalPerfil("meu"); setModalPerfilAberto(true); }} alternarTema={alternarTema} sair={handleLogout} />
                         </div>
@@ -1200,7 +1200,7 @@ export default function PainelAdmin({
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
-                    {aba === 'pix-fechamento' && <FinanceiroR4 pagina escuro={escuro} />}
+                    {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
                     {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}

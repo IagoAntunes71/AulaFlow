@@ -2,8 +2,9 @@
 
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Bell, Check, ChevronDown, CircleHelp, Info, LogOut, Palette, Settings, UserRound, X } from 'lucide-react';
+import { Bell, Check, ChevronDown, CircleHelp, LogOut, Palette, Settings, UserRound, X } from 'lucide-react';
 import Link from 'next/link';
+import NotificacoesAdminR4, { useNotificacoesAdminR4 } from './NotificacoesAdminR4';
 import { useEffect, useId, useRef, useState } from 'react';
 
 const cores = [
@@ -17,13 +18,13 @@ const dicas = [
     ['Acompanhar feedbacks pendentes dos professores', 'Em Metas de feedback, consulte as pendências por professor e abra o registro da aula.'],
 ];
 
-export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil, alternarTema, sair, sidebar = false, recolhida = false }: {
-    sidebar?: boolean; recolhida?: boolean; nome: string; email?: string | null; foto?: string | null; escuro: boolean; admin: boolean;
+export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil, alternarTema, sair, sidebar = false, recolhida = false, contaId }: {
+    contaId?: number; sidebar?: boolean; recolhida?: boolean; nome: string; email?: string | null; foto?: string | null; escuro: boolean; admin: boolean;
     perfil: () => void; alternarTema: () => void; sair: () => Promise<void>;
 }) {
     const [popover, abrir] = useState<'perfil' | 'notificacoes' | null>(null);
     const [painel, mostrar] = useState<'aparencia' | 'ajuda' | 'saida' | null>(null);
-    const [aba, selecionar] = useState('Todas');
+    const notificacoes = useNotificacoesAdminR4(!sidebar, popover === 'notificacoes', String(contaId ?? email ?? nome));
     const [cor, colorir] = useState(0);
     const [salva, salvar] = useState(0);
     const [temaOriginal, memorizarTema] = useState(escuro);
@@ -112,7 +113,7 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
         {!sidebar && <motion.button ref={sino} type="button" aria-label="Notificações" aria-expanded={popover === 'notificacoes'}
             whileTap={toque} className={controle + ' relative'} onClick={() => abrir(popover === 'notificacoes' ? null : 'notificacoes')}>
             <motion.span className="block" whileHover={reduzir ? undefined : { rotate: [0, -12, 10, 0] }}><Bell strokeWidth={1.5} size={17} /></motion.span>
-            <span aria-hidden="true" className="absolute right-2 top-1.5 size-1.5 rounded-full bg-sky-400" />
+            {notificacoes.total > 0 && <span aria-hidden="true" className="absolute right-2 top-1.5 size-1.5 rounded-full bg-sky-400" />}
         </motion.button>}
         <motion.button ref={botaoPerfil} type="button" aria-label="Menu de perfil" aria-expanded={popover === 'perfil'}
             whileTap={toque} className={sidebar ? 'r4-sidebar-widget' : controle + ' flex items-center gap-2 py-1!'} onClick={() => abrir(popover === 'perfil' ? null : 'perfil')}>
@@ -124,7 +125,7 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
                 initial={reduzir ? false : { opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0 }} transition={mola}
                 style={sidebar ? { position: "fixed", left: Math.max(12, Math.min((botaoPerfil.current?.getBoundingClientRect().right ?? 0) + 8, window.innerWidth - 350)), bottom: 12, zIndex: 999 } : undefined}
-                className={`absolute z-50 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "max-h-[calc(100dvh-24px)] overflow-auto" : "right-0 top-full mt-2"}`}>
+                className={`absolute z-50 grid ${popover === 'notificacoes' ? 'w-[min(27rem,calc(100vw-1rem))]' : 'w-[min(21rem,calc(100vw-2rem))]'} gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "max-h-[calc(100dvh-24px)] overflow-auto" : "right-0 top-full mt-2"}`}>
                 {popover === 'perfil' ? <>
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-current/5 p-3">
                         <div className="min-w-0"><strong className="block truncate">{nome}</strong><small className="block truncate opacity-75">{email}</small></div>{avatar}
@@ -134,26 +135,14 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
                     {admin && <Link className={linha} href="/admin/configuracoes" onClick={() => abrir(null)}><Settings size={17} strokeWidth={1.5} /> Configurações</Link>}
                     <button type="button" className={linha} onClick={() => abrirPainel('ajuda')}><CircleHelp size={17} strokeWidth={1.5} /> Central de Ajuda</button>
                     <div className="border-t border-current/10 pt-1"><button type="button" className={linha + (escuro ? ' text-rose-300' : ' text-rose-700')} onClick={() => abrirPainel('saida')}><LogOut size={17} strokeWidth={1.5} /> {sidebar ? "Sair do Painel" : "Sair / Deslogar"}</button></div>
-                </> : <>
-                    <h2 className="font-semibold">Notificações</h2>
-                    <div className="grid grid-cols-2 rounded-xl bg-current/5 p-1">
-                        {['Todas', 'Atendimento'].map(item => <button type="button" key={item} aria-pressed={aba === item}
-                            className="relative isolate rounded-lg px-2 py-2 text-sm" onClick={() => selecionar(item)}>
-                            {aba === item && <motion.span layoutId={reduzir ? undefined : 'notifTab'} transition={mola} className="absolute inset-0 -z-10 rounded-lg bg-sky-500/20" />}{item}
-                        </button>)}
-                    </div>
-                    <article className="flex gap-3 rounded-xl border border-current/10 p-3">
-                        <span className="h-fit rounded-lg bg-sky-500/10 p-2"><Info size={16} /></span>
-                        <div><strong>A Definir</strong><p className="text-sm opacity-80">Os alertas e avisos para a equipe de atendimento serão configurados em breve.</p><span className="mt-2 inline-block rounded-full bg-sky-500/10 px-2 py-0.5 text-xs">Em breve</span></div>
-                    </article>
-                </>}
+                </> : <NotificacoesAdminR4 estado={notificacoes} fechar={() => abrir(null)} />}
             </motion.section>}
         </AnimatePresence>, document.body) : !sidebar && (<AnimatePresence>
             {popover && <motion.section ref={menu} key={popover} aria-label={popover === 'perfil' ? 'Perfil' : 'Notificações'}
                 initial={reduzir ? false : { opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0 }} transition={mola}
                 style={sidebar ? { position: "fixed", left: Math.max(12, Math.min((botaoPerfil.current?.getBoundingClientRect().right ?? 0) + 8, window.innerWidth - 350)), bottom: 12, zIndex: 999 } : undefined}
-                className={`absolute z-50 grid w-[min(21rem,calc(100vw-2rem))] gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "max-h-[calc(100dvh-24px)] overflow-auto" : "right-0 top-full mt-2"}`}>
+                className={`absolute z-50 grid ${popover === 'notificacoes' ? 'w-[min(27rem,calc(100vw-1rem))]' : 'w-[min(21rem,calc(100vw-2rem))]'} gap-2 rounded-2xl border border-current/10 p-3 shadow-xl ${superficie} ${sidebar ? "max-h-[calc(100dvh-24px)] overflow-auto" : "right-0 top-full mt-2"}`}>
                 {popover === 'perfil' ? <>
                     <div className="flex items-center justify-between gap-3 rounded-xl bg-current/5 p-3">
                         <div className="min-w-0"><strong className="block truncate">{nome}</strong><small className="block truncate opacity-75">{email}</small></div>{avatar}
@@ -163,19 +152,7 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
                     {admin && <Link className={linha} href="/admin/configuracoes" onClick={() => abrir(null)}><Settings size={17} strokeWidth={1.5} /> Configurações</Link>}
                     <button type="button" className={linha} onClick={() => abrirPainel('ajuda')}><CircleHelp size={17} strokeWidth={1.5} /> Central de Ajuda</button>
                     <div className="border-t border-current/10 pt-1"><button type="button" className={linha + (escuro ? ' text-rose-300' : ' text-rose-700')} onClick={() => abrirPainel('saida')}><LogOut size={17} strokeWidth={1.5} /> {sidebar ? "Sair do Painel" : "Sair / Deslogar"}</button></div>
-                </> : <>
-                    <h2 className="font-semibold">Notificações</h2>
-                    <div className="grid grid-cols-2 rounded-xl bg-current/5 p-1">
-                        {['Todas', 'Atendimento'].map(item => <button type="button" key={item} aria-pressed={aba === item}
-                            className="relative isolate rounded-lg px-2 py-2 text-sm" onClick={() => selecionar(item)}>
-                            {aba === item && <motion.span layoutId={reduzir ? undefined : 'notifTab'} transition={mola} className="absolute inset-0 -z-10 rounded-lg bg-sky-500/20" />}{item}
-                        </button>)}
-                    </div>
-                    <article className="flex gap-3 rounded-xl border border-current/10 p-3">
-                        <span className="h-fit rounded-lg bg-sky-500/10 p-2"><Info size={16} /></span>
-                        <div><strong>A Definir</strong><p className="text-sm opacity-80">Os alertas e avisos para a equipe de atendimento serão configurados em breve.</p><span className="mt-2 inline-block rounded-full bg-sky-500/10 px-2 py-0.5 text-xs">Em breve</span></div>
-                    </article>
-                </>}
+                </> : <NotificacoesAdminR4 estado={notificacoes} fechar={() => abrir(null)} />}
             </motion.section>}
         </AnimatePresence>)}
         <dialog ref={dialogo} aria-labelledby={id} onCancel={e => { e.preventDefault(); fechar(); }}

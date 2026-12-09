@@ -1,13 +1,38 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { CircleCheck, CreditCard, Landmark, QrCode, Wallet } from 'lucide-react';
+import { cotarPacote, pacotesPix } from '@/services/pixWalletService';
 import { ModalCarteira } from './portal/ModalCarteira';
 
-type Familia = { id: number; nome: string; telefone: string; alunos: string[] };
+type Familia = { id: number; nome: string; telefone: string; alunos: string[]; alunos_ids?: number[] };
 
-export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inline = false }: {
-    inline?: boolean; mes: string; escuro: boolean; fechar: () => void; atualizar: () => void;
+export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inline = false, onFechamento }: {
+    onFechamento?: (id: number, mes: string) => void; inline?: boolean; mes: string; escuro: boolean; fechar: () => void; atualizar: () => void;
 }) {
+    const reduzir = useReducedMotion();
+    const [etapa, setEtapa] = useState(1);
+    const [alunoEscolhido, setAlunoEscolhido] = useState(0);
+    const [competencia, setCompetencia] = useState(mes);
+    const [quantidade, setQuantidade] = useState('1');
+    const [valorDigitado, setValorDigitado] = useState('');
+    const [forma, setForma] = useState('Pix Presencial');
+    const [observacao, setObservacao] = useState('');
+    const [valorConfirmado, setValorConfirmado] = useState<number | null>(null);
+    const [avulso, setAvulso] = useState<number | null>(null);
+    const etapaFinanceira = Boolean(onFechamento);
+    useEffect(() => {
+        if (!etapaFinanceira) return;
+        const controle = new AbortController();
+        fetch('/api/financeiro-r4/lancamentos?cotacao=1', { signal: controle.signal, cache: 'no-store' })
+            .then(async res => {
+                if (!res.ok) throw new Error();
+                const dados = await res.json();
+                if (!controle.signal.aborted) setAvulso(dados.avulso);
+            }).catch(() => {});
+        return () => controle.abort();
+    }, [etapaFinanceira]);
     const [busca, buscar] = useState('');
     const [familias, listar] = useState<Familia[]>([]);
     const [familia, escolher] = useState<Familia | null>(null);
@@ -54,6 +79,7 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
                 body: JSON.stringify({ ...dados, id: referencia.current.id }) });
             const resultado = await resposta.json();
             if (!resposta.ok) throw new Error(resultado.error);
+            if (Number.isSafeInteger(resultado.pagoCentavos)) setValorConfirmado(resultado.pagoCentavos);
             concluir(true);
             atualizar();
         } catch (falha) { avisar(falha instanceof Error ? falha.message : 'Não foi possível lançar o pacote.'); }
@@ -95,6 +121,102 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
             </button>
         </form>}
     </>;
+    if (onFechamento) {
+        const total = valorConfirmado ?? (pacote === 'personalizado'
+            ? Math.round(Number(valorDigitado.trim().replace(',', '.')) * 100)
+            : avulso === null ? null : cotarPacote(Number(pacote), avulso).total);
+        const valorBR = total === null ? 'Calculado ao confirmar' : (total / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const nomePacote = pacote === 'personalizado' ? quantidade + ' aula(s) · Personalizado' : pacotesPix.find(p => p.aulas === Number(pacote))?.titulo;
+        const alunoNome = familia?.alunos[familia.alunos_ids?.findIndex(id => Number(id) === alunoEscolhido) ?? -1];
+        const botao = 'rounded-xl border border-current/15 px-4 py-2 text-sm font-semibold transition-colors hover:bg-sky-500/10 disabled:opacity-50';
+        const principal = botao + ' bg-sky-700 text-white hover:bg-sky-800';
+        const opcoes = [
+            { titulo: 'Pix QR Code', valor: '', Icone: QrCode },
+            { titulo: 'Pix Presencial', valor: 'Pix Presencial', Icone: Wallet },
+            { titulo: 'Cartão de Crédito', valor: 'Cartão de Crédito', Icone: CreditCard },
+            { titulo: 'Cartão de Débito', valor: 'Cartão de Débito', Icone: CreditCard },
+            { titulo: 'Transferência / Outro', valor: 'Dinheiro / Transferência', Icone: Landmark },
+        ];
+        return <ModalCarteira titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>
+            {sair => <>
+                {!concluido && <ol className="grid grid-cols-3 gap-2 border-b border-current/10 pb-4 text-xs" aria-label="Etapas">
+                    {['Aluno & Pacote', 'Pagamento', 'Revisão'].map((nome, indice) =>
+                        <li key={nome} aria-current={etapa === indice + 1 ? 'step' : undefined} className="flex items-center gap-2">
+                            <span className={'grid size-6 shrink-0 place-items-center rounded-full ' + (etapa >= indice + 1 ? 'bg-sky-700 text-white' : 'bg-current/10')}>{indice + 1}</span>{nome}
+                        </li>)}
+                </ol>}
+                {erro && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm">{erro}</p>}
+                <AnimatePresence mode="wait" initial={false}>
+                    <motion.div key={concluido ? 'sucesso' : etapa} initial={reduzir ? false : { opacity: 0, x: 8 }}
+                        animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: reduzir ? 0 : 0.16 }}>
+                        {concluido ? <div className="grid justify-items-center gap-3 py-4 text-center" role="status">
+                            <CircleCheck size={40} className="text-emerald-500" aria-hidden="true" />
+                            <h3 className="text-lg font-bold">Pacote Lançado com Sucesso!</h3>
+                            {total !== null && <strong className="text-xl tabular-nums">{valorBR}</strong>}
+                            <div className="flex flex-wrap justify-center gap-2">
+                                <button type="button" className={botao} onClick={sair}>Fechar</button>
+                                <button type="button" className={principal} disabled={!alunoEscolhido}
+                                    onClick={() => onFechamento(alunoEscolhido, competencia)}>Ver Fechamento do Aluno</button>
+                            </div>
+                        </div> : etapa === 1 ? <form className="grid gap-3 text-sm" onSubmit={e => { e.preventDefault(); if (familia && alunoEscolhido) { avisar(''); setEtapa(2); } }}>
+                            {!familia ? <>
+                                <label className="grid gap-1">Buscar aluno ou responsável
+                                    <input value={busca} className={campo} onChange={e => { buscar(e.target.value); listar([]); avisar(''); }} />
+                                </label>
+                                <ul className="grid max-h-40 gap-2 overflow-auto">{familias.map(item => <li key={item.id}>
+                                    <button type="button" className={botao + ' w-full text-left'} onClick={() => {
+                                        escolher(item); setAlunoEscolhido(Number(item.alunos_ids?.[0] ?? 0));
+                                    }}>{item.nome}<small className="block opacity-75">{item.alunos.join(' · ')}</small></button>
+                                </li>)}</ul>
+                            </> : <>
+                                <p className="flex justify-between gap-2">Carteira unificada · {familia.nome}
+                                    <button type="button" className="underline" onClick={() => { escolher(null); setAlunoEscolhido(0); }}>Trocar</button>
+                                </p>
+                                <label className="grid gap-1">Aluno<select className={campo} required value={alunoEscolhido || ''} onChange={e => setAlunoEscolhido(Number(e.target.value))}>
+                                    <option value="">Selecione</option>{familia.alunos_ids?.map((id, indice) => <option key={id} value={id}>{familia.alunos[indice]}</option>)}
+                                </select></label>
+                            </>}
+                            <label className="grid gap-1">Pacote<select className={campo} value={pacote} onChange={e => selecionar(e.target.value)}>
+                                {pacotesPix.map(p => <option key={p.aulas} value={p.aulas}>{p.titulo}</option>)}<option value="personalizado">Personalizado</option>
+                            </select></label>
+                            {pacote === 'personalizado' && <label className="grid gap-1">Quantidade de aulas<input type="number" min={1} max={100} required className={campo} value={quantidade} onChange={e => setQuantidade(e.target.value)} /></label>}
+                            <label className="grid gap-1">Competência<input type="month" required className={campo} value={competencia} onChange={e => setCompetencia(e.target.value)} /></label>
+                            <button type="submit" className={principal} disabled={!familia || !alunoEscolhido}>Continuar</button>
+                        </form> : etapa === 2 ? <form className="grid gap-3 text-sm" onSubmit={e => {
+                            e.preventDefault();
+                            if (pacote === 'personalizado' && (!/^\d+(?:[.,]\d{1,2})?$/.test(valorDigitado.trim()) || !total || total > 10000000)) {
+                                avisar('Informe um valor pago válido.'); return;
+                            }
+                            avisar(''); setEtapa(3);
+                        }}>
+                            <fieldset className="grid grid-cols-2 gap-2"><legend className="mb-2 font-semibold">Forma de pagamento</legend>
+                                {opcoes.map(({ titulo, valor, Icone }) => <button key={titulo} type="button" className={botao + ' flex items-center gap-2 text-left ' + (forma === valor ? 'border-sky-500 bg-sky-500/10' : '')}
+                                    disabled={!valor} aria-pressed={forma === valor} onClick={() => setForma(valor)}><Icone size={17} className="shrink-0" />{titulo}</button>)}
+                            </fieldset>
+                            <p className="text-xs opacity-75">Pix QR Code é conferido na fila de Créditos Pix.</p>
+                            {pacote === 'personalizado' ? <label className="grid gap-1">Valor pago em reais
+                                <input required inputMode="decimal" className={campo} value={valorDigitado} onChange={e => setValorDigitado(e.target.value)} />
+                            </label> : <p>Valor do pacote · <strong>{valorBR}</strong></p>}
+                            <label className="grid gap-1">Observação opcional<textarea maxLength={250} className={campo} value={observacao} onChange={e => setObservacao(e.target.value)} /></label>
+                            <div className="flex justify-between gap-2"><button type="button" className={botao} onClick={() => { avisar(''); setEtapa(1); }}>Voltar</button><button className={principal}>Revisar</button></div>
+                        </form> : <form onSubmit={e => void enviar(e)} className="grid gap-3 text-sm">
+                            <input type="hidden" name="aulas" value={quantidade} /><input type="hidden" name="valor" value={valorDigitado} />
+                            <input type="hidden" name="mes" value={competencia} /><input type="hidden" name="forma" value={forma} />
+                            <input type="hidden" name="observacao" value={observacao} />
+                            <dl className="divide-y divide-current/10 rounded-xl border border-current/15 px-4">
+                                {[['Aluno', alunoNome], ['Carteira', familia?.nome], ['Pacote', nomePacote], ['Competência', competencia], ['Pagamento', forma], ['Valor', valorBR], ['Observação', observacao]].filter(([, valor]) => valor).map(([rotulo, valor]) =>
+                                    <div key={rotulo} className="flex flex-wrap justify-between gap-2 py-2"><dt>{rotulo}</dt><dd className="min-w-0 break-all font-semibold">{valor}</dd></div>)}
+                            </dl>
+                            <div className="flex justify-between gap-2">
+                                <button type="button" className={botao} disabled={ocupado} onClick={() => { avisar(''); setEtapa(2); }}>Voltar</button>
+                                <button type="submit" className={principal} disabled={ocupado}>{ocupado ? 'Lançando…' : 'Confirmar lançamento'}</button>
+                            </div>
+                        </form>}
+                    </motion.div>
+                </AnimatePresence>
+            </>}
+        </ModalCarteira>;
+    }
     return inline ? <div className="space-y-3">{conteudo}</div> :
         <ModalCarteira titulo="Lançar Pacote de Aulas" escuro={escuro} fechar={fechar} ocupado={ocupado}>{conteudo}</ModalCarteira>;
 }

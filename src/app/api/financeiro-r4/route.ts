@@ -82,7 +82,7 @@ export async function GET(req: Request) {
     try {
         if (!familia && !aluno) {
             const busca = (parametros.get('busca') || '').trim().slice(0, 100);
-            const alunos = await sql`SELECT id, nome_aluno FROM alunos
+            const alunos = await sql`SELECT id, nome_aluno, serie, colegio_nome FROM alunos
                 WHERE strpos(lower(nome_aluno),lower(${busca})) > 0 OR ${busca} = ''
                 ORDER BY nome_aluno,id LIMIT 50`;
             const [avisos] = await sql`SELECT count(*)::int AS total FROM r4_creditos_avisos WHERE lido_em IS NULL`;
@@ -139,7 +139,8 @@ export async function GET(req: Request) {
             sql`SELECT r4_valor_aula_centavos(100) AS avulso`,
         ]);
         if (!carteira) return erro('Aluno não encontrado.', 404);
-        return Response.json({ carteira, pacoteAvulso: Number(preco.avulso), aulas, cobrancas, movimentos, avisos, reposicoes, admin: permissao.admin,
+        const [cadastro] = familia ? [] : await sql`SELECT nome_aluno, serie, colegio_nome FROM alunos WHERE id = ${aluno}`;
+        return Response.json({ cadastro, carteira, pacoteAvulso: Number(preco.avulso), aulas, cobrancas, movimentos, avisos, reposicoes, admin: permissao.admin,
             chavePix: familia && cobrancas.some((c) => c.modelo === 'pre_pago' && c.estado === 'pendente')
                 ? process.env.R4_PIX_CHAVE?.trim() || null : null }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {
