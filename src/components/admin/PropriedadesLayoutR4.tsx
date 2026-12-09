@@ -11,6 +11,7 @@ export const nomesModulos = {
     datas: 'Datas', professores: 'Professores', unidades: 'Unidades', whatsapp: 'WhatsApp',
     configuracoes: 'Configurações', 'controle-alunos': 'Controle dos Alunos', recepcao: 'Recepção', metas: 'Metas de feedback',
     portal: 'Portal do Aluno', 'portal-textos': 'Textos do Portal', 'portal-regras': 'Regras do Portal',
+    'pix-fechamento': 'Pix e Fechamento',
 };
 const nomesGrupos = ['Visão geral', 'Boas-vindas e aulas da semana', 'Mapa por unidade', 'Atendimento e agenda', 'Metas de feedback'];
 const cores = ['#ffffff','#0b1e3b','#0e7c86','#0f766e','#fef3c7','#f1f5f9'];
