@@ -1033,9 +1033,9 @@ export default function PainelAdmin({
                 </div>
             )}
 
-            <div className="flex-1 min-w-0 flex flex-col">
-                {!mapa && aba !== 'recepcao' && <header
-                    className="r4-admin-topo sticky top-0 z-30 border-b px-4 sm:px-6 py-2.5"
+            <div className={`flex-1 min-w-0 flex flex-col ${aba === 'recepcao' ? 'min-[1101px]:h-dvh' : ''}`}>
+                {!mapa && <header
+                    className="r4-admin-topo sticky top-0 z-30 shrink-0 border-b px-4 sm:px-6 py-2.5"
                 >
                     <div className="flex w-full flex-wrap items-center gap-2.5">
                         <button type="button"
@@ -1101,7 +1101,7 @@ export default function PainelAdmin({
                          mapa
                              ? 'max-w-full px-1 py-1'
                              : aba === 'recepcao'
-                                 ? 'max-w-none'
+                                 ? 'max-w-none min-h-0 flex-1'
                                  : inicio
                                  ? 'max-w-none px-4 md:px-6 py-6'
                                  : 'max-w-full px-4 sm:px-8 py-6'
@@ -1197,13 +1197,7 @@ export default function PainelAdmin({
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
-                            escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados}
-                            menuMobile={<button type="button"
-                            aria-label={textoR4("Abrir menu")} aria-expanded={menuMobileAberto}
-                            onClick={() => setMenuMobileAberto(true)}
-                            className="shrink-0 rounded-md border border-[var(--r4-borda)] bg-[var(--r4-painel)] p-2 transition-colors hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 motion-safe:active:scale-95 lg:hidden">
-                            <PanelLeft size={16} aria-hidden="true" />
-                        </button>} />}
+                            escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
                     {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}
                     {aba === 'agendamentos' && retornoStatus && (
                         <p className={`mb-3 rounded-lg border p-3 text-sm ${clsCard}`} role={retornoStatus.erro ? 'alert' : 'status'}>

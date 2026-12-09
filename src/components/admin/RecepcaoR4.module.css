@@ -373,3 +373,36 @@
     .linhaExpandida { grid-template-columns: minmax(0, 1fr); }
     .linhaExpandida dl { border-inline-start: 0; padding-top: 0; }
 }
+
+@media (min-width: 1101px) {
+    .recepcao { height: 100%; }
+}
+
+.recepcao .valores { margin: 8px 0 16px; }
+.gruposResumo { display: grid; gap: 16px; }
+.recepcao .indicadores { gap: 6px; }
+
+.recepcao[data-tema='escuro'] {
+    --superficie: #151e32;
+    --acento: #38bdf8;
+    background: #0b0f19;
+}
+.autocomplete { position: relative; margin: 8px 0; }
+.filtros .autocomplete label { margin: 0 0 3px; }
+.sugestoes {
+    position: absolute;
+    z-index: 12;
+    inset: calc(100% + 4px) 0 auto;
+    max-height: 190px;
+    overflow: auto;
+    border: 1px solid var(--linha);
+    border-radius: 8px;
+    background: var(--superficie);
+    box-shadow: 0 6px 18px rgb(0 0 0 / .14);
+}
+.sugestoes :is(li, p) { padding: 6px 8px; }
+.sugestoes li { cursor: pointer; overflow-wrap: anywhere; }
+.sugestoes li:is(:hover, [aria-selected='true']) {
+    background: color-mix(in srgb, var(--acento) 16%, var(--superficie));
+}
+.sugestoes small { display: block; color: var(--muted); }

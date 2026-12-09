@@ -4,11 +4,11 @@ import FinanceiroR4 from '@/components/FinanceiroR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { Acordeao, MenuRecepcao, DialogoLote, mola } from './ControlesRecepcaoR4';
-import { BookOpen, Calendar, Check, Clock, Download, Globe, GraduationCap, MapPin, Plus, School, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { BookOpen, Calendar, Check, Clock, Download, Globe, MapPin, Plus, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { LISTA_STATUS_AULA_R4, obterMetaStatusR4, type StatusAulaR4 } from '@/lib/agenda-status-r4';
 import { CORES_STATUS_R4, podeOperacao, type PerfilOperacao } from '@/lib/operacao-r4';
 import { consolidarRecepcao, gerarCsvRecepcao } from '@/lib/recepcao-financeiro';
@@ -17,6 +17,7 @@ import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, 
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
+import FiltroPessoaRecepcaoR4 from './FiltroPessoaRecepcaoR4';
 import css from './RecepcaoR4.module.css';
 
 type Aula = { id: number; aluno: string; aluno_id: number; aluno_cadastro?: string | null; professor: string; professor_id: number; unidade: string; unidade_id: number; materia: string; data: string; inicio: string; fim: string; serie: string; colegio: string; status: StatusAulaR4; modelo_cobranca?: string; cobrar: number; repasse: number; entrada: string; saida: string; categoria: string; convenio: string; evento: string; duracao: number; acompanhamento: boolean; previsao: boolean };
@@ -37,10 +38,10 @@ const dinheiro = (valor: number) => brl.format(valor);
 const transicaoAcao = 'transition-colors duration-150 ease-out motion-safe:active:scale-[0.98]';
 const transicaoAba = 'transition-colors duration-150 ease-out motion-safe:active:scale-[0.98]';
 const transicaoCampo = 'transition-all duration-150 ';
-const filtrosTexto = [
-    ['materia', 'Matéria / serviço', BookOpen], ['professor', 'Professor', UserRound],
-    ['aluno', 'Aluno', UserRound], ['colegio', 'Escola', School], ['serie', 'Série', GraduationCap],
-] as const;
+const ordenarOpcoes = (valores: (string | null | undefined)[]): [string, string][] =>
+    [...new Set(valores.map(valor => valor?.trim() ?? '').filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }))
+        .map(valor => [valor, valor]);
 const dataCurta = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'short', day: '2-digit', month: 'short', year: '2-digit', timeZone: 'UTC',
 });
@@ -52,9 +53,9 @@ function filtrosPadrao() {
         entrada: '', saida: '', acompanhamento: '', feedback: '', dia: '', periodo: '', bloqueios: '' };
 }
 
-export default function RecepcaoR4({ unidades, professores, alunos, perfil, escuro, classes, atualizarAgenda, menuMobile }: {
+export default function RecepcaoR4({ unidades, professores, alunos, perfil, escuro, classes, atualizarAgenda }: {
     unidades: UnidadeAdmin[]; professores: ProfessorAdmin[]; alunos: AlunoAdmin[];
-    perfil: PerfilOperacao; escuro: boolean; classes: TemaClasses; atualizarAgenda: () => Promise<void>; menuMobile?: ReactNode;
+    perfil: PerfilOperacao; escuro: boolean; classes: TemaClasses; atualizarAgenda: () => Promise<void>;
 }) {
     const reduzir = useReducedMotion();
     const [mostrarResumo, setMostrarResumo] = useState(true);
@@ -93,7 +94,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         ['Hoje', hoje, hoje], ['7 dias', hoje, adicionarDiasISO(hoje, 6)],
         ['Este mês', inicioMes, adicionarDiasISO(proximoMes.toISOString().slice(0, 10), -1)],
     ];
-    const selecionadasPagina = aulas.filter((item) => selecionadas.includes(item.id)).length;
 
     useEffect(() => {
         const pedido = new AbortController();
@@ -245,9 +245,9 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
         finally { setOcupado(false); }
     }
 
-    function seletor(chave: keyof typeof filtros, rotulo: string, opcoes: [string, string][]) {
+    function seletor(chave: keyof typeof filtros, rotulo: string, opcoes: [string, string][], opcaoVazia?: string) {
         return <label key={chave}><span className="flex items-center gap-1.5">{chave === 'status' && <Check size={14} strokeWidth={1.5} />}{rotulo}</span><span className={css.campoFiltro}><select className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)}>
-            <option value="">{chave === 'unidade' ? 'Todas as unidades' : chave === 'modalidade' ? 'Todas' : 'Todos'}</option>{opcoes.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+            <option value="">{opcaoVazia ?? (chave === 'unidade' ? 'Todas as unidades' : chave === 'modalidade' ? 'Todas' : 'Todos')}</option>{opcoes.map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
         </select>{chave === 'status' && filtros.status && <button type="button" aria-label="Limpar status da aula" onClick={() => filtrar('status', '')}><X size={14} /></button>}</span></label>;
     }
 
@@ -289,14 +289,13 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             {seletor('unidade', 'Unidade', unidades.filter((u) => !u.unidade_presencial_id).map((u) => [String(u.id), u.nome]))}
             {seletor('modalidade', 'Modalidade', [['presencial', 'Presencial'], ['online', 'Online']])}
             {seletor('status', 'Status da aula', LISTA_STATUS_AULA_R4.map((s) => [s.valor, s.rotulo]))}
-            {filtrosTexto.map(([chave, rotulo, Icone]) =>
-                <label key={chave}>{rotulo}
-                    <span className={css.campoFiltro} data-com-icone>
-                        <Icone size={14} strokeWidth={1.5} aria-hidden="true" />
-                        <input className={transicaoCampo} value={filtros[chave]} onChange={(e) => filtrar(chave, e.target.value)} placeholder={'Buscar ' + rotulo.toLowerCase()} />
-                        {filtros[chave] && <button type="button" aria-label={'Limpar ' + rotulo} onClick={() => filtrar(chave, '')}><X size={14} /></button>}
-                    </span>
-                </label>)}
+            {seletor('materia', 'Matéria / serviço', ordenarOpcoes(professores.flatMap(p => p.materias ?? [])), 'Todas as matérias')}
+            <FiltroPessoaRecepcaoR4 rotulo="Professor" valor={filtros.professor} selecionar={valor => filtrar('professor', valor)}
+                opcoes={professores.map(p => ({ id: p.id, nome: p.nome, detalhe: (p.materias ?? []).join(' · ') }))} />
+            <FiltroPessoaRecepcaoR4 rotulo="Aluno" valor={filtros.aluno} selecionar={valor => filtrar('aluno', valor)}
+                opcoes={alunos.map(a => ({ id: a.id, nome: a.nome_aluno, detalhe: [a.serie, a.colegio_nome].filter(Boolean).join(' · ') }))} />
+            {seletor('colegio', 'Escola', ordenarOpcoes(alunos.map(a => a.colegio_nome)), 'Todas as escolas')}
+            {seletor('serie', 'Série', ordenarOpcoes(alunos.map(a => a.serie)), 'Todas as séries')}
             <Acordeao titulo="Financeiro" ativo={Boolean(filtros.entrada || filtros.saida)}>
                 {seletor('entrada', 'Status de entrada', opcoesFinanceiras)}
                 {seletor('saida', 'Status de saída', opcoesFinanceiras)}
@@ -314,7 +313,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
 
             <div className={css.toolbar}>
                 <div className={css.grupoToolbar}>
-                {menuMobile}
                 <MenuRecepcao escuro={escuro} rotulo="Exibir">{(fechar) => <>
                     <label><input type="checkbox" checked={mostrarResumo} onChange={(e) => setMostrarResumo(e.target.checked)} /> Indicadores do período</label>
                     <label><input type="checkbox" checked={mostrarDetalhes} onChange={(e) => setMostrarDetalhes(e.target.checked)} /> Detalhes da aula</label>
@@ -416,13 +414,6 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                         </span>;
                     })}
                 </div>}
-                <label className={css.selecionarPagina} title="Selecionar aulas da página">
-                    <input type="checkbox" aria-label="Selecionar aulas da página" checked={selecionadasPagina === aulas.length}
-                        onChange={(e) => {
-                            setSelecionadas((ids) => e.target.checked ? [...new Set([...ids, ...aulas.map((a) => a.id)])] :
-                                ids.filter((id) => !aulas.some((a) => a.id === id)));
-                        }} /> Selecionar página
-                </label>
                 <motion.div className={css.cartoes} initial={reduzir ? false : 'oculto'} animate="visivel"
                     variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.02 } } }}>
                 {aulas.map((aula) => {
@@ -513,15 +504,19 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 <div><dt>A receber</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.receber ?? 0} formatar={dinheiro} /> : '—'}</dd></div>
                 <div><dt>A pagar</dt><dd>{dados && !dados.erro ? <NumeroInicio valor={resumo?.pagar ?? 0} formatar={dinheiro} /> : '—'}</dd></div>
             </dl>
-            <dl className={css.indicadores}>{[
+            <div className={css.gruposResumo}>{[[
                 ['Recebido', dinheiro(resumo?.recebido ?? 0)],
                 ['Repasse previsto', dinheiro(resumo?.repassePrevisto ?? 0)],
                 ['Repasse apurado', dinheiro(resumo?.repasseApurado ?? 0)],
                 ['Margem estimada', dinheiro(resumo?.margem ?? 0)],
+            ], [
                 ['Agendamentos', dados?.total ?? 0], ['Tempo total', `${Math.floor((resumo?.minutos ?? 0) / 60)} h ${(resumo?.minutos ?? 0) % 60} min`],
+            ], [
                 ['Professores', resumo?.professores ?? 0], ['Matérias', resumo?.materias ?? 0],
                 ['Alunos', resumo?.alunos ?? 0],
-            ].map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{dados && !dados.erro ? valor : '—'}</dd></div>)}</dl>
+            ]].map((grupo, indice) => <dl className={css.indicadores} key={indice}>
+                {grupo.map(([rotulo, valor]) => <div key={rotulo}><dt>{rotulo}</dt><dd>{dados && !dados.erro ? valor : '—'}</dd></div>)}
+            </dl>)}</div>
         </motion.aside>}</AnimatePresence>
 
         {financeiroAberto && <FinanceiroR4 naRecepcao escuro={escuro} onFechar={() => setFinanceiroAberto(false)} />}
