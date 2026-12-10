@@ -151,7 +151,7 @@ export async function GET(req: NextRequest) {
         COALESCE(to_char(hora_inicio, 'HH24:MI'), '14:10') AS hora_inicio,
         COALESCE(to_char(hora_fim, 'HH24:MI'), '20:50') AS hora_fim
       FROM professores
-      WHERE ativo = true
+      WHERE ativo = true AND portal_disponivel
         AND unidade_id = ${unidadeIdAtiva}
       ORDER BY nome ASC
     `) as ProfessorRow[];

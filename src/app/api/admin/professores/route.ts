@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
+import { podeOperacao } from '@/lib/operacao-r4';
+import { materiaBase } from '@/lib/materia-aula';
 import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { MapaMateriasSeries, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
@@ -49,6 +52,45 @@ async function garantirColunasProfessor() {
     await sql`ALTER TABLE professores ADD COLUMN IF NOT EXISTS materias_series JSONB DEFAULT '{}'::jsonb`;
 }
 
+function grupoDaFicha(id: number) {
+    return sql`SELECT p.id FROM professores p JOIN professores referencia ON referencia.id = ${id}
+        WHERE p.id = referencia.id OR nullif(trim(p.grupo_professor), '') = nullif(trim(referencia.grupo_professor), '')
+        OR (nullif(trim(p.grupo_professor), '') IS NULL AND nullif(trim(referencia.grupo_professor), '') IS NULL
+            AND lower(trim(p.nome)) = lower(trim(referencia.nome)))`;
+}
+
+const aulasFuturas = sql`excluido_em IS NULL
+    AND coalesce(status,'confirmado') IN ('agendado','confirmado','pendente','reservado')
+    AND data + coalesce(hora_inicio, horario) >= (now() AT TIME ZONE 'America/Bahia')`;
+
+export async function GET(req: NextRequest) {
+    const sessao = await lerSessaoAdmin();
+    const admin = sessao?.role === 'admin';
+    const atendimento = sessao?.role === 'atendimento' && podeOperacao(await lerOperacaoR4(), 'atendimento', 'agenda');
+    if (!admin && !atendimento) return NextResponse.json({ error: 'Acesso restrito.' }, { status: 403 });
+    const id = Number(req.nextUrl.searchParams.get('id'));
+    if (!Number.isSafeInteger(id) || id < 1) return NextResponse.json({ error: 'Professor inválido.' }, { status: 400 });
+    const grupo = grupoDaFicha(id);
+    if (!admin) {
+        const [ficha] = await sql`SELECT
+            (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel) AS portal
+            FROM professores WHERE id = ${id}`;
+        return ficha ? NextResponse.json({ ...ficha, perfil: {}, repasses: {}, futuras: 0 }, { headers: { 'Cache-Control': 'private, no-store' } })
+            : NextResponse.json({ error: 'Professor indisponível.' }, { status: 404 });
+    }
+    const [ficha] = await sql`
+        SELECT p.ficha_r4 AS perfil, p.repasses_r4 AS repasses,
+            (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel) AS portal,
+            (SELECT count(*)::int FROM agendamentos WHERE professor_id IN (${grupo}) AND ${aulasFuturas}) AS futuras,
+            conta.email, conta.telefone, conta.cpf, conta.data_nascimento, conta.foto_url, conta.ativo AS acesso
+        FROM professores p LEFT JOIN LATERAL (
+            SELECT email, telefone, cpf, data_nascimento::text, foto_url, ativo FROM admins_sistema
+            WHERE role = 'professor' AND professor_id IN (${grupo}) ORDER BY ativo DESC NULLS LAST, id LIMIT 1
+        ) conta ON true WHERE p.id = ${id}`;
+    return ficha ? NextResponse.json(ficha, { headers: { 'Cache-Control': 'private, no-store' } })
+        : NextResponse.json({ error: 'Professor indisponível.' }, { status: 404 });
+}
+
 export async function POST(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
     if (sessao?.role !== 'admin') {
@@ -62,7 +104,7 @@ export async function POST(req: NextRequest) {
         const grupoProfessor = crypto.randomUUID();
 
         const unidadesIds: number[] = Array.isArray(body?.unidades_ids)
-            ? Array.from(new Set(body.unidades_ids.map(Number).filter(Boolean)))
+            ? Array.from(new Set(body.unidades_ids.map(Number).filter((id: number) => Number.isSafeInteger(id) && id > 0)))
             : Number(body?.unidade_id || 0) > 0
                 ? [Number(body.unidade_id)]
                 : [];
@@ -128,13 +170,17 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
-    if (sessao?.role !== 'admin') {
+    if (!sessao || sessao.role === 'professor') {
         return NextResponse.json({ error: 'Não autorizado.' }, { status: sessao ? 403 : 401 });
     }
 
     try {
         await garantirColunasProfessor();
-        const body = await req.json();
+        let body = await req.json();
+        const somenteUnidades = sessao.role === 'atendimento';
+        if (somenteUnidades && (body?.acao !== 'unidadesMapa' || !podeOperacao(await lerOperacaoR4(), 'atendimento', 'agenda'))) {
+            return NextResponse.json({ error: 'Acesso restrito.' }, { status: 403 });
+        }
         const id = Number(body?.id || 0);
 
         if (!id) {
@@ -158,6 +204,52 @@ export async function PATCH(req: NextRequest) {
         }
 
         const ref = refRows[0];
+        if (somenteUnidades) {
+            const [atual] = await sql`SELECT nome, materias, materias_series, manha_ativo,
+                to_char(manha_inicio, 'HH24:MI') AS manha_inicio, to_char(manha_fim, 'HH24:MI') AS manha_fim,
+                to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fim, 'HH24:MI') AS hora_fim
+                FROM professores WHERE id = ${id}`;
+            if (!atual) return NextResponse.json({ error: 'Professor indisponível.' }, { status: 404 });
+            const unidadesIds = Array.isArray(body.unidades_ids) ? body.unidades_ids : [];
+            body = { ...atual, unidades_ids: unidadesIds };
+        }
+
+        if (body.acao === 'situacaoFicha') {
+            if (typeof body.ativo !== 'boolean' || (!body.ativo && body.confirmar !== true)) {
+                return NextResponse.json({ error: 'Confirme a inativação.' }, { status: 400 });
+            }
+            const grupo = grupoDaFicha(id);
+            await sql.transaction([
+                sql`SELECT set_config('r4.ator_agenda', ${sessao.nome}, true)`,
+                sql`UPDATE professores SET ativo = ${body.ativo} WHERE id IN (${grupo})`,
+                ...(body.ativo ? [] : [sql`UPDATE agendamentos SET excluido_em = now(), status = 'cancelado'
+                    WHERE professor_id IN (${grupo}) AND ${aulasFuturas}`]),
+            ]);
+            return NextResponse.json({ sucesso: true });
+        }
+
+        if (body.acao === 'valorSessao') {
+            const materia = materiaBase(String(body.materia ?? '')).toLowerCase();
+            const modalidade = String(body.modalidade);
+            const valor = body.centavos;
+            if (!['100','100 X','50','50 X'].includes(modalidade) ||
+                (valor !== null && (!Number.isInteger(valor) || valor < 0 || valor > 10000000))) {
+                return NextResponse.json({ error: 'Confira o valor da sessão.' }, { status: 400 });
+            }
+            const grupo = grupoDaFicha(id);
+            const vinculados = await sql`SELECT materias FROM professores WHERE id IN (${grupo})`;
+            if (!materia || !vinculados.some((p) => normalizarMaterias(p.materias)
+                .some((m) => materiaBase(m).toLowerCase() === materia))) {
+                return NextResponse.json({ error: 'Matéria não habilitada.' }, { status: 400 });
+            }
+            await sql`UPDATE professores SET repasses_r4 = jsonb_set(repasses_r4, ARRAY[${materia}]::text[],
+                CASE WHEN ${valor === null} THEN coalesce(repasses_r4 -> ${materia}::text, '{}'::jsonb) - ${modalidade}::text
+                    ELSE coalesce(repasses_r4 -> ${materia}::text, '{}'::jsonb) ||
+                        jsonb_build_object(${modalidade}::text, ${valor}::int) END)
+                WHERE id IN (${grupo})`;
+            return NextResponse.json({ sucesso: true });
+        }
+
 
         if (
             typeof body?.ativo === 'boolean' &&
@@ -183,7 +275,7 @@ export async function PATCH(req: NextRequest) {
         const grupoProfessor = ref.grupo_professor || crypto.randomUUID();
 
         const unidadesIds: number[] = Array.isArray(body?.unidades_ids)
-            ? Array.from(new Set(body.unidades_ids.map(Number).filter(Boolean)))
+            ? Array.from(new Set(body.unidades_ids.map(Number).filter((id: number) => Number.isSafeInteger(id) && id > 0)))
             : Number(body?.unidade_id || 0) > 0
                 ? [Number(body.unidade_id)]
                 : [];
@@ -238,6 +330,17 @@ export async function PATCH(req: NextRequest) {
             }
         }
 
+        const [configuracao] = await sql`SELECT ficha_r4, repasses_r4 FROM professores WHERE id = ${id}`;
+        const perfil = body.perfil && typeof body.perfil === 'object' ? {
+            cpf: String(body.perfil.cpf ?? '').replace(/\D/g, '').slice(0, 11),
+            nascimento: String(body.perfil.nascimento ?? '').slice(0, 10),
+            endereco: String(body.perfil.endereco ?? '').trim().slice(0, 500),
+            foto: /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(String(body.perfil.foto ?? ''))
+                && String(body.perfil.foto).length < 750000 ? String(body.perfil.foto) : '',
+        } : configuracao.ficha_r4;
+        const portal = Array.isArray(body.portal_ids) ? body.portal_ids.map(Number).filter(Number.isSafeInteger) : null;
+        const unidadeNovaNoPortal = (unidade: number) => portal === null || portal.includes(unidade);
+
         const primeiroMantidoId = Array.from(mantidosPorUnidade.values())[0];
         const idSobrevivente = primeiroMantidoId || sobrasIds[0] || id;
 
@@ -252,6 +355,8 @@ export async function PATCH(req: NextRequest) {
                 DELETE FROM r4_bloqueios_agenda
                 WHERE professor_id = ANY(${idsParaExcluir}::int[])
             `;
+            await sql`UPDATE admins_sistema SET professor_id = ${idSobrevivente}
+                WHERE professor_id = ANY(${idsParaExcluir}::int[]) AND role = 'professor'`;
             await sql`
                 DELETE FROM professores
                 WHERE id = ANY(${idsParaExcluir}::int[])
@@ -288,7 +393,9 @@ export async function PATCH(req: NextRequest) {
                 manha_inicio = ${manhaAtivo ? manhaInicio : null}::time,
                 manha_fim = ${manhaAtivo ? manhaFim : null}::time,
                 hora_inicio = ${horaInicio}::time,
-                hora_fim = ${horaFim}::time
+                hora_fim = ${horaFim}::time,
+                ficha_r4 = ${JSON.stringify(perfil)}::jsonb,
+                portal_disponivel = CASE WHEN ${portal === null} THEN portal_disponivel ELSE unidade_id = ANY(${portal ?? []}::int[]) END
             WHERE id = ANY(${idsMantidosFinais}::int[])
         `;
 
@@ -306,7 +413,7 @@ export async function PATCH(req: NextRequest) {
                     manha_fim,
                     hora_inicio,
                     hora_fim,
-                    ativo
+                    ativo, ficha_r4, repasses_r4, portal_disponivel
                 )
                 VALUES (
                     ${nome},
@@ -319,7 +426,8 @@ export async function PATCH(req: NextRequest) {
                     ${manhaAtivo ? manhaFim : null}::time,
                     ${horaInicio}::time,
                     ${horaFim}::time,
-                    ${ref.ativo}
+                    ${ref.ativo}, ${JSON.stringify(perfil)}::jsonb,
+                    ${JSON.stringify(configuracao.repasses_r4)}::jsonb, ${unidadeNovaNoPortal(novaUnidadeId)}
                 )
             `;
         }

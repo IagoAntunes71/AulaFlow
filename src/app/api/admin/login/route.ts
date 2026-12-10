@@ -73,7 +73,10 @@ export async function POST(req: NextRequest) {
         await garantirTabelaAdmins();
 
         const usuarios = (await sql`
-      SELECT id, nome, email, senha_hash, role, professor_id, ativo
+      SELECT id, nome, email, senha_hash, role, professor_id,
+          ativo AND (role <> 'professor' OR EXISTS (
+              SELECT 1 FROM professores p WHERE p.id = admins_sistema.professor_id AND p.ativo
+          )) AS ativo
       FROM admins_sistema
       WHERE lower(trim(email)) = ${email}
       LIMIT 1

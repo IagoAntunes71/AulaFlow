@@ -113,8 +113,9 @@ function escaparCelulaCSV(valor: unknown): string {
 export default function PainelAdmin({
                                         sessaoInicial,
                                         pagina,
+                                        professorId,
                                     }: {
-    sessaoInicial: SessaoAdmin | null;
+    professorId?: number; sessaoInicial: SessaoAdmin | null;
     pagina: AbaAdmin;
 }) {
     const textoR4 = useTextoR4();
@@ -472,6 +473,7 @@ export default function PainelAdmin({
             if (!resposta.ok) throw new Error(dados.error || 'Não foi possível atualizar o status.');
             setAgendamentos((atuais) => atuais.map((aula) => aula.id === id ? { ...aula, status: dados.status || status } : aula));
             setRetornoStatus({ texto: dados.aviso || 'Status atualizado.', erro: false });
+            void carregarDados(undefined, true);
         } catch (erro) {
             setRetornoStatus({ texto: erro instanceof Error ? erro.message : 'Falha ao atualizar o status.', erro: true });
         } finally {
@@ -1527,8 +1529,10 @@ export default function PainelAdmin({
                         />
                     )}
 
-                    {aba === 'professores' && (admin ? (
+                    {aba === 'professores' && (admin || (perfilAtual.role === 'atendimento' && operacao.permissoes.atendimento.agenda) ? (
                         <AbaProfessores
+                            professorId={professorId}
+                            somenteUnidades={!admin}
                             agendamentos={agendamentos}
                             unidades={unidades}
                             professores={professores}

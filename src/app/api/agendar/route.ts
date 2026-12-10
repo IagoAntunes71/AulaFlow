@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
       FROM professores
       WHERE id = ${professorId}
         AND unidade_id = ${unidadeId}
-        AND ativo = true
+        AND ativo = true AND portal_disponivel
         AND EXISTS (SELECT 1 FROM unidades u WHERE u.id = ${unidadeId} AND u.ativa)
       LIMIT 1
     `) as {

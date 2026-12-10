@@ -112,13 +112,21 @@ export async function lerSessaoAdmin(): Promise<SessaoAdmin | null> {
         ) as Partial<SessaoAdmin>;
 
         if (typeof dados.id !== 'number' || !dados.nome) return null;
+        const role = normalizarRoleSistema(dados.role);
+        let professorId = typeof dados.professor_id === 'number' ? dados.professor_id : null;
+        if (role === 'professor') {
+            const [conta] = await sql`SELECT a.professor_id
+                FROM admins_sistema a JOIN professores p ON p.id = a.professor_id
+                WHERE a.id = ${dados.id} AND a.role = 'professor' AND a.ativo AND p.ativo`;
+            if (!conta) return null;
+            professorId = Number(conta.professor_id);
+        }
         return {
             id: dados.id,
             nome: dados.nome,
             email: dados.email || '',
-            role: normalizarRoleSistema(dados.role),
-            professor_id:
-                typeof dados.professor_id === 'number' ? dados.professor_id : null,
+            role,
+            professor_id: professorId,
         };
     } catch {
         return null;

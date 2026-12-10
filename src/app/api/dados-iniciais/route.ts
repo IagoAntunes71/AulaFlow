@@ -20,7 +20,7 @@ export async function GET() {
           to_char(hora_fim, 'HH24:MI') AS hora_fim,
           ativo
         FROM professores
-        WHERE ativo = true
+        WHERE ativo = true AND portal_disponivel
         ORDER BY nome ASC
       `,
             sql`

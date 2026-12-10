@@ -38,9 +38,9 @@ async function financeiroDaAula(id: number) {
                 coalesce(credito.valor, vinculo.valor, r4_valor_aula_centavos(d.duracao)) AS valor,
                 CASE WHEN a.status IN ('agendado','confirmado','pendente','reservado','realizado','concluido','desmarcado_com_cobranca')
                     AND NOT (a.status = 'desmarcado_com_cobranca' AND ${cfg.desmarcadoSemRepasse})
-                    THEN CASE WHEN d.duracao >= 100 THEN 6000 ELSE 3000 END ELSE 0 END AS repasse,
-                vinculo.cobranca
-            FROM agendamentos a
+                    THEN r4_repasse_centavos(a, p) ELSE 0 END AS repasse,
+                r4_modalidade_repasse(a, p) AS modalidade_repasse, vinculo.cobranca
+            FROM agendamentos a LEFT JOIN professores p ON p.id = a.professor_id
             CROSS JOIN LATERAL (SELECT coalesce(nullif(extract(epoch FROM (a.hora_fim-coalesce(a.hora_inicio,a.horario)))/60,0)::int,
                 a.duracao_minutos,100) AS duracao) d
             LEFT JOIN r4_recepcao_registros r ON r.agendamento_id = a.id

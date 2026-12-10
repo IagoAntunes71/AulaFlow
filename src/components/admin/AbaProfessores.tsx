@@ -3,14 +3,16 @@ import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { materiasBase } from '@/lib/materia-aula';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import css from './AbaProfessores.module.css';
 import {
     ArrowLeft,
-    ArrowRight,
+    ArrowRight, ArrowUpRight, Calendar, Globe, Pencil, User, UserX, Wallet,
     Check,
     Plus,
     Search,
@@ -226,9 +228,35 @@ function SeletorSeriesPorMateria({
     );
 }
 
+const modalidades = ['100', '100 X', '50', '50 X'] as const;
+type Modalidade = typeof modalidades[number];
+const valoresPadrao: Record<Modalidade, number> = { '100': 6000, '100 X': 4000, '50': 3000, '50 X': 2000 };
+const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+type PerfilFicha = { cpf?: string; nascimento?: string; endereco?: string; foto?: string };
+type Ficha = {
+    perfil: PerfilFicha; repasses: Record<string, Partial<Record<Modalidade, number>>>;
+    portal: number[] | null; futuras: number; email?: string; telefone?: string;
+    cpf?: string; data_nascimento?: string; foto_url?: string; acesso?: boolean;
+};
+const superficie = 'rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#151E32]';
+const interacao = ' motion-safe:transition motion-safe:duration-200 motion-safe:active:scale-[0.98] hover:border-sky-500';
+const linhaPerfil = 'grid items-center gap-2 border-b border-slate-200 pb-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)] dark:border-slate-700';
+const rotuloData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' });
+function formatarCpf(valor: string) {
+    return valor.replace(/\D/g, '').slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2')
+        .replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/(\.\d{3})(\d)/, '$1-$2');
+}
+function AvatarFicha({ nome, foto }: { nome: string; foto?: string | null }) {
+    return <span className={css.avatar + ' !h-16 !w-16 shrink-0 overflow-hidden'}>
+        {foto ? <img src={foto} alt="" className="h-full w-full object-cover" /> : obterIniciais(nome)}
+    </span>;
+}
+
 type Rascunho = {
     nome: string;
     unidades_ids: number[];
+    portal_ids?: number[];
+    perfil?: PerfilFicha;
     materias: string;
     materias_series: MapaMateriasSeries;
     manha_ativo: boolean;
@@ -251,15 +279,37 @@ async function gravarProfessor(metodo: 'POST' | 'PATCH', payload: object) {
     }
 }
 
-function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, formId, pendente, setPendente }: {
+function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, formId, pendente, setPendente, ficha, secao, catalogo = [], somenteUnidades = false }: {
+    ficha?: Ficha; secao?: 'perfil' | 'portal'; catalogo?: string[]; somenteUnidades?: boolean;
     professor?: ProfessorAgrupadoLista; unidades: UnidadeAdmin[]; escuro: boolean; classes: TemaClasses;
     aoSalvar: (dados: Rascunho) => Promise<void>; formId: string; pendente: boolean; setPendente: (valor: boolean) => void;
 }) {
     const t = useTextoR4();
     const { clsInput, clsSubCard } = classes;
     const [erro, setErro] = useState('');
+    const [aba, setAba] = useState(secao === 'portal' || somenteUnidades ? 'Unidades' : 'Perfil');
+    const reduz = useReducedMotion();
+    const abas = somenteUnidades ? ['Unidades'] : secao === 'portal' ? ['Unidades', 'Matérias', 'Horários'] : ['Perfil', 'Unidades', 'Matérias'];
+    const mostrar = (nome: string) => !secao || aba === nome;
+    function prepararFoto(arquivo?: File) {
+        if (!arquivo) return;
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(arquivo.type) || arquivo.size > 550000) {
+            setErro('Escolha uma imagem PNG, JPEG ou WebP de até 550 KB.');
+            return;
+        }
+        const leitor = new FileReader();
+        leitor.onload = () => setDados((atual) => ({
+            ...atual, perfil: { ...atual.perfil, foto: String(leitor.result) },
+        }));
+        leitor.onerror = () => setErro('Não foi possível ler a imagem.');
+        leitor.readAsDataURL(arquivo);
+        setErro('');
+    }
+
     const [dados, setDados] = useState<Rascunho>(() => ({
         nome: professor?.nome ?? '',
+        portal_ids: ficha ? ficha.portal ?? [] : undefined,
+        perfil: ficha ? { cpf: ficha.cpf ?? '', nascimento: ficha.data_nascimento ?? '', ...ficha.perfil } : undefined,
         unidades_ids: professor?.unidades_ids ?? (unidades[0] ? [unidades[0].id] : []),
         materias: professor?.materias?.join(', ') ?? '', materias_series: professor?.materias_series ?? {},
         manha_ativo: Boolean(professor?.manha_ativo), manha_inicio: professor?.manha_inicio || '08:00',
@@ -281,7 +331,8 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
         setPendente(true);
         try {
             await gravarProfessor(professor ? 'PATCH' : 'POST', {
-                ...dados, id: professor?.id, unidade_id: dados.unidades_ids[0],
+                ...(somenteUnidades ? { acao: 'unidadesMapa', unidades_ids: dados.unidades_ids } : dados),
+                id: professor?.id, unidade_id: dados.unidades_ids[0],
             });
             await aoSalvar(dados);
         } catch (falha) {
@@ -293,28 +344,68 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
     const input = 'w-full rounded-lg border px-3 py-2 ' + clsInput;
     const campo = 'grid gap-1 text-sm';
     return <form id={formId} onSubmit={salvar}>
-        <fieldset disabled={pendente} className="grid gap-4">
+        {secao && <nav aria-label="Seções de edição" className="mb-5 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700">
+            {abas.map((item) => <button type="button" key={item} aria-pressed={aba === item}
+                className="relative px-3 py-2 text-sm font-semibold text-sky-700 dark:text-sky-300"
+                onClick={() => setAba(item)}>{item}
+                {aba === item && <motion.span layoutId={reduz ? undefined : 'professor-aba-' + secao}
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-500" />}
+            </button>)}
+        </nav>}
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.fieldset key={aba} initial={{ opacity: reduz ? 1 : 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: reduz ? 1 : 0 }} transition={{ duration: reduz ? 0 : 0.16 }}
+            disabled={pendente} className="grid gap-4">
+            {secao === 'perfil' && mostrar('Perfil') && <div className="grid gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <AvatarFicha nome={dados.nome} foto={dados.perfil?.foto || ficha?.foto_url} />
+                    <label className={campo}>Foto<input type="file" accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => prepararFoto(e.target.files?.[0])} /></label>
+                </div>
+                <label className={linhaPerfil}>Nome completo<input className={input} required value={dados.nome}
+                    onChange={(e) => mudar('nome', e.target.value)} /></label>
+                <label className={linhaPerfil}>CPF<input className={input} inputMode="numeric" value={formatarCpf(dados.perfil?.cpf ?? '')}
+                    onChange={(e) => mudar('perfil', { ...dados.perfil, cpf: e.target.value })} /></label>
+                <label className={linhaPerfil}>Nascimento<input type="date" className={input} value={dados.perfil?.nascimento ?? ''}
+                    onChange={(e) => mudar('perfil', { ...dados.perfil, nascimento: e.target.value })} /></label>
+                <label className={linhaPerfil}>Endereço<input className={input} maxLength={500} value={dados.perfil?.endereco ?? ''}
+                    onChange={(e) => mudar('perfil', { ...dados.perfil, endereco: e.target.value })} /></label>
+            </div>}
+            {!secao &&
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className={campo}>{t('Nome *')}<input className={input} required value={dados.nome} onChange={(e) => mudar('nome', e.target.value)} /></label>
-            </div>
-            <div className={'grid gap-2 rounded-xl border p-3 ' + clsSubCard}>
-                <strong className="text-sm">{t('Unidades de Atendimento *')}</strong>
-                <div className="flex flex-wrap gap-2">{unidades.map((unidade) => {
-                    const marcada = dados.unidades_ids.includes(unidade.id);
+            </div>}
+            {mostrar('Unidades') && <div className={'grid gap-2 rounded-xl border p-3 ' + clsSubCard}>
+                <strong className="text-sm">{secao === 'portal' ? 'Unidades no Portal do Aluno' : 'Unidades no Mapa do Dia'}</strong>
+                <div className="flex flex-wrap gap-2">{unidades.filter((unidade) =>
+                    secao !== 'portal' || dados.unidades_ids.includes(unidade.id)).map((unidade) => {
+                    const campoUnidades = secao === 'portal' ? 'portal_ids' : 'unidades_ids';
+                    const ids = dados[campoUnidades] ?? [];
+                    const marcada = ids.includes(unidade.id);
                     return <button type="button" key={unidade.id} aria-pressed={marcada}
                         className={css.botao + (marcada ? ' r4-acao' : '')}
-                        onClick={() => mudar('unidades_ids', marcada
-                            ? dados.unidades_ids.length === 1 ? dados.unidades_ids : dados.unidades_ids.filter((id) => id !== unidade.id)
-                            : [...dados.unidades_ids, unidade.id])}>
+                        onClick={() => mudar(campoUnidades, marcada
+                            ? ids.filter((id) => id !== unidade.id) : [...ids, unidade.id])}>
                         {marcada && <Check size={14} />}{unidade.nome}
                     </button>;
                 })}</div>
-            </div>
-            <label className={campo}>{t('Matérias (separadas por vírgula) *')}
+            </div>}
+            {secao === 'perfil' && mostrar('Matérias') && <div className="flex flex-wrap gap-2">
+                {materiasBase([...catalogo, ...extrairListaMaterias(dados.materias)]).sort((a,b) => a.localeCompare(b, 'pt-BR')).map((materia) => {
+                    const atuais = materiasBase(extrairListaMaterias(dados.materias));
+                    const marcada = atuais.includes(materia);
+                    return <button type="button" key={materia} aria-pressed={marcada} className={css.botao + interacao + (marcada ? ' r4-acao' : '')}
+                        onClick={() => mudar('materias', (marcada ? atuais.filter((m) => m !== materia) : [...atuais, materia]).join(', '))}>
+                        {marcada && <Check size={14} />}{materia}
+                    </button>;
+                })}
+            </div>}
+            {!secao && <label className={campo}>{t('Matérias (separadas por vírgula) *')}
                 <input className={input} required value={dados.materias} onChange={(e) => mudar('materias', e.target.value)} />
-            </label>
-            <SeletorSeriesPorMateria materiasTexto={dados.materias} mapaAtual={dados.materias_series}
-                onChangeMapa={(mapa) => mudar('materias_series', mapa)} escuro={escuro} />
+            </label>}
+            {mostrar('Matérias') && secao !== 'perfil' && <SeletorSeriesPorMateria materiasTexto={dados.materias} mapaAtual={dados.materias_series}
+                onChangeMapa={(mapa) => mudar('materias_series', mapa)} escuro={escuro} />}
+            {mostrar('Horários') && <>
             <label className="flex items-center gap-2 text-sm font-semibold">
                 <input type="checkbox" checked={dados.manha_ativo} onChange={(e) => mudar('manha_ativo', e.target.checked)} />
                 <Sun size={16} />{t('Liberar manhã (turnos de 100 min)')}
@@ -331,7 +422,9 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
             {slots.length > 0 && <p className={'rounded-xl border p-3 text-sm ' + clsSubCard} aria-live="polite">
                 <strong>Turnos ({slots.length})</strong> · {slots.map((slot) => slot.label).join(' • ')}
             </p>}
-        </fieldset>
+            </>}
+        </motion.fieldset>
+        </AnimatePresence>
         {erro && <p role="alert" className={css.erro}>{erro}</p>}
     </form>;
 }
@@ -339,7 +432,7 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
 function CartaoProfessor({ professor: p }: { professor: ProfessorAgrupadoLista }) {
     const materias = p.materias ?? [];
     const turno = `Tarde/Noite: ${p.hora_inicio} às ${p.hora_fim} (${gerarTodosSlotsProfessor(p).length} turnos)`;
-    return <Link href={rota + '?professor=' + p.id} className={css.card}>
+    return <Link href={rota + '/' + p.id} className={css.card}>
         <div className={css.identidade}>
             <span className={css.avatar} aria-hidden="true">{obterIniciais(p.nome)}</span>
             <div className="min-w-0"><strong className={css.linha} title={p.nome}>{p.nome}</strong>
@@ -390,7 +483,9 @@ function VinculosProfessor({ registros, agendamentos, unidades }: {
     </div>;
 }
 
-export default function AbaProfessores({ unidades, professores, agendamentos, escuro, classes, onRecarregarDadosAction }: {
+export default function AbaProfessores({ unidades, professores, agendamentos, escuro, classes, onRecarregarDadosAction, professorId, somenteUnidades = false }: {
+    somenteUnidades?: boolean;
+    professorId?: number;
     unidades: UnidadeAdmin[]; professores: ProfessorAdmin[]; agendamentos: AgendamentoAdmin[];
     escuro: boolean; classes: TemaClasses; onRecarregarDadosAction: () => Promise<void>;
 }) {
@@ -398,8 +493,31 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
     const layout = useLayoutR4();
     const params = useSearchParams();
     const router = useRouter();
-    const id = Number(params.get('professor'));
+    const id = professorId ?? Number(params.get('professor'));
     const vinculos = params.get('secao') === 'vinculos';
+    const secao = params.get('secao');
+    const [consulta, setConsulta] = useState<{ id: number; ficha?: Ficha; erro?: string }>();
+    const [atualizacao, setAtualizacao] = useState(0);
+    const [confirmar, setConfirmar] = useState(false);
+    const [tarifa, setTarifa] = useState<{ materia: string; modalidade: Modalidade; valor: string }>();
+    const [erroTarifa, setErroTarifa] = useState('');
+    const modalTarifa = useRef<HTMLDialogElement>(null);
+    const reduz = useReducedMotion();
+    const ficha = consulta?.id === id ? consulta.ficha : undefined;
+    useEffect(() => {
+        if (!id) return;
+        const controle = new AbortController();
+        fetch('/api/admin/professores?id=' + id, { signal: controle.signal })
+            .then(async (resposta) => {
+                const dados = await resposta.json();
+                if (!resposta.ok) throw new Error(dados.error);
+                setConsulta({ id, ficha: dados });
+            })
+            .catch(() => {
+                if (!controle.signal.aborted) setConsulta({ id, erro: 'Não foi possível carregar os dados da ficha.' });
+            });
+        return () => controle.abort();
+    }, [id, atualizacao]);
     const modal = useRef<HTMLDialogElement>(null);
     const modalSituacao = useRef<HTMLDialogElement>(null);
     const [erroSituacao, setErroSituacao] = useState('');
@@ -434,7 +552,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
     const registro = professores.find((p) => p.id === id);
     const professor = registro && grupos.find((p) => chaveProfessor(p) === chaveProfessor(registro));
     const registros = professor ? professores.filter((p) => chaveProfessor(p) === chaveProfessor(professor)) : [];
-    const perfil = rota + '?professor=' + id;
+    const perfil = rota + '/' + id;
     const [versaoForm, setVersaoForm] = useState(0);
     function fecharModal() {
         modal.current?.close();
@@ -446,7 +564,8 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         setErroSituacao('');
         setMensagem(undefined);
         try {
-            await gravarProfessor('PATCH', { id: p.id, ativo: !p.ativo });
+            await gravarProfessor('PATCH', { id: p.id, acao: 'situacaoFicha', ativo: !p.ativo, confirmar });
+            setAtualizacao((v) => v + 1);
             modalSituacao.current?.close();
             if (!p.ativo) setStatus('ativos');
             await onRecarregarDadosAction();
@@ -455,72 +574,185 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         } finally { setPendente(false); }
     }
 
-    if (id) return <div className="grid gap-4">
-        <Link href={rota} className={css.voltar} onClick={() => setMensagem(undefined)}><ArrowLeft size={16} /> Equipe de Professores</Link>
+    async function salvarTarifa(limpar = false) {
+        if (!tarifa || pendente) return;
+        const texto = tarifa.valor.trim().replace(',', '.');
+        if (!limpar && !/^\d+(?:\.\d{1,2})?$/.test(texto)) {
+            setErroTarifa('Informe um valor com até duas casas decimais.');
+            return;
+        }
+        setPendente(true);
+        setErroTarifa('');
+        try {
+            await gravarProfessor('PATCH', {
+                id, acao: 'valorSessao', materia: tarifa.materia, modalidade: tarifa.modalidade,
+                centavos: limpar ? null : Math.round(Number(texto) * 100),
+            });
+            setAtualizacao((v) => v + 1);
+            modalTarifa.current?.close();
+            setTarifa(undefined);
+        } catch (falha) {
+            setErroTarifa(falha instanceof Error ? falha.message : 'Não foi possível salvar o valor.');
+        } finally { setPendente(false); }
+    }
+
+    if (id) return <div className="grid gap-4 text-slate-900 dark:text-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <nav className="flex flex-wrap items-center gap-2" aria-label="Localização">
+                <Link href={rota} className={css.voltar}><ArrowLeft size={16} /> Equipe de Professores</Link>
+                {professor && <><span aria-hidden="true">›</span><Link href={perfil} className="hover:underline">{professor.nome}</Link></>}
+            </nav>
+            <span><Calendar size={14} className="mr-2 inline" />{rotuloData.format(new Date())}</span>
+        </div>
         {!professor ? <p role="status">Professor indisponível.</p> : <>
-            <header className={css.painel + ' ' + css.perfil} {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
-                <span className={css.avatar} aria-hidden="true">{obterIniciais(professor.nome)}</span>
-                <div className="min-w-0 flex-1">
-                    <h2 className="text-xl font-bold">{professor.nome}</h2>
-                    <p className="text-sm">{professor.unidades_nomes.join(' · ')}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <button type="button" className={css.botao} aria-pressed={professor.ativo} disabled={pendente}
-                        onClick={() => {
-                            setErroSituacao('');
-                            modalSituacao.current?.showModal();
-                        }}>{professor.ativo ? 'Inativar Professor' : 'Reativar Professor'}</button>
-                    {!vinculos && <button type="submit" form="editar-professor" className={css.botao + ' r4-acao'} disabled={pendente}>Salvar Alterações</button>}
-                </div>
-            </header>
-            <dialog ref={modalSituacao} aria-labelledby="professor-situacao-titulo"
-                onCancel={e => { if (pendente) e.preventDefault(); }}
-                className={css.modal + ' motion-safe:transition-all motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:scale-95 motion-safe:starting:opacity-0'}>
-                <div className="grid gap-4 p-5">
-                    <h2 id="professor-situacao-titulo" className="text-lg font-bold">
-                        {professor.ativo ? 'Inativar Professor' : 'Reativar Professor'}
-                    </h2>
-                    <p>{professor.ativo ? 'Confirma a inativação de' : 'Confirma a reativação de'} <strong>{professor.nome}</strong>?</p>
-                    {erroSituacao && <p role="alert">{erroSituacao}</p>}
-                    <div className="flex flex-wrap justify-end gap-2">
-                        <button type="button" disabled={pendente} onClick={() => modalSituacao.current?.close()}
-                            className={css.botao + ' transition-all duration-150 ease-out active:scale-[0.98]'}>Cancelar</button>
-                        <button type="button" disabled={pendente} onClick={() => void alternar(professor)}
-                            className={css.botao + ' r4-acao transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]'}>
-                            {pendente ? 'Salvando…' : professor.ativo ? 'Confirmar inativação' : 'Confirmar reativação'}
-                        </button>
+            <header className={superficie + ' flex flex-wrap items-center justify-between gap-5'}
+                {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
+                <div className="flex items-center gap-4">
+                    <AvatarFicha nome={professor.nome} foto={ficha?.perfil.foto || ficha?.foto_url || professor.foto_url} />
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-xl font-bold">{professor.nome}</h1>
+                            <span className={css.status} data-ativo={professor.ativo}>{professor.ativo ? 'Ativo' : 'Inativo'}</span>
+                        </div>
+                        <p className="text-sm">{professor.unidades_ids.length} unidade(s) · {materiasBase(professor.materias).length} matéria(s)</p>
+                        <p className="text-sm">{[ficha?.telefone, formatarCpf(ficha?.perfil.cpf ?? ficha?.cpf ?? '')].filter(Boolean).join(' · ')}</p>
                     </div>
                 </div>
+                <div className="border-slate-200 text-sm sm:border-l sm:pl-5 dark:border-slate-700">
+                    <h2 className="font-bold">Portal do Aluno</h2>
+                    <p>{ficha ? unidadesAtivas.filter((u) => ficha.portal?.includes(u.id)).map((u) => u.nome).join(' · ') || 'Sem unidades habilitadas' : 'Carregando disponibilidade…'}</p>
+                    <p>{gerarTodosSlotsProfessor(professor).length} turno(s) · {ficha?.acesso && professor.ativo ? 'Acesso da equipe ativo' : 'Acesso da equipe indisponível'}</p>
+                </div>
+            </header>
+            {consulta?.id === id && consulta.erro && <p role="alert">{consulta.erro} <button type="button" className={css.botao}
+                onClick={() => setAtualizacao((v) => v + 1)}>Tentar novamente</button></p>}
+            {mensagem && <p role="status">{mensagem.texto}</p>}
+            <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={secao ?? 'inicio'} initial={{ opacity: reduz ? 1 : 0, y: reduz ? 0 : 5 }}
+                    animate={{ opacity: 1, y: 0 }} exit={{ opacity: reduz ? 1 : 0 }} transition={{ duration: reduz ? 0 : 0.2 }}>
+                    {!secao && <>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            {([
+                                ['perfil', 'Perfil', 'Dados pessoais, unidades e matérias', User],
+                                ['portal', 'Portal do Aluno', 'Unidades, séries e horários no portal', Globe],
+                                ['valores', 'Valores', 'Repasse por matéria, duração e grupo', Wallet],
+                            ] as const).filter(([chave]) => !somenteUnidades || chave === 'perfil').map(([chave, titulo, texto, Icone]) => <Link key={String(chave)}
+                                href={perfil + '?secao=' + String(chave)} className={superficie + interacao + ' grid gap-2'}>
+                                <span className="flex justify-between text-sky-600 dark:text-sky-300"><Icone size={20} /><ArrowUpRight size={16} /></span>
+                                <strong>{somenteUnidades ? 'Unidades' : titulo}</strong><span className="text-sm opacity-80">{somenteUnidades ? 'Editar unidades no Mapa do Dia' : texto}</span>
+                            </Link>)}
+                            {!somenteUnidades && <button type="button" disabled={!ficha} className={superficie + interacao + ' grid gap-2 text-left disabled:opacity-60'}
+                                onClick={() => { setConfirmar(false); setErroSituacao(''); modalSituacao.current?.showModal(); }}>
+                                <span className="flex justify-between text-sky-600 dark:text-sky-300"><UserX size={20} /><ArrowUpRight size={16} /></span>
+                                <strong>{professor.ativo ? 'Inativar' : 'Reativar'}</strong>
+                                <span className="text-sm opacity-80">Inativar ou reativar professor</span>
+                            </button>}
+                        </div>
+                        <Link href={perfil + '?secao=vinculos'} className={css.voltar + ' mt-4 inline-flex'}>Vínculos e agendamentos <ArrowRight size={14} /></Link>
+                    </>}
+                    {vinculos && <VinculosProfessor registros={registros} agendamentos={agendamentos} unidades={unidades} />}
+                    {(secao === 'perfil' || (!somenteUnidades && secao === 'portal')) && ficha && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_10rem]">
+                        <section className={superficie}>
+                            <h2 className="mb-4 text-lg font-bold text-sky-700 dark:text-sky-300">{secao === 'perfil' ? 'Editar perfil' : 'Portal do Aluno'}</h2>
+                            <FormularioProfessor key={professor.id + ':' + secao + ':' + versaoForm} professor={professor}
+                                ficha={ficha} secao={secao} somenteUnidades={somenteUnidades} catalogo={professores.flatMap((p) => p.materias ?? [])}
+                                unidades={unidades.filter((u) => u.ativa !== false || professor.unidades_ids.includes(u.id))}
+                                escuro={escuro} classes={classes} formId="editar-professor" pendente={pendente} setPendente={setPendente}
+                                aoSalvar={async (dados) => {
+                                    const ordenados = [...registros].sort((a,b) => a.id - b.id);
+                                    const mantidos = new Map<number, number>();
+                                    for (const p of ordenados) {
+                                        if (dados.unidades_ids.includes(p.unidade_id) && !mantidos.has(p.unidade_id)) mantidos.set(p.unidade_id, p.id);
+                                    }
+                                    const destino = [...mantidos.values()].includes(id) ? id : mantidos.values().next().value ?? ordenados[0]?.id ?? id;
+                                    await onRecarregarDadosAction();
+                                    setVersaoForm((v) => v + 1);
+                                    setAtualizacao((v) => v + 1);
+                                    setMensagem({ erro: false, texto: 'Alterações salvas.' });
+                                    router.replace(rota + '/' + destino);
+                                }} />
+                        </section>
+                        <aside className="grid content-start gap-3">
+                            <Link href={perfil} className={superficie + interacao + ' grid gap-2'}><ArrowLeft size={20} /> <strong>VOLTAR</strong></Link>
+                            <button type="submit" form="editar-professor" disabled={pendente}
+                                className={superficie + interacao + ' grid gap-2 text-left text-sky-700 dark:text-sky-300'}><Check size={20} />
+                                <strong>{pendente ? 'SALVANDO…' : 'SALVAR'}</strong></button>
+                        </aside>
+                    </div>}
+                    {(secao === 'perfil' || secao === 'portal' || secao === 'valores') && !ficha && !consulta?.erro &&
+                        <p role="status">Carregando ficha…</p>}
+                    {!somenteUnidades && secao === 'valores' && ficha && <section>
+                        <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Valores por sessão</h2>
+                            <Link href={perfil} className={css.botao}>Voltar</Link></div>
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            {materiasBase(professor.materias).flatMap((materia) => modalidades.map((modalidade) => {
+                                const personalizado = ficha.repasses[materia.toLowerCase()]?.[modalidade];
+                                const valor = personalizado ?? valoresPadrao[modalidade];
+                                return <button type="button" key={materia + modalidade} className={superficie + interacao + ' grid gap-3 text-left'}
+                                    onClick={() => {
+                                        setErroTarifa('');
+                                        setTarifa({ materia, modalidade, valor: (valor / 100).toFixed(2).replace('.', ',') });
+                                        modalTarifa.current?.showModal();
+                                    }}>
+                                    <span className="flex items-center justify-between gap-2">
+                                        <strong>{materia} {modalidade}</strong>
+                                        <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Ativo</span>
+                                    </span>
+                                    <span className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+                                        <span className="rounded-full bg-sky-50 px-2 py-1 dark:bg-sky-950">Qualquer colégio</span>
+                                        <span className="text-right">{moeda.format(valor / 100)} / sessão
+                                            <small className="block opacity-75">{personalizado == null ? 'Valor padrão' : 'Valor personalizado'}</small>
+                                        </span>
+                                    </span>
+                                </button>;
+                            }))}
+                        </div>
+                    </section>}
+                </motion.div>
+            </AnimatePresence>
+            <dialog ref={modalTarifa} aria-labelledby="titulo-editar-valor" onCancel={(e) => { if (pendente) e.preventDefault(); }}
+                onClose={() => setTarifa(undefined)} className={css.modal + ' !max-w-md !overflow-y-auto !rounded-2xl shadow-2xl backdrop:backdrop-blur-sm'}>
+                {tarifa && <motion.form className="grid gap-4 p-5" key={tarifa.materia + tarifa.modalidade}
+                    initial={{ opacity: reduz ? 1 : 0, scale: reduz ? 1 : 0.96 }} animate={{ opacity: 1, scale: 1 }}
+                    onSubmit={(e) => { e.preventDefault(); void salvarTarifa(); }}>
+                    <header className="flex items-center gap-2"><Pencil size={18} className="text-sky-600" />
+                        <h2 id="titulo-editar-valor" className="font-bold">Editar valor</h2></header>
+                    <p className="text-sm">{tarifa.materia} {tarifa.modalidade}</p>
+                    <label className="grid gap-1 text-sm">Matéria<input readOnly className={classes.clsInput + ' rounded-lg border p-2'} value={tarifa.materia + ' ' + tarifa.modalidade} /></label>
+                    <label className="grid gap-1 text-sm">Colégio<input readOnly className={classes.clsInput + ' rounded-lg border p-2'} value="Qualquer Colégio" /></label>
+                    <label className="grid gap-1 text-sm">Valor por sessão (R$)<input inputMode="decimal" required disabled={pendente}
+                        className={classes.clsInput + ' rounded-lg border p-2'} value={tarifa.valor}
+                        onChange={(e) => setTarifa({ ...tarifa, valor: e.target.value })} /></label>
+                    {erroTarifa && <p role="alert">{erroTarifa}</p>}
+                    <button type="submit" className={css.botao + ' r4-acao'} disabled={pendente}>SALVAR</button>
+                    <button type="button" className={css.botao} disabled={pendente} onClick={() => void salvarTarifa(true)}>Limpar valor personalizado</button>
+                    <button type="button" className={css.botao} disabled={pendente} onClick={() => modalTarifa.current?.close()}>FECHAR</button>
+                </motion.form>}
             </dialog>
-            <nav className="flex flex-wrap gap-2" aria-label="Seções do professor">
-                <Link className={css.botao} href={perfil} aria-current={!vinculos ? 'page' : undefined}
-                    {...layout?.item('professor_dados', 'abas_professor', 'Dados e grade de horários')}>Dados e grade de horários</Link>
-                <Link className={css.botao} href={perfil + '&secao=vinculos'} aria-current={vinculos ? 'page' : undefined}
-                    {...layout?.item('professor_vinculos', 'abas_professor', 'Vínculos e agendamentos')}>Vínculos e agendamentos</Link>
-            </nav>
-            {mensagem && <p role={mensagem.erro ? 'alert' : 'status'}>{mensagem.texto}</p>}
-            <div hidden={vinculos} className={css.painel} {...layout?.item("professor_formulario", "dados_professor", "Dados e grade de horários")}>
-                <FormularioProfessor key={professor.id + ':' + versaoForm} professor={professor} unidades={unidadesAtivas}
-                    escuro={escuro} classes={classes} formId="editar-professor" pendente={pendente} setPendente={setPendente}
-                    aoSalvar={async (dados) => {
-                        // A edição pode remover a unidade do ID atual. A API mantém o menor ID elegível.
-                        const ordenados = [...registros].sort((a, b) => a.id - b.id);
-                        const mantidos = new Map<number, number>();
-                        for (const p of ordenados) {
-                            if (dados.unidades_ids.includes(p.unidade_id) && !mantidos.has(p.unidade_id)) {
-                                mantidos.set(p.unidade_id, p.id);
-                            }
-                        }
-                        const proximoId = [...mantidos.values()].includes(id)
-                            ? id : mantidos.values().next().value ?? ordenados[0]?.id ?? id;
-                        await onRecarregarDadosAction();
-                        if (proximoId !== id) router.replace(rota + '?professor=' + proximoId);
-                        setVersaoForm((valor) => valor + 1);
-                        setMensagem({ erro: false, texto: 'Alterações salvas.' });
-                    }} />
-            </div>
-            {vinculos && <VinculosProfessor registros={registros}
-                agendamentos={agendamentos} unidades={unidades} />}
+            <dialog ref={modalSituacao} aria-labelledby="professor-situacao-titulo" onCancel={(e) => { if (pendente) e.preventDefault(); }}
+                className={css.modal + ' !max-w-md !overflow-y-auto !rounded-2xl shadow-2xl backdrop:backdrop-blur-sm motion-safe:transition motion-safe:starting:scale-95 motion-safe:starting:opacity-0'}>
+                <div className="grid gap-4 p-5">
+                    <header className="flex items-center gap-2"><UserX size={20} className="text-sky-600 dark:text-sky-300" />
+                        <h2 id="professor-situacao-titulo" className="flex-1 font-bold">{professor.ativo ? 'Desativar professor' : 'Reativar professor'}</h2>
+                        <button type="button" disabled={pendente} aria-label="Fechar" onClick={() => modalSituacao.current?.close()}><X size={20} /></button>
+                    </header>
+                    <div className="grid justify-items-center gap-2 text-center">
+                        <AvatarFicha nome={professor.nome} foto={ficha?.perfil.foto || ficha?.foto_url} />
+                        <strong>{professor.nome}</strong><span className="text-sm">{ficha?.email || professor.unidades_nomes.join(' · ')}</span>
+                        {professor.ativo && <p className="font-medium text-rose-600 dark:text-rose-400">
+                            O professor irá perder acesso ao sistema, não aparecerá mais na agenda e terá <strong>seus {ficha?.futuras} agendamentos futuros excluídos.</strong>
+                        </p>}
+                        {professor.ativo && <label className="flex gap-2"><input type="checkbox" checked={confirmar} disabled={pendente}
+                            onChange={(e) => setConfirmar(e.target.checked)} /> Confirmar</label>}
+                    </div>
+                    {erroSituacao && <p role="alert">{erroSituacao}</p>}
+                    <button type="button" disabled={pendente || (professor.ativo && !confirmar)} onClick={() => void alternar(professor)}
+                        className={css.botao + interacao + (professor.ativo ? ' !bg-rose-600 !text-white disabled:!bg-slate-300 disabled:!text-slate-700' : ' r4-acao')}>
+                        {pendente ? 'SALVANDO…' : professor.ativo ? 'CONFIRMAR INATIVAÇÃO' : 'CONFIRMAR REATIVAÇÃO'}
+                    </button>
+                    <button type="button" className={css.botao + ' r4-acao'} disabled={pendente} onClick={() => modalSituacao.current?.close()}>CANCELAR</button>
+                </div>
+            </dialog>
         </>}
     </div>;
 
@@ -538,10 +770,10 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
                     <option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option>
                 </select>
-                <button type="button" className={css.botao + ' r4-acao'} onClick={() => {
+                {!somenteUnidades && <button type="button" className={css.botao + ' r4-acao'} onClick={() => {
                     setNovo(true);
                     modal.current?.showModal();
-                }}><Plus size={16} /> Novo Professor</button>
+                }}><Plus size={16} /> Novo Professor</button>}
             </div>
         </header>
         {filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} />)}</div> :

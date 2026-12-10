@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
           p.id,
           p.nome,
           p.grupo_professor,
-          foto_perfil.foto_url,
+          CASE WHEN ${datasMapa.length > 0} THEN coalesce(nullif(p.ficha_r4->>'foto', ''), foto_perfil.foto_url) END AS foto_url,
           p.unidade_id,
           u.nome AS unidade_nome,
           p.materias,
@@ -160,6 +160,7 @@ export async function GET(req: NextRequest) {
           p.grupo_professor AS professor_grupo_professor,
           a.whatsapp_link_aula,
           a.materia,
+          r4_modalidade_repasse(a, p) AS modalidade_repasse,
           to_char(a.data, 'YYYY-MM-DD') AS data,
           COALESCE(
             to_char(a.hora_inicio, 'HH24:MI'),

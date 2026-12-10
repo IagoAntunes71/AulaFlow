@@ -66,6 +66,7 @@ export interface DataAdmin {
 }
 
 export interface AgendamentoAdmin {
+    modalidade_repasse?: string;
     aluno_id?: number | null;
     excluido_em?: string | null;
     id: number;

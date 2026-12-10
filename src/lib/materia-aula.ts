@@ -1,5 +1,5 @@
 export function materiaBase(materia: string | null | undefined) {
-    return (materia || '').trim().replace(/(?:\s+)(?:50|100)(?:\s*(?:min\.?|['’]))?$/i, '').trim();
+    return (materia || '').trim().replace(/(?:\s+)(?:50|100)(?:\s*(?:min\.?|['’]))?(?:\s+X)?$/i, '').trim();
 }
 
 export function materiasBase(materias: string[] | null | undefined) {

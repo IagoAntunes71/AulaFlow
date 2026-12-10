@@ -92,6 +92,8 @@ export async function GET(req: NextRequest) {
             SELECT a.id, a.aluno_id, coalesce(nullif(a.aluno_nome,''), nullif(a.nome_aluno,''), 'Aluno') AS aluno,
                 al.nome_aluno AS aluno_cadastro, p.nome AS professor, p.id AS professor_id, u.nome AS unidade, a.unidade_id,
                 a.materia, a.status, a.acompanhamento,
+                r4_repasse_centavos(a, p)::float8 / 100 AS tarifa_repasse,
+                r4_modalidade_repasse(a, p) AS modalidade_repasse,
                 coalesce(to_jsonb(a)->>'modelo_cobranca','pos_pago') AS modelo_cobranca,
                 coalesce(al.serie,a.serie,a.serie_aluno) AS serie, coalesce(al.colegio_nome,a.colegio_nome,a.colegio_aluno) AS colegio,
                 coalesce(r.categoria,'') AS categoria, coalesce(r.convenio,'') AS convenio, coalesce(r.evento,'') AS evento,
@@ -156,7 +158,7 @@ export async function GET(req: NextRequest) {
                 SELECT *,
                     CASE WHEN (previsao OR status IN ('realizado','concluido','desmarcado_com_cobranca'))
                           AND NOT (coalesce(status,'confirmado') = 'desmarcado_com_cobranca' AND ${cfg.desmarcadoSemRepasse})
-                        THEN CASE WHEN duracao >= 100 THEN 60 ELSE 30 END ELSE 0 END AS repasse,
+                        THEN tarifa_repasse ELSE 0 END AS repasse,
                     CASE WHEN (previsao OR status IN ('realizado','concluido','desmarcado_com_cobranca')) AND NOT acompanhamento
                         AND modelo_cobranca = 'pos_pago'
                         THEN CASE WHEN duracao >= 100 THEN 200 ELSE 100 END ELSE 0 END AS cobrar
@@ -168,14 +170,14 @@ export async function GET(req: NextRequest) {
                 edicao.criado_em AS modificado_em
             FROM (
                 SELECT (count(*) FILTER (WHERE ${condicaoRepasse}))::int AS total,
-                    coalesce(sum(repasse) FILTER (WHERE previsao),0)::int AS repasse_previsto,
-                    coalesce(sum(repasse) FILTER (WHERE NOT previsao),0)::int AS repasse_apurado,
+                    coalesce(sum(repasse) FILTER (WHERE previsao),0)::float8 AS repasse_previsto,
+                    coalesce(sum(repasse) FILTER (WHERE NOT previsao),0)::float8 AS repasse_apurado,
                     coalesce(sum(cobrar),0)::int AS total_cobrar,
                     coalesce(sum(cobrar) FILTER (WHERE entrada = 'pendente'),0)::int AS a_receber,
                     coalesce(sum(cobrar) FILTER (WHERE entrada = 'baixado'),0)::int AS recebido,
                     coalesce(sum(cobrar) FILTER (WHERE entrada <> 'isento'),0)::int AS receita,
-                    coalesce(sum(repasse) FILTER (WHERE saida <> 'isento'),0)::int AS custo,
-                    coalesce(sum(repasse) FILTER (WHERE saida = 'pendente'),0)::int AS a_pagar,
+                    coalesce(sum(repasse) FILTER (WHERE saida <> 'isento'),0)::float8 AS custo,
+                    coalesce(sum(repasse) FILTER (WHERE saida = 'pendente'),0)::float8 AS a_pagar,
                     coalesce(sum(duracao),0)::int AS minutos,
                     count(DISTINCT professor_id)::int AS professores,
                     count(DISTINCT materia)::int AS materias,
@@ -216,9 +218,10 @@ export async function GET(req: NextRequest) {
                 feedback: linha.feedback, plano: linha.plano, orientacoes: linha.orientacoes,
                 inicio: cfg.exibirHorario ? linha.inicio : undefined, fim: cfg.exibirHorario ? linha.fim : undefined,
             };
-            const { id, data, materia, repasse, previsao } = linha;
-            if (sessao.role === 'professor') return { id, data, materia, repasse, previsao, status: situacao, aluno: linha.aluno };
-            return { id, data, materia, repasse, previsao, status: situacao, aluno: linha.aluno,
+            const { id, data, materia, repasse, previsao, modalidade_repasse } = linha;
+            const materiaExibida = modalidade_repasse?.endsWith(' X') ? materia + ' X' : materia;
+            if (sessao.role === 'professor') return { id, data, materia: materiaExibida, repasse, previsao, status: situacao, aluno: linha.aluno };
+            return { id, data, materia: materiaExibida, repasse, previsao, status: situacao, aluno: linha.aluno,
                 aluno_cadastro: linha.aluno_cadastro, professor: linha.professor, unidade: linha.unidade, inicio: linha.inicio, fim: linha.fim,
                 cobrar: linha.cobrar, modelo_cobranca: linha.modelo_cobranca, acompanhamento: linha.acompanhamento, aluno_id: linha.aluno_id,
                 professor_id: linha.professor_id, unidade_id: linha.unidade_id, duracao: linha.duracao,
