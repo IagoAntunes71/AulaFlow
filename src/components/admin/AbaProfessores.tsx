@@ -13,13 +13,14 @@ import css from './AbaProfessores.module.css';
 import {
     ArrowLeft,
     ArrowRight, ArrowUpRight, Calendar, Globe, Pencil, User, UserX, Wallet,
-    Check,
+    Check, IdCard, Mail, Phone,
     Plus,
     Search,
     Sun,
     X,
 } from 'lucide-react';
 import {
+    formatarTelefone,
     MapaMateriasSeries,
     SERIES_ENSINO_MEDIO,
     SERIES_ESCOLARES,
@@ -232,7 +233,7 @@ const modalidades = ['100', '100 X', '50', '50 X'] as const;
 type Modalidade = typeof modalidades[number];
 const valoresPadrao: Record<Modalidade, number> = { '100': 6000, '100 X': 4000, '50': 3000, '50 X': 2000 };
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-type PerfilFicha = { email?: string; cpf?: string; nascimento?: string; endereco?: string; foto?: string };
+type PerfilFicha = { telefone?: string; email?: string; cpf?: string; nascimento?: string; endereco?: string; foto?: string };
 type Ficha = {
     perfil: PerfilFicha; repasses: Record<string, Partial<Record<Modalidade, number>>>;
     portal: number[] | null; futuras: number; email?: string; telefone?: string;
@@ -246,6 +247,20 @@ function formatarCpf(valor: string) {
     return valor.replace(/\D/g, '').slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2')
         .replace(/^(\d{3}\.\d{3})(\d)/, '$1.$2').replace(/(\.\d{3})(\d)/, '$1-$2');
 }
+function ContatosProfessor({ telefone, email, cpf }: Pick<ProfessorAdmin, 'telefone' | 'email' | 'cpf'>) {
+    const linhas = [
+        { Icone: Phone, valor: formatarTelefone(telefone ?? ''), vazio: 'Telefone não cadastrado' },
+        { Icone: Mail, valor: email?.trim(), vazio: 'E-mail não cadastrado' },
+        { Icone: IdCard, valor: formatarCpf(cpf ?? ''), vazio: 'CPF não cadastrado' },
+    ];
+    return <ul className={css.contatos}>
+        {linhas.map(({ Icone, valor, vazio }) => <li key={vazio}>
+            <Icone aria-hidden="true" size={14} />
+            <span className={css.linha} title={valor || undefined}>{valor || vazio}</span>
+        </li>)}
+    </ul>;
+}
+
 function AvatarFicha({ nome, foto }: { nome: string; foto?: string | null }) {
     return <span className={css.avatar + ' !h-16 !w-16 shrink-0 overflow-hidden'}>
         {foto ? <img src={foto} alt="" className="h-full w-full object-cover" /> : obterIniciais(nome)}
@@ -308,7 +323,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
     const [dados, setDados] = useState<Rascunho>(() => ({
         nome: professor?.nome ?? '',
         portal_ids: ficha ? ficha.portal ?? [] : undefined,
-        perfil: ficha ? { email: ficha.email ?? '', cpf: ficha.cpf ?? '', nascimento: ficha.data_nascimento ?? '', ...ficha.perfil } : undefined,
+        perfil: ficha ? { telefone: ficha.telefone ?? '', email: ficha.email ?? '', cpf: ficha.cpf ?? '', nascimento: ficha.data_nascimento ?? '', ...ficha.perfil } : professor ? undefined : { telefone: '' },
         unidades_ids: professor?.unidades_ids ?? (unidades[0] ? [unidades[0].id] : []),
         materias: professor?.materias?.join(', ') ?? '', materias_series: professor?.materias_series ?? {},
         manha_ativo: Boolean(professor?.manha_ativo), manha_inicio: professor?.manha_inicio || '08:00',
@@ -343,6 +358,12 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
     }
     const input = css.controle + ' w-full rounded-lg px-3 py-2';
     const campo = 'grid gap-1 text-sm';
+    const campoTelefone = <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(71) 99999-9999"
+        className={input} value={formatarTelefone(dados.perfil?.telefone ?? '')}
+        onChange={(e) => {
+            const telefone = formatarTelefone(e.target.value).replace(/\D/g, '').slice(0, 11);
+            mudar('perfil', { ...dados.perfil, telefone });
+        }} />;
     return <form id={formId} onSubmit={salvar}>
         {secao && <nav aria-label="Seções de edição" className={css.divisoria + ' mb-5 flex flex-wrap gap-2 border-b'}>
             {abas.map((item) => <button type="button" key={item} aria-pressed={aba === item}
@@ -366,6 +387,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
                     onChange={(e) => mudar('nome', e.target.value)} /></label>
                 <label className={linhaPerfil}>CPF<input className={input} inputMode="numeric" value={formatarCpf(dados.perfil?.cpf ?? '')}
                     onChange={(e) => mudar('perfil', { ...dados.perfil, cpf: e.target.value })} /></label>
+                <label className={linhaPerfil}>Telefone{campoTelefone}</label>
                 <label className={linhaPerfil}>E-mail<input type="email" placeholder="professor@exemplo.com" className={input}
                     value={dados.perfil?.email ?? ''} maxLength={254}
                     onChange={(e) => mudar('perfil', { ...dados.perfil, email: e.target.value })} /></label>
@@ -380,6 +402,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
             {!secao &&
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className={campo}>{t('Nome *')}<input className={input} required value={dados.nome} onChange={(e) => mudar('nome', e.target.value)} /></label>
+                <label className={campo}>Telefone{campoTelefone}</label>
             </div>}
             {mostrar('Unidades') && <div className={'grid gap-2 rounded-xl border p-3 ' + css.bloco}>
                 <strong className="text-sm">{secao === 'portal' ? 'Unidades no Portal do Aluno' : 'Unidades no Mapa do Dia'}</strong>
@@ -434,7 +457,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
     </form>;
 }
 
-function CartaoProfessor({ professor: p }: { professor: ProfessorAgrupadoLista }) {
+function CartaoProfessor({ professor: p, mostrarContatos }: { professor: ProfessorAgrupadoLista; mostrarContatos: boolean }) {
     const materias = (p.materias ?? []).filter((materia) => !materiaAposentada(materia));
     const turno = `Tarde/Noite: ${p.hora_inicio} às ${p.hora_fim} (${gerarTodosSlotsProfessor(p).length} turnos)`;
     return <Link href={rota + '/' + p.id} className={css.card}>
@@ -445,6 +468,7 @@ function CartaoProfessor({ professor: p }: { professor: ProfessorAgrupadoLista }
             </div>
             <span className={css.status} data-ativo={p.ativo}>{p.ativo ? 'Ativo' : 'Inativo'}</span>
         </div>
+        {mostrarContatos && <ContatosProfessor telefone={p.telefone} email={p.email} cpf={p.cpf} />}
         <div className={css.tags}>
             {materias.slice(0, 3).map((materia) => {
                 const chave = Object.keys(p.materias_series ?? {}).find((nome) => nome.trim().toLowerCase() === materia.toLowerCase());
@@ -551,9 +575,12 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     }, [professores]);
     const termo = busca.trim().toLocaleLowerCase('pt-BR');
+    const termoNumerico = /^[\d().+\s-]+$/.test(termo) ? termo.replace(/\D/g, '') : '';
     const filtrados = grupos.filter((p) => (unidade === 'todas' || p.unidades_ids.some((id) => (unidades.find((u) => u.id === id)?.unidade_presencial_id ?? id) === Number(unidade))) &&
         (status === 'todos' || p.ativo === (status === 'ativos')) &&
-        [p.nome, ...(p.materias ?? [])].some((nome) => nome.toLocaleLowerCase('pt-BR').includes(termo)));
+        ([p.nome, ...(p.materias ?? []), p.email ?? ''].some((valor) => valor.toLocaleLowerCase('pt-BR').includes(termo)) ||
+            Boolean(termoNumerico && [p.telefone, p.cpf].some((valor) =>
+                (valor ?? '').replace(/\D/g, '').includes(termoNumerico)))));
     const registro = professores.find((p) => p.id === id);
     const professor = registro && grupos.find((p) => chaveProfessor(p) === chaveProfessor(registro));
     const registros = professor ? professores.filter((p) => chaveProfessor(p) === chaveProfessor(professor)) : [];
@@ -613,15 +640,16 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
             <div>
                 <header className={superficie + ' flex flex-wrap items-center justify-between gap-5'}
                     {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
-                    <div className="flex items-center gap-4">
+                    <div className="flex min-w-0 items-center gap-4">
                         <AvatarFicha nome={professor.nome} foto={ficha?.perfil.foto || ficha?.foto_url || professor.foto_url} />
-                        <div>
+                        <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h1 className="text-xl font-bold">{professor.nome}</h1>
                                 <span className={css.status} data-ativo={professor.ativo}>{professor.ativo ? 'Ativo' : 'Inativo'}</span>
                             </div>
                             <p className={css.secundario + ' text-sm'}>{professor.unidades_ids.length} unidade(s) · {materiasBase(professor.materias).length} matéria(s)</p>
-                            <p className={css.secundario + ' text-sm'}>{[ficha?.telefone, formatarCpf(ficha?.perfil.cpf ?? ficha?.cpf ?? '')].filter(Boolean).join(' · ')}</p>
+                            {!somenteUnidades && <ContatosProfessor telefone={ficha?.telefone ?? professor.telefone}
+                                email={ficha?.email ?? professor.email} cpf={ficha?.perfil.cpf ?? ficha?.cpf ?? professor.cpf} />}
                         </div>
                     </div>
                     <div className={css.divisoria + ' text-sm sm:border-l sm:pl-5'}>
@@ -769,7 +797,8 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
             <h2 className="font-bold">{t('Professores Cadastrados (')}{filtrados.length})</h2>
             <div className={css.filtros}>
                 <label className={css.busca}><Search size={16} aria-hidden="true" />
-                    <input aria-label="Buscar professor ou matéria" type="search" placeholder={t('Buscar professor ou matéria...')}
+                    <input aria-label={somenteUnidades ? 'Buscar professor ou matéria' : 'Buscar professor, matéria, e-mail, telefone ou CPF'}
+                        type="search" placeholder={somenteUnidades ? t('Buscar professor ou matéria...') : 'Buscar professor, matéria, e-mail, telefone ou CPF...'}
                         value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
                 <select aria-label="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)}>
                     <option value="todas">{t('Todas unidades')}</option>
@@ -784,7 +813,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 }}><Plus size={16} /> Novo Professor</button>}
             </div>
         </header>
-        {filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} />)}</div> :
+        {filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} mostrarContatos={!somenteUnidades} />)}</div> :
             <p className={css.painel} role="status">Nenhum professor encontrado com esses filtros.</p>}
         <dialog ref={modal} className={css.modal} aria-labelledby="novo-professor-titulo"
             onCancel={(e) => { if (pendente) e.preventDefault(); }} onClose={() => setNovo(false)}>

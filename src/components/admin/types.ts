@@ -16,6 +16,9 @@ export interface UnidadeAdmin {
 }
 
 export interface ProfessorAdmin {
+    telefone?: string | null;
+    email?: string | null;
+    cpf?: string | null;
     foto_url?: string | null;
     id: number;
     nome: string;

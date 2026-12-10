@@ -4,7 +4,16 @@ import { podeOperacao } from '@/lib/operacao-r4';
 import { materiaAposentada, materiaBase } from '@/lib/materia-aula';
 import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
-import { MapaMateriasSeries, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
+import { formatarTelefone, MapaMateriasSeries, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
+
+function telefoneDaFicha(raw: unknown): string | undefined {
+    if (typeof raw !== 'string') return undefined;
+    return formatarTelefone(raw).replace(/\D/g, '');
+}
+
+function telefoneValido(telefone: string | undefined) {
+    return !telefone || /^\d{10,11}$/.test(telefone);
+}
 
 function normalizarMaterias(raw: unknown): string[] {
     if (Array.isArray(raw)) {
@@ -82,7 +91,7 @@ export async function GET(req: NextRequest) {
         SELECT p.ficha_r4 AS perfil, p.repasses_r4 AS repasses,
             coalesce(p.unidades_portal_r4, (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel)) AS portal,
             (SELECT count(*)::int FROM agendamentos WHERE professor_id IN (${grupo}) AND ${aulasFuturas}) AS futuras,
-            conta.email, conta.telefone, conta.cpf, conta.data_nascimento, conta.foto_url, (conta.ativo AND conta.senha_hash <> '') AS acesso
+            conta.email, coalesce(p.ficha_r4->>'telefone', conta.telefone) AS telefone, conta.cpf, conta.data_nascimento, conta.foto_url, (conta.ativo AND conta.senha_hash <> '') AS acesso
         FROM professores p LEFT JOIN LATERAL (
             SELECT email, telefone, cpf, data_nascimento::text, foto_url, ativo, senha_hash FROM admins_sistema
             WHERE role = 'professor' AND professor_id IN (${grupo}) ORDER BY ativo DESC NULLS LAST, id LIMIT 1
@@ -127,6 +136,11 @@ export async function POST(req: NextRequest) {
             );
         }
 
+        const telefone = telefoneDaFicha(body?.perfil?.telefone);
+        if (!telefoneValido(telefone)) {
+            return NextResponse.json({ error: 'Informe um telefone com DDD e 10 ou 11 dígitos.' }, { status: 400 });
+        }
+
         for (const uid of unidadesIds) {
             await sql`
                 INSERT INTO professores (
@@ -140,7 +154,7 @@ export async function POST(req: NextRequest) {
                     manha_fim,
                     hora_inicio,
                     hora_fim,
-                    ativo
+                    ativo, ficha_r4
                 )
                 VALUES (
                     ${nome},
@@ -153,7 +167,7 @@ export async function POST(req: NextRequest) {
                     ${manhaAtivo ? manhaFim : null}::time,
                     ${horaInicio}::time,
                     ${horaFim}::time,
-                    true
+                    true, ${JSON.stringify({ telefone })}::jsonb
                 )
             `;
         }
@@ -356,7 +370,13 @@ export async function PATCH(req: NextRequest) {
         }
 
         const [configuracao] = await sql`SELECT ficha_r4, repasses_r4, unidades_portal_r4 FROM professores WHERE id = ${id}`;
+        const telefone = telefoneDaFicha(body?.perfil?.telefone);
+        if (!telefoneValido(telefone)) {
+            return NextResponse.json({ error: 'Informe um telefone com DDD e 10 ou 11 dígitos.' }, { status: 400 });
+        }
         const perfil = body.perfil && typeof body.perfil === 'object' ? {
+            ...configuracao.ficha_r4,
+            ...(telefone !== undefined ? { telefone } : {}),
             cpf: String(body.perfil.cpf ?? '').replace(/\D/g, '').slice(0, 11),
             nascimento: String(body.perfil.nascimento ?? '').slice(0, 10),
             endereco: String(body.perfil.endereco ?? '').trim().slice(0, 500),

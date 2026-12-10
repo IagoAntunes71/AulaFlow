@@ -65,6 +65,9 @@ export async function GET(req: NextRequest) {
           p.nome,
           p.grupo_professor,
           CASE WHEN ${datasMapa.length > 0} THEN coalesce(nullif(p.ficha_r4->>'foto', ''), foto_perfil.foto_url) END AS foto_url,
+          CASE WHEN ${sessao.role === 'admin'} THEN coalesce(p.ficha_r4->>'telefone', contato.telefone) END AS telefone,
+          CASE WHEN ${sessao.role === 'admin'} THEN coalesce(p.ficha_r4->>'cpf', contato.cpf) END AS cpf,
+          contato.email,
           p.unidade_id,
           u.nome AS unidade_nome,
           p.materias,
@@ -84,6 +87,16 @@ export async function GET(req: NextRequest) {
                 AND (vinculado.id = p.id OR nullif(vinculado.grupo_professor, '') = nullif(p.grupo_professor, ''))
             ORDER BY (vinculado.id = p.id) DESC, a.id LIMIT 1
         ) foto_perfil ON true
+        LEFT JOIN LATERAL (
+            SELECT a.telefone, a.email, a.cpf
+            FROM admins_sistema a JOIN professores vinculado ON vinculado.id = a.professor_id
+            WHERE ${sessao.role === 'admin'} AND a.role = 'professor' AND (
+                vinculado.id = p.id OR nullif(trim(vinculado.grupo_professor), '') = nullif(trim(p.grupo_professor), '')
+                OR (nullif(trim(vinculado.grupo_professor), '') IS NULL AND nullif(trim(p.grupo_professor), '') IS NULL
+                    AND lower(trim(vinculado.nome)) = lower(trim(p.nome)))
+            )
+            ORDER BY a.ativo DESC NULLS LAST, a.id LIMIT 1
+        ) contato ON true
         ORDER BY u.nome ASC, p.nome ASC
       `,
             sql`
