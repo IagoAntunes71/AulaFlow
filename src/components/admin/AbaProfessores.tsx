@@ -233,7 +233,7 @@ const modalidades = ['100', '100 X', '50', '50 X'] as const;
 type Modalidade = typeof modalidades[number];
 const valoresPadrao: Record<Modalidade, number> = { '100': 6000, '100 X': 4000, '50': 3000, '50 X': 2000 };
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-type PerfilFicha = { telefone?: string; email?: string; cpf?: string; nascimento?: string; endereco?: string; foto?: string };
+type PerfilFicha = { email_contato?: string; telefone?: string; email?: string; cpf?: string; nascimento?: string; endereco?: string; foto?: string };
 type Ficha = {
     perfil: PerfilFicha; repasses: Record<string, Partial<Record<Modalidade, number>>>;
     portal: number[] | null; futuras: number; email?: string; telefone?: string;
@@ -649,7 +649,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                             </div>
                             <p className={css.secundario + ' text-sm'}>{professor.unidades_ids.length} unidade(s) · {materiasBase(professor.materias).length} matéria(s)</p>
                             {!somenteUnidades && <ContatosProfessor telefone={ficha?.telefone ?? professor.telefone}
-                                email={ficha?.email ?? professor.email} cpf={ficha?.perfil.cpf ?? ficha?.cpf ?? professor.cpf} />}
+                                email={ficha?.email ?? ficha?.perfil.email_contato ?? professor.email} cpf={ficha?.perfil.cpf ?? ficha?.cpf ?? professor.cpf} />}
                         </div>
                     </div>
                     <div className={css.divisoria + ' text-sm sm:border-l sm:pl-5'}>

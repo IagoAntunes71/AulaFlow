@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
           CASE WHEN ${datasMapa.length > 0} THEN coalesce(nullif(p.ficha_r4->>'foto', ''), foto_perfil.foto_url) END AS foto_url,
           CASE WHEN ${sessao.role === 'admin'} THEN coalesce(p.ficha_r4->>'telefone', contato.telefone) END AS telefone,
           CASE WHEN ${sessao.role === 'admin'} THEN coalesce(p.ficha_r4->>'cpf', contato.cpf) END AS cpf,
-          contato.email,
+          CASE WHEN ${sessao.role === 'admin'} THEN coalesce(contato.email, nullif(btrim(p.ficha_r4->>'email_contato'), '')) END AS email,
           p.unidade_id,
           u.nome AS unidade_nome,
           p.materias,
