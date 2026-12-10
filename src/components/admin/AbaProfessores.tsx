@@ -100,7 +100,7 @@ function SeletorSeriesPorMateria({
             }`}
         >
             <div>
-                <p className="text-xs font-bold text-[#1496A1]">{textoR4("Séries permitidas por matéria")}</p>
+                <p className={css.acento + ' text-xs font-bold'}>{textoR4("Séries permitidas por matéria")}</p>
                 <p
                     className={`text-[11px] ${
                         escuro ? 'text-slate-400' : 'text-slate-500'
@@ -118,7 +118,7 @@ function SeletorSeriesPorMateria({
                             key={mat}
                             className={`border rounded-xl p-3 space-y-2.5 ${
                                 escuro
-                                    ? 'bg-[#151A21] border-[#334155]'
+                                    ? 'bg-[#151E32] border-[#334155]'
                                     : 'bg-white border-slate-200'
                             }`}
                         >
@@ -130,7 +130,7 @@ function SeletorSeriesPorMateria({
                                 >
                                     {mat}
                                 </span>
-                                <span className="text-[11px] font-semibold text-[#1496A1]">
+                                <span className={css.acento + ' text-[11px] font-semibold'}>
                                     {resumirSeriesCurto(selecionadas)}
                                 </span>
                             </div>
@@ -209,7 +209,7 @@ function SeletorSeriesPorMateria({
                                             onClick={() => alternarSerie(mat, serie)}
                                             className={`px-2 py-0.5 rounded-md text-[10px] font-medium border transition cursor-pointer ${
                                                 marcada
-                                                    ? 'bg-[#0E7C86]/25 border-[#1496A1] text-[#39B8C4]'
+                                                    ? css.selecionada
                                                     : escuro
                                                         ? 'bg-[#151E32] border-[#334155] text-slate-400 hover:text-slate-200'
                                                         : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-slate-800'
@@ -238,9 +238,9 @@ type Ficha = {
     portal: number[] | null; futuras: number; email?: string; telefone?: string;
     cpf?: string; data_nascimento?: string; foto_url?: string; acesso?: boolean;
 };
-const superficie = 'rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-[#151E32]';
-const interacao = ' motion-safe:transition motion-safe:duration-200 motion-safe:active:scale-[0.98] hover:border-sky-500';
-const linhaPerfil = 'grid items-center gap-2 border-b border-slate-200 pb-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)] dark:border-slate-700';
+const superficie = css.superficie + ' p-5';
+const interacao = ' ' + css.interativa + ' motion-safe:transition motion-safe:duration-200 motion-safe:active:scale-[0.98]';
+const linhaPerfil = css.divisoria + ' grid items-center gap-2 border-b pb-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]';
 const rotuloData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' });
 function formatarCpf(valor: string) {
     return valor.replace(/\D/g, '').slice(0, 11).replace(/^(\d{3})(\d)/, '$1.$2')
@@ -279,13 +279,12 @@ async function gravarProfessor(metodo: 'POST' | 'PATCH', payload: object) {
     }
 }
 
-function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, formId, pendente, setPendente, ficha, secao, catalogo = [], somenteUnidades = false }: {
+function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pendente, setPendente, ficha, secao, catalogo = [], somenteUnidades = false }: {
     ficha?: Ficha; secao?: 'perfil' | 'portal'; catalogo?: string[]; somenteUnidades?: boolean;
-    professor?: ProfessorAgrupadoLista; unidades: UnidadeAdmin[]; escuro: boolean; classes: TemaClasses;
+    professor?: ProfessorAgrupadoLista; unidades: UnidadeAdmin[]; escuro: boolean;
     aoSalvar: (dados: Rascunho) => Promise<void>; formId: string; pendente: boolean; setPendente: (valor: boolean) => void;
 }) {
     const t = useTextoR4();
-    const { clsInput, clsSubCard } = classes;
     const [erro, setErro] = useState('');
     const [aba, setAba] = useState(secao === 'portal' || somenteUnidades ? 'Unidades' : 'Perfil');
     const reduz = useReducedMotion();
@@ -341,12 +340,12 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
             setPendente(false);
         }
     }
-    const input = 'w-full rounded-lg border px-3 py-2 ' + clsInput;
+    const input = css.controle + ' w-full rounded-lg px-3 py-2';
     const campo = 'grid gap-1 text-sm';
     return <form id={formId} onSubmit={salvar}>
-        {secao && <nav aria-label="Seções de edição" className="mb-5 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700">
+        {secao && <nav aria-label="Seções de edição" className={css.divisoria + ' mb-5 flex flex-wrap gap-2 border-b'}>
             {abas.map((item) => <button type="button" key={item} aria-pressed={aba === item}
-                className="relative px-3 py-2 text-sm font-semibold text-sky-700 dark:text-sky-300"
+                className={css.acento + ' relative px-3 py-2 text-sm font-semibold'}
                 onClick={() => setAba(item)}>{item}
                 {aba === item && <motion.span layoutId={reduz ? undefined : 'professor-aba-' + secao}
                     className="absolute inset-x-0 bottom-0 h-0.5 bg-sky-500" />}
@@ -375,7 +374,7 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
             <div className="grid gap-3 sm:grid-cols-2">
                 <label className={campo}>{t('Nome *')}<input className={input} required value={dados.nome} onChange={(e) => mudar('nome', e.target.value)} /></label>
             </div>}
-            {mostrar('Unidades') && <div className={'grid gap-2 rounded-xl border p-3 ' + clsSubCard}>
+            {mostrar('Unidades') && <div className={'grid gap-2 rounded-xl border p-3 ' + css.bloco}>
                 <strong className="text-sm">{secao === 'portal' ? 'Unidades no Portal do Aluno' : 'Unidades no Mapa do Dia'}</strong>
                 <div className="flex flex-wrap gap-2">{unidades.filter((unidade) =>
                     secao !== 'portal' || dados.unidades_ids.includes(unidade.id)).map((unidade) => {
@@ -419,7 +418,7 @@ function FormularioProfessor({ professor, unidades, escuro, classes, aoSalvar, f
                         <input type="time" className={input} value={dados[id]} onChange={(e) => mudar(id, e.target.value)} />
                     </label>)}
             </div>
-            {slots.length > 0 && <p className={'rounded-xl border p-3 text-sm ' + clsSubCard} aria-live="polite">
+            {slots.length > 0 && <p className={'rounded-xl border p-3 text-sm ' + css.bloco} aria-live="polite">
                 <strong>Turnos ({slots.length})</strong> · {slots.map((slot) => slot.label).join(' • ')}
             </p>}
             </>}
@@ -474,7 +473,7 @@ function VinculosProfessor({ registros, agendamentos, unidades }: {
         </section>
         <section className={css.painel}>
             <h3 className="font-bold">Agendamentos carregados ({aulas.length})</h3>
-            <p className="text-sm opacity-80">Resumo dos até 250 agendamentos carregados no painel administrativo.</p>
+            <p className={css.secundario + ' text-sm'}>Resumo dos até 250 agendamentos carregados no painel administrativo.</p>
             {aulas.length ? <ul className={css.registros}>{aulas.map((aula) => <li key={aula.id}>
                 <strong>{aula.nome_aluno}</strong><span>{aula.materia} · {aula.unidade_nome}</span>
                 <span>{formatarDataBR(aula.data)} · {aula.hora_inicio || aula.horario} · {obterMetaStatusR4(aula.status).rotulo}</span>
@@ -483,7 +482,7 @@ function VinculosProfessor({ registros, agendamentos, unidades }: {
     </div>;
 }
 
-export default function AbaProfessores({ unidades, professores, agendamentos, escuro, classes, onRecarregarDadosAction, professorId, somenteUnidades = false }: {
+export default function AbaProfessores({ unidades, professores, agendamentos, escuro, onRecarregarDadosAction, professorId, somenteUnidades = false }: {
     somenteUnidades?: boolean;
     professorId?: number;
     unidades: UnidadeAdmin[]; professores: ProfessorAdmin[]; agendamentos: AgendamentoAdmin[];
@@ -596,34 +595,36 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         } finally { setPendente(false); }
     }
 
-    if (id) return <div className="grid gap-4 text-slate-900 dark:text-slate-100">
+    if (id) return <div className={css.tema + ' grid gap-4'}>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <nav className="flex flex-wrap items-center gap-2" aria-label="Localização">
                 <Link href={rota} className={css.voltar}><ArrowLeft size={16} /> Equipe de Professores</Link>
                 {professor && <><span aria-hidden="true">›</span><Link href={perfil} className="hover:underline">{professor.nome}</Link></>}
             </nav>
-            <span><Calendar size={14} className="mr-2 inline" />{rotuloData.format(new Date())}</span>
+            <span className={css.secundario}><Calendar size={14} className="mr-2 inline" />{rotuloData.format(new Date())}</span>
         </div>
         {!professor ? <p role="status">Professor indisponível.</p> : <>
-            <header className={superficie + ' flex flex-wrap items-center justify-between gap-5'}
-                {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
-                <div className="flex items-center gap-4">
-                    <AvatarFicha nome={professor.nome} foto={ficha?.perfil.foto || ficha?.foto_url || professor.foto_url} />
-                    <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <h1 className="text-xl font-bold">{professor.nome}</h1>
-                            <span className={css.status} data-ativo={professor.ativo}>{professor.ativo ? 'Ativo' : 'Inativo'}</span>
+            <div>
+                <header className={superficie + ' flex flex-wrap items-center justify-between gap-5'}
+                    {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
+                    <div className="flex items-center gap-4">
+                        <AvatarFicha nome={professor.nome} foto={ficha?.perfil.foto || ficha?.foto_url || professor.foto_url} />
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h1 className="text-xl font-bold">{professor.nome}</h1>
+                                <span className={css.status} data-ativo={professor.ativo}>{professor.ativo ? 'Ativo' : 'Inativo'}</span>
+                            </div>
+                            <p className={css.secundario + ' text-sm'}>{professor.unidades_ids.length} unidade(s) · {materiasBase(professor.materias).length} matéria(s)</p>
+                            <p className={css.secundario + ' text-sm'}>{[ficha?.telefone, formatarCpf(ficha?.perfil.cpf ?? ficha?.cpf ?? '')].filter(Boolean).join(' · ')}</p>
                         </div>
-                        <p className="text-sm">{professor.unidades_ids.length} unidade(s) · {materiasBase(professor.materias).length} matéria(s)</p>
-                        <p className="text-sm">{[ficha?.telefone, formatarCpf(ficha?.perfil.cpf ?? ficha?.cpf ?? '')].filter(Boolean).join(' · ')}</p>
                     </div>
-                </div>
-                <div className="border-slate-200 text-sm sm:border-l sm:pl-5 dark:border-slate-700">
-                    <h2 className="font-bold">Portal do Aluno</h2>
-                    <p>{ficha ? unidadesAtivas.filter((u) => ficha.portal?.includes(u.id)).map((u) => u.nome).join(' · ') || 'Sem unidades habilitadas' : 'Carregando disponibilidade…'}</p>
-                    <p>{gerarTodosSlotsProfessor(professor).length} turno(s) · {ficha?.acesso && professor.ativo ? 'Acesso da equipe ativo' : 'Acesso da equipe indisponível'}</p>
-                </div>
-            </header>
+                    <div className={css.divisoria + ' text-sm sm:border-l sm:pl-5'}>
+                        <h2 className="font-bold">Portal do Aluno</h2>
+                        <p className={css.secundario}>{ficha ? unidadesAtivas.filter((u) => ficha.portal?.includes(u.id)).map((u) => u.nome).join(' · ') || 'Sem unidades habilitadas' : 'Carregando disponibilidade…'}</p>
+                        <p className={css.secundario}>{gerarTodosSlotsProfessor(professor).length} turno(s) · {ficha?.acesso && professor.ativo ? 'Acesso da equipe ativo' : 'Acesso da equipe indisponível'}</p>
+                    </div>
+                </header>
+            </div>
             {consulta?.id === id && consulta.erro && <p role="alert">{consulta.erro} <button type="button" className={css.botao}
                 onClick={() => setAtualizacao((v) => v + 1)}>Tentar novamente</button></p>}
             {mensagem && <p role="status">{mensagem.texto}</p>}
@@ -631,21 +632,21 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 <motion.div key={secao ?? 'inicio'} initial={{ opacity: reduz ? 1 : 0, y: reduz ? 0 : 5 }}
                     animate={{ opacity: 1, y: 0 }} exit={{ opacity: reduz ? 1 : 0 }} transition={{ duration: reduz ? 0 : 0.2 }}>
                     {!secao && <>
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                             {([
                                 ['perfil', 'Perfil', 'Dados pessoais, unidades e matérias', User],
                                 ['portal', 'Portal do Aluno', 'Unidades, séries e horários no portal', Globe],
                                 ['valores', 'Valores', 'Repasse por matéria, duração e grupo', Wallet],
                             ] as const).filter(([chave]) => !somenteUnidades || chave === 'perfil').map(([chave, titulo, texto, Icone]) => <Link key={String(chave)}
                                 href={perfil + '?secao=' + String(chave)} className={superficie + interacao + ' grid gap-2'}>
-                                <span className="flex justify-between text-sky-600 dark:text-sky-300"><Icone size={20} /><ArrowUpRight size={16} /></span>
-                                <strong>{somenteUnidades ? 'Unidades' : titulo}</strong><span className="text-sm opacity-80">{somenteUnidades ? 'Editar unidades no Mapa do Dia' : texto}</span>
+                                <span className={css.acento + ' flex justify-between'}><Icone size={20} /><ArrowUpRight size={16} /></span>
+                                <strong>{somenteUnidades ? 'Unidades' : titulo}</strong><span className={css.secundario + ' text-sm'}>{somenteUnidades ? 'Editar unidades no Mapa do Dia' : texto}</span>
                             </Link>)}
                             {!somenteUnidades && <button type="button" disabled={!ficha} className={superficie + interacao + ' grid gap-2 text-left disabled:opacity-60'}
                                 onClick={() => { setConfirmar(false); setErroSituacao(''); modalSituacao.current?.showModal(); }}>
-                                <span className="flex justify-between text-sky-600 dark:text-sky-300"><UserX size={20} /><ArrowUpRight size={16} /></span>
+                                <span className={css.acento + ' flex justify-between'}><UserX size={20} /><ArrowUpRight size={16} /></span>
                                 <strong>{professor.ativo ? 'Inativar' : 'Reativar'}</strong>
-                                <span className="text-sm opacity-80">Inativar ou reativar professor</span>
+                                <span className={css.secundario + ' text-sm'}>Inativar ou reativar professor</span>
                             </button>}
                         </div>
                         <Link href={perfil + '?secao=vinculos'} className={css.voltar + ' mt-4 inline-flex'}>Vínculos e agendamentos <ArrowRight size={14} /></Link>
@@ -653,11 +654,11 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                     {vinculos && <VinculosProfessor registros={registros} agendamentos={agendamentos} unidades={unidades} />}
                     {(secao === 'perfil' || (!somenteUnidades && secao === 'portal')) && ficha && <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_10rem]">
                         <section className={superficie}>
-                            <h2 className="mb-4 text-lg font-bold text-sky-700 dark:text-sky-300">{secao === 'perfil' ? 'Editar perfil' : 'Portal do Aluno'}</h2>
+                            <h2 className="mb-4 text-lg font-bold">{secao === 'perfil' ? 'Editar perfil' : 'Portal do Aluno'}</h2>
                             <FormularioProfessor key={professor.id + ':' + secao + ':' + versaoForm} professor={professor}
                                 ficha={ficha} secao={secao} somenteUnidades={somenteUnidades} catalogo={professores.flatMap((p) => p.materias ?? [])}
                                 unidades={unidades.filter((u) => u.ativa !== false || professor.unidades_ids.includes(u.id))}
-                                escuro={escuro} classes={classes} formId="editar-professor" pendente={pendente} setPendente={setPendente}
+                                escuro={escuro} formId="editar-professor" pendente={pendente} setPendente={setPendente}
                                 aoSalvar={async (dados) => {
                                     const ordenados = [...registros].sort((a,b) => a.id - b.id);
                                     const mantidos = new Map<number, number>();
@@ -673,9 +674,9 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                                 }} />
                         </section>
                         <aside className="grid content-start gap-3">
-                            <Link href={perfil} className={superficie + interacao + ' grid gap-2'}><ArrowLeft size={20} /> <strong>VOLTAR</strong></Link>
+                            <Link href={perfil} className={superficie + interacao + ' grid gap-2'}><ArrowLeft className={css.acento} size={20} /> <strong>VOLTAR</strong></Link>
                             <button type="submit" form="editar-professor" disabled={pendente}
-                                className={superficie + interacao + ' grid gap-2 text-left text-sky-700 dark:text-sky-300'}><Check size={20} />
+                                className={superficie + interacao + ' grid gap-2 text-left'}><Check className={css.acento} size={20} />
                                 <strong>{pendente ? 'SALVANDO…' : 'SALVAR'}</strong></button>
                         </aside>
                     </div>}
@@ -696,12 +697,12 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                                     }}>
                                     <span className="flex items-center justify-between gap-2">
                                         <strong>{materia} {modalidade}</strong>
-                                        <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Ativo</span>
+                                        <span className={css.status} data-ativo="true">Ativo</span>
                                     </span>
-                                    <span className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
-                                        <span className="rounded-full bg-sky-50 px-2 py-1 dark:bg-sky-950">Qualquer colégio</span>
+                                    <span className={css.bloco + ' flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm'}>
+                                        <span className={css.etiqueta + ' rounded-full px-2 py-1'}>Qualquer colégio</span>
                                         <span className="text-right">{moeda.format(valor / 100)} / sessão
-                                            <small className="block opacity-75">{personalizado == null ? 'Valor padrão' : 'Valor personalizado'}</small>
+                                            <small className={css.secundario + ' block'}>{personalizado == null ? 'Valor padrão' : 'Valor personalizado'}</small>
                                         </span>
                                     </span>
                                 </button>;
@@ -715,13 +716,13 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 {tarifa && <motion.form className="grid gap-4 p-5" key={tarifa.materia + tarifa.modalidade}
                     initial={{ opacity: reduz ? 1 : 0, scale: reduz ? 1 : 0.96 }} animate={{ opacity: 1, scale: 1 }}
                     onSubmit={(e) => { e.preventDefault(); void salvarTarifa(); }}>
-                    <header className="flex items-center gap-2"><Pencil size={18} className="text-sky-600" />
+                    <header className="flex items-center gap-2"><Pencil size={18} className={css.acento} />
                         <h2 id="titulo-editar-valor" className="font-bold">Editar valor</h2></header>
-                    <p className="text-sm">{tarifa.materia} {tarifa.modalidade}</p>
-                    <label className="grid gap-1 text-sm">Matéria<input readOnly className={classes.clsInput + ' rounded-lg border p-2'} value={tarifa.materia + ' ' + tarifa.modalidade} /></label>
-                    <label className="grid gap-1 text-sm">Colégio<input readOnly className={classes.clsInput + ' rounded-lg border p-2'} value="Qualquer Colégio" /></label>
+                    <p className={css.secundario + ' text-sm'}>{tarifa.materia} {tarifa.modalidade}</p>
+                    <label className="grid gap-1 text-sm">Matéria<input readOnly className={css.controle + ' rounded-lg p-2'} value={tarifa.materia + ' ' + tarifa.modalidade} /></label>
+                    <label className="grid gap-1 text-sm">Colégio<input readOnly className={css.controle + ' rounded-lg p-2'} value="Qualquer Colégio" /></label>
                     <label className="grid gap-1 text-sm">Valor por sessão (R$)<input inputMode="decimal" required disabled={pendente}
-                        className={classes.clsInput + ' rounded-lg border p-2'} value={tarifa.valor}
+                        className={css.controle + ' rounded-lg p-2'} value={tarifa.valor}
                         onChange={(e) => setTarifa({ ...tarifa, valor: e.target.value })} /></label>
                     {erroTarifa && <p role="alert">{erroTarifa}</p>}
                     <button type="submit" className={css.botao + ' r4-acao'} disabled={pendente}>SALVAR</button>
@@ -732,14 +733,14 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
             <dialog ref={modalSituacao} aria-labelledby="professor-situacao-titulo" onCancel={(e) => { if (pendente) e.preventDefault(); }}
                 className={css.modal + ' !max-w-md !overflow-y-auto !rounded-2xl shadow-2xl backdrop:backdrop-blur-sm motion-safe:transition motion-safe:starting:scale-95 motion-safe:starting:opacity-0'}>
                 <div className="grid gap-4 p-5">
-                    <header className="flex items-center gap-2"><UserX size={20} className="text-sky-600 dark:text-sky-300" />
+                    <header className="flex items-center gap-2"><UserX size={20} className={css.acento} />
                         <h2 id="professor-situacao-titulo" className="flex-1 font-bold">{professor.ativo ? 'Desativar professor' : 'Reativar professor'}</h2>
                         <button type="button" disabled={pendente} aria-label="Fechar" onClick={() => modalSituacao.current?.close()}><X size={20} /></button>
                     </header>
                     <div className="grid justify-items-center gap-2 text-center">
                         <AvatarFicha nome={professor.nome} foto={ficha?.perfil.foto || ficha?.foto_url} />
-                        <strong>{professor.nome}</strong><span className="text-sm">{ficha?.email || professor.unidades_nomes.join(' · ')}</span>
-                        {professor.ativo && <p className="font-medium text-rose-600 dark:text-rose-400">
+                        <strong>{professor.nome}</strong><span className={css.secundario + ' text-sm'}>{ficha?.email || professor.unidades_nomes.join(' · ')}</span>
+                        {professor.ativo && <p className={css.aviso + ' font-medium'}>
                             O professor irá perder acesso ao sistema, não aparecerá mais na agenda e terá <strong>seus {ficha?.futuras} agendamentos futuros excluídos.</strong>
                         </p>}
                         {professor.ativo && <label className="flex gap-2"><input type="checkbox" checked={confirmar} disabled={pendente}
@@ -747,7 +748,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                     </div>
                     {erroSituacao && <p role="alert">{erroSituacao}</p>}
                     <button type="button" disabled={pendente || (professor.ativo && !confirmar)} onClick={() => void alternar(professor)}
-                        className={css.botao + interacao + (professor.ativo ? ' !bg-rose-600 !text-white disabled:!bg-slate-300 disabled:!text-slate-700' : ' r4-acao')}>
+                        className={css.botao + interacao + (professor.ativo ? ' ' + css.perigo : ' r4-acao')}>
                         {pendente ? 'SALVANDO…' : professor.ativo ? 'CONFIRMAR INATIVAÇÃO' : 'CONFIRMAR REATIVAÇÃO'}
                     </button>
                     <button type="button" className={css.botao + ' r4-acao'} disabled={pendente} onClick={() => modalSituacao.current?.close()}>CANCELAR</button>
@@ -756,7 +757,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         </>}
     </div>;
 
-    return <section className="grid gap-4" {...layout?.item('lista', 'colunas', 'Lista de professores')}>
+    return <section className={css.tema + ' grid gap-4'} {...layout?.item('lista', 'colunas', 'Lista de professores')}>
         <header className={css.painel + ' ' + css.toolbar} {...layout?.item("professores_filtros", "listagem_professores", "Filtros e ações")}>
             <h2 className="font-bold">{t('Professores Cadastrados (')}{filtrados.length})</h2>
             <div className={css.filtros}>
@@ -784,7 +785,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 <h2 id="novo-professor-titulo" className="font-bold">Novo Professor</h2>
                 <button type="button" className={css.botao} aria-label="Fechar" onClick={fecharModal} disabled={pendente}><X size={17} /></button>
             </div>
-            <div className={css.corpoModal}>{novo && <FormularioProfessor unidades={unidadesAtivas} escuro={escuro} classes={classes}
+            <div className={css.corpoModal}>{novo && <FormularioProfessor unidades={unidadesAtivas} escuro={escuro}
                 formId="novo-professor" pendente={pendente} setPendente={setPendente}
                 aoSalvar={async () => { await onRecarregarDadosAction(); fecharModal(); }} />}</div>
             <footer className={css.acoesModal}>

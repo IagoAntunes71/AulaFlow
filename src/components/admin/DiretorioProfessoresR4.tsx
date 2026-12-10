@@ -10,7 +10,9 @@ import { filtrarMateriasVisiveis } from '@/lib/cliente-helpers';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { obterIniciais, type ProfessorAdmin, type TemaClasses } from './types';
 
-export default function DiretorioProfessoresR4({ professores, classes }: {
+import css from './AbaProfessores.module.css';
+
+export default function DiretorioProfessoresR4({ professores }: {
     professores: ProfessorAdmin[];
     classes: TemaClasses;
 }) {
@@ -29,23 +31,23 @@ export default function DiretorioProfessoresR4({ professores, classes }: {
     }
     const visiveis = [...perfis.entries()].filter(([, p]) =>
         normalizar([p.nome, ...p.unidades.values(), ...p.materias].join(' ')).includes(termo));
-    return <section className="space-y-4">
-        <label className={`flex items-center gap-2 p-3 rounded-xl border ${classes.clsInput}`}>
+    return <section className={css.tema + ' space-y-4'}>
+        <label className={`flex items-center gap-2 p-3 rounded-xl border ${css.controle}`}>
             <Search size={16} />
             <input className="w-full bg-transparent" type="search" value={busca}
                 onChange={(e) => setBusca(e.target.value)} aria-label={textoR4("Buscar professor")} placeholder={textoR4("Buscar por professor, matéria ou unidade")} />
         </label>
-        {!visiveis.length && <p className={classes.clsSubtexto}>{textoR4("Nenhum professor encontrado.")}</p>}
+        {!visiveis.length && <p className={css.secundario}>{textoR4("Nenhum professor encontrado.")}</p>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {visiveis.map(([chave, perfil]) => <article key={chave} className={`border rounded-xl p-4 space-y-3 ${classes.clsCard}`}>
+            {visiveis.map(([chave, perfil]) => <article key={chave} className={`p-4 space-y-3 ${css.superficie}`}>
                 <div className="flex items-center gap-3">
-                    <span className="w-9 h-9 grid place-items-center rounded-lg r4-acao font-bold">{obterIniciais(perfil.nome)}</span>
+                    <span className={css.avatar}>{obterIniciais(perfil.nome)}</span>
                     <h2 className="font-bold">{perfil.nome}</h2>
                 </div>
-                <p className={`text-sm ${classes.clsSubtexto}`}>{[...perfil.materias].join(' · ')}</p>
+                <p className={`text-sm ${css.secundario}`}>{[...perfil.materias].join(' · ')}</p>
                 <div className="flex gap-2 flex-wrap">{[...perfil.unidades].map(([id, nome]) =>
                     <Link key={id} href={enderecoMapa(hoje, id)} target="_blank" rel="noopener"
-                        className={`inline-flex gap-1 items-center text-xs rounded-lg border px-2 py-1.5 ${classes.clsSubCard}`}>
+                        className={`inline-flex gap-1 items-center text-xs rounded-lg border px-2 py-1.5 ${css.bloco}`}>
                         <CalendarDays size={13} /> {nome}
                     </Link>)}</div>
             </article>)}
