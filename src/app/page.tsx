@@ -1,4 +1,5 @@
 'use client';
+import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { motion, useReducedMotion } from 'motion/react';
 import { RegrasInicio, NumeroInicio, molaInicio } from '@/components/portal/InicioMotion';
 
@@ -61,6 +62,14 @@ interface DataLiberada {
   data: string;
   data_formatada: string;
 }
+
+const rotulosAbasPortal: Record<AbaPortal, string> = {
+  inicio: 'Portal do Aluno',
+  agenda: 'Minha Agenda',
+  carteira: 'Carteira do Aluno',
+  feedbacks: 'Feedbacks do Aluno',
+  perfil: 'Perfil do Aluno',
+};
 
 interface ProfessorDisponivel {
   presencial?: boolean;
@@ -182,6 +191,7 @@ export default function PaginaAgendamentoReforco() {
 
   const [alunos, setAlunos] = useState<AlunoCadastrado[]>([]);
   const [abaPortal, setAbaPortal] = useState<AbaPortal>('inicio');
+  useTituloAbaR4(telefoneConfirmado ? rotulosAbasPortal[abaPortal] : 'Portal do Aluno');
   const [perfilTela, setPerfilTela] = useState<'menu' | 'dados' | 'filhos' | 'avisos' | 'regras'>('menu');
   const [seletorFilhosAberto, setSeletorFilhosAberto] = useState(false);
   const [agendaAluno, setAgendaAluno] = useState(0);

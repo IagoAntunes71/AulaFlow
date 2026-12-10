@@ -1,4 +1,5 @@
 'use client';
+import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import TopbarAdminR4 from './TopbarAdminR4';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import NotificacoesEquipeR4, { desativarPushEquipe } from '@/components/pwa/NotificacoesEquipeR4';
@@ -156,6 +157,7 @@ export default function PainelAdmin({
     });
     const aba = podeAcessarModulo(perfilAtual.role, pagina) ? pagina : 'inicio';
     const inicio = aba === 'inicio';
+    useTituloAbaR4(inicio ? (autenticado ? 'Painel' : 'Acesso da Equipe') : undefined);
     const mapa = aba === 'mapa';
     const sidebarRecolhida = preferenciaSidebar?.aba === aba ? preferenciaSidebar.recolhida : !inicio;
     if (preferenciaSidebar && preferenciaSidebar.aba !== aba) setPreferenciaSidebar(undefined);

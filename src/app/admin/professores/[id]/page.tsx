@@ -2,6 +2,10 @@ import { notFound, redirect } from 'next/navigation';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import PainelAdmin from '@/components/admin/PainelAdmin';
 
+import { tituloAbaR4 } from '@/lib/titulos-abas-r4';
+
+export const metadata = { title: tituloAbaR4('Perfil de professor') };
+
 export const dynamic = 'force-dynamic';
 
 export default async function PaginaProfessor({ params }: { params: Promise<{ id: string }> }) {

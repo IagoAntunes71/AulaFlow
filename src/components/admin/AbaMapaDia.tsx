@@ -1,4 +1,5 @@
 'use client';
+import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import type { CSSProperties } from 'react';
 import SeletorStatusAulaR4, { STATUS_USADOS_MAPA } from './SeletorStatusAulaR4';
@@ -290,6 +291,8 @@ export default function AbaMapaDia({
     const unidadeBase = unidades.find((unidade) => unidade.id === unidadeId)?.unidade_presencial_id || unidadeId;
     const unidadeIdAtiva = todasUnidades ? 0 : unidadesFiltro.find((unidade) => unidade.id === unidadeBase)?.id || unidadesFiltro[0]?.id || 0;
     const unidadeEndereco = todasUnidades ? 'todas' : unidadeIdAtiva;
+    const nomeUnidadeAba = unidadesFiltro.find((unidade) => unidade.id === unidadeIdAtiva)?.nome;
+    useTituloAbaR4(nomeUnidadeAba ? 'Mapa do Dia · ' + nomeUnidadeAba : 'Mapa do Dia');
 
     useEffect(() => {
         function voltarNoMapa() { setDatasPorProfessor({}); }

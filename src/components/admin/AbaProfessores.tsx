@@ -1,4 +1,5 @@
 'use client';
+import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
@@ -583,6 +584,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 (valor ?? '').replace(/\D/g, '').includes(termoNumerico)))));
     const registro = professores.find((p) => p.id === id);
     const professor = registro && grupos.find((p) => chaveProfessor(p) === chaveProfessor(registro));
+    useTituloAbaR4(id ? professor?.nome || 'Perfil de professor' : 'Professores');
     const registros = professor ? professores.filter((p) => chaveProfessor(p) === chaveProfessor(professor)) : [];
     const perfil = rota + '/' + id;
     const [versaoForm, setVersaoForm] = useState(0);

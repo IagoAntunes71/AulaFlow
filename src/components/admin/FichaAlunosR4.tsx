@@ -1,4 +1,5 @@
 'use client';
+import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { materiaAposentada } from '@/lib/materia-aula';
 
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
@@ -712,6 +713,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
     const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: EventoFicha[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
     const alunos = base?.dados?.alunos || [];
     const aluno = dados?.dados?.aluno;
+    useTituloAbaR4(id ? (aluno?.id === id ? aluno.nome_aluno : 'Perfil de aluno') : modo === 'alunos' ? 'Alunos' : 'Contas do Portal');
     const atualizar = () => { setRevisao((r) => r + 1); void atualizarPainel(); };
     const erro = base?.erro || dados?.erro;
     const aposExcluir = () => { router.replace(caminho()); setModo('alunos'); atualizar(); };
