@@ -11,7 +11,7 @@ import { ArrowLeft, Bell, BookOpen, Building2, Calendar, ChevronRight, Clock3, G
 import type { RoleSistema } from '@/lib/admin-auth';
 import { LISTA_STATUS_AULA_R4, normalizarStatusAulaR4 } from '@/lib/agenda-status-r4';
 import { filtrarMateriasVisiveis, formatarTelefone } from '@/lib/cliente-helpers';
-import { materiaBase, materiasBase, rotuloMateriaAula } from '@/lib/materia-aula';
+import { materiaAposentada, materiaBase, materiasBase, rotuloMateriaAula } from '@/lib/materia-aula';
 import { horaParaMinutos } from '@/lib/horarios-reforco';
 import { formatarDataBR, obterIniciais, type AgendamentoAdmin, type AlunoAdmin, type ProfessorAdmin, type UnidadeAdmin } from './types';
 import { lerEvolucao, montarEvolucao, TOPICOS_EVOLUCAO } from '@/lib/evolucao-modelo';
@@ -522,6 +522,7 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
                         <label className={css.seletorAgenda}><span><BookOpen size={16} /> {textoR4("Matéria")}</span><select className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" required value={form.materia}
                             onChange={(e) => setForm({ ...form, materia: e.target.value })}>
                             <option value="" disabled>Selecione a matéria</option>
+                            {materiaAposentada(form.materia) && <option value={form.materia} disabled>Matéria histórica (mantida)</option>}
                             {materias.map((materia) => <option key={materia} value={materia}>{materia}</option>)}
                         </select></label>
                         <label className={css.seletorAgenda}><span><Building2 size={16} /> {textoR4("Unidade")}</span><select className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" required value={form.unidade_id} onChange={(e) =>

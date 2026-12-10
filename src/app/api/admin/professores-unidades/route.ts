@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, connection } from 'next/server';
+import { materiaAposentada } from '@/lib/materia-aula';
 import { sql } from '@/lib/db';
 import { verificarAdminAutenticado } from '@/lib/admin-auth';
 
@@ -8,6 +9,7 @@ interface ProfessorDbRow {
     grupo_professor: string | null;
     unidade_id: number;
     materias: string[] | null;
+    unidades_portal_r4: number[] | null;
     materias_series: Record<string, string[]> | null;
     manha_ativo: boolean | null;
     manha_inicio: string | null;
@@ -73,7 +75,7 @@ async function carregarDadosAgrupados() {
                 grupo_professor: r.grupo_professor,
                 nome: r.nome,
                 unidades_ids: [r.unidade_id],
-                materias: Array.isArray(r.materias) ? r.materias : [],
+                materias: (r.materias ?? []).filter((materia) => !materiaAposentada(materia)),
                 hora_inicio: r.hora_inicio || '14:10',
                 hora_fim: r.hora_fim || '20:50',
                 ativo: r.ativo,
@@ -167,6 +169,7 @@ export async function POST(req: NextRequest) {
                             unidade_id,
                             materias,
                             materias_series,
+                            unidades_portal_r4,
                             manha_ativo,
                             to_char(manha_inicio, 'HH24:MI') AS manha_inicio,
                             to_char(manha_fim, 'HH24:MI') AS manha_fim,
@@ -186,6 +189,7 @@ export async function POST(req: NextRequest) {
                             unidade_id,
                             materias,
                             materias_series,
+                            unidades_portal_r4,
                             manha_ativo,
                             to_char(manha_inicio, 'HH24:MI') AS manha_inicio,
                             to_char(manha_fim, 'HH24:MI') AS manha_fim,
@@ -201,7 +205,7 @@ export async function POST(req: NextRequest) {
             const modelo = baseRows[0];
             const materiasModelo =
                 Array.isArray(modelo.materias) && modelo.materias.length > 0
-                    ? modelo.materias
+                    ? modelo.materias.filter((materia) => !materiaAposentada(materia))
                     : ['Reforço Geral'];
             const materiasSeriesJson = JSON.stringify(modelo.materias_series || {});
             const manhaAtivo = Boolean(modelo.manha_ativo);
@@ -245,6 +249,10 @@ export async function POST(req: NextRequest) {
                     WHERE professor_id = ANY(${idsParaExcluir}::int[])
                 `;
                 await sql`
+                    UPDATE admins_sistema SET professor_id = ${idSobrevivente}
+                    WHERE role = 'professor' AND professor_id = ANY(${idsParaExcluir}::int[])
+                `;
+                await sql`
                     DELETE FROM professores
                     WHERE id = ANY(${idsParaExcluir}::int[])
                 `;
@@ -278,7 +286,7 @@ export async function POST(req: NextRequest) {
                         manha_fim,
                         hora_inicio,
                         hora_fim,
-                        ativo
+                        ativo, unidades_portal_r4, portal_disponivel
                     )
                     VALUES (
                         ${modelo.nome},
@@ -291,7 +299,8 @@ export async function POST(req: NextRequest) {
                         ${manhaAtivo ? manhaFim : null}::time,
                         ${horaInicio}::time,
                         ${horaFim}::time,
-                        ${modelo.ativo}
+                        ${modelo.ativo}, ${modelo.unidades_portal_r4}::int[],
+                        ${modelo.unidades_portal_r4?.includes(novaUnidadeId) ?? true}
                     )
                 `;
             }

@@ -377,11 +377,20 @@ export default function AbaMapaDia({
             return principal ? [principal] : [];
         }
         const termo = normalizarTextoComparacao(busca);
-        return professores.filter((p) => p.ativo &&
-            (unidadeIdAtiva ? (p.unidade_id === unidadeIdAtiva || unidades.some((u) => u.id === p.unidade_id && u.unidade_presencial_id === unidadeIdAtiva)) : unidades.some((u) => u.ativa && u.id === p.unidade_id)) &&
-            (!termo || [p.nome, ...filtrarMateriasVisiveis(p.materias)]
-                .some((texto) => normalizarTextoComparacao(texto).includes(termo))));
-    }, [ehProfessor, podeVerOutrasAgendas, professorTravadoId, professores, unidadeIdAtiva, unidades, busca]);
+        const naUnidade = professores.filter((p) => p.ativo &&
+            (unidadeIdAtiva ? (p.unidade_id === unidadeIdAtiva || unidades.some((u) => u.id === p.unidade_id && u.unidade_presencial_id === unidadeIdAtiva)) : unidades.some((u) => u.ativa && u.id === p.unidade_id)));
+        if (unidadeIdAtiva) {
+            for (const aula of agendamentos) {
+                const unidade = unidades.find((u) => u.id === aula.unidade_id);
+                if ((unidade?.unidade_presencial_id ?? aula.unidade_id) !== unidadeIdAtiva ||
+                    naUnidade.some((p) => correspondeProfessor(aula, p))) continue;
+                const professorDaAula = professores.find((p) => p.ativo && p.id === aula.professor_id);
+                if (professorDaAula) naUnidade.push(professorDaAula);
+            }
+        }
+        return naUnidade.filter((p) => !termo || [p.nome, ...filtrarMateriasVisiveis(p.materias)]
+            .some((texto) => normalizarTextoComparacao(texto).includes(termo)));
+    }, [ehProfessor, podeVerOutrasAgendas, professorTravadoId, professores, unidadeIdAtiva, unidades, busca, agendamentos]);
 
     const professorSemana = professoresVisiveis.find((p) => p.id === professorSemanaId) ||
         professoresVisiveis[0];

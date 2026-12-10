@@ -127,6 +127,18 @@ export async function POST(req: NextRequest) {
             );
         }
 
+        if (role === 'professor') {
+            const [pendente] = await sql`UPDATE admins_sistema conta
+                SET nome = ${nome}, senha_hash = ${hashSenhaAdmin(senha)}, foto_url = ${fotoUrl}, ativo = true
+                FROM professores vinculado, professores escolhido
+                WHERE conta.role = 'professor' AND NOT conta.ativo AND conta.senha_hash = ''
+                    AND lower(trim(conta.email)) = ${email}
+                    AND vinculado.id = conta.professor_id AND escolhido.id = ${professorId}
+                    AND (vinculado.id = escolhido.id OR nullif(trim(vinculado.grupo_professor), '') = nullif(trim(escolhido.grupo_professor), ''))
+                RETURNING conta.id, conta.nome, conta.email, conta.foto_url, conta.role, conta.professor_id, conta.ativo`;
+            if (pendente) return NextResponse.json({ sucesso: true, perfil: pendente, mensagem: 'Acesso do professor ativado.' });
+        }
+
         const existentes = (await sql`
       SELECT id FROM admins_sistema WHERE lower(trim(email)) = ${email} LIMIT 1
     `) as { id: number }[];

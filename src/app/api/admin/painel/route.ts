@@ -3,6 +3,7 @@ import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { NextRequest, NextResponse } from 'next/server';
 import { garantirHistoricoAgendamento } from '@/lib/agendamento-historico';
+import { materiaAposentada } from '@/lib/materia-aula';
 import { sql } from '@/lib/db';
 import { garantirTabelaAdmins, lerSessaoAdmin } from '@/lib/admin-auth';
 import { obterModoChaveMestra } from '@/app/api/admin/configuracoes/route';
@@ -332,7 +333,7 @@ export async function GET(req: NextRequest) {
                 aberto: statusChaveMestra.aberto,
             } : undefined,
             unidades,
-            professores,
+            professores: professores.map((p) => ({ ...p, materias: (p.materias ?? []).filter((m: string) => !materiaAposentada(m)) })),
             responsaveis: listaResponsaveis,
             alunos: listaAlunos,
             datasLiberadas,

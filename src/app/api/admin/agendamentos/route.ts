@@ -650,7 +650,8 @@ export async function PATCH(req: NextRequest) {
             }
             const [destino] = await sql`
                 SELECT p.id, p.grupo_professor, p.materias FROM professores p JOIN unidades u ON u.id = ${unidade}
-                WHERE p.id = ${professor} AND p.unidade_id IN (u.id, u.unidade_presencial_id)
+                WHERE p.id = ${professor} AND (p.unidade_id IN (u.id, u.unidade_presencial_id)
+                    OR (p.id = ${aula.professor_id} AND u.id = ${aula.unidade_id}))
                 AND ((p.ativo AND u.ativa) OR (p.id = ${aula.professor_id} AND u.id = ${aula.unidade_id}))
             `;
             if (!destino) return erro('Escolha um professor vinculado à unidade selecionada.', 400);

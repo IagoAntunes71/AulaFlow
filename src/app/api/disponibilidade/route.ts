@@ -16,6 +16,8 @@ import {
 } from '@/lib/cliente-helpers';
 
 interface ProfessorRow {
+    presencial: boolean;
+    online: boolean;
     id: number;
     nome: string;
     grupo_professor: string | null;
@@ -138,11 +140,13 @@ export async function GET(req: NextRequest) {
         }
 
         const professoresRaw = (await sql`
-      SELECT
+      SELECT DISTINCT ON (coalesce(nullif(trim(grupo_professor), ''), 'id:' || id::text))
         id,
         nome,
         grupo_professor,
-        unidade_id,
+        ${unidadeIdAtiva}::int AS unidade_id,
+        bool_or(unidade_id = ${unidadeIdAtiva}) OVER grupo AS presencial,
+        bool_or(unidade_presencial_id = ${unidadeIdAtiva} OR portal_legado) OVER grupo AS online,
         materias,
         COALESCE(materias_series, '{}'::jsonb) AS materias_series,
         COALESCE(manha_ativo, false) AS manha_ativo,
@@ -150,10 +154,11 @@ export async function GET(req: NextRequest) {
         to_char(manha_fim, 'HH24:MI') AS manha_fim,
         COALESCE(to_char(hora_inicio, 'HH24:MI'), '14:10') AS hora_inicio,
         COALESCE(to_char(hora_fim, 'HH24:MI'), '20:50') AS hora_fim
-      FROM professores
-      WHERE ativo = true AND portal_disponivel
-        AND unidade_id = ${unidadeIdAtiva}
-      ORDER BY nome ASC
+      FROM r4_professores_portal
+      WHERE ativo = true
+        AND (unidade_id = ${unidadeIdAtiva} OR unidade_presencial_id = ${unidadeIdAtiva})
+      WINDOW grupo AS (PARTITION BY coalesce(nullif(trim(grupo_professor), ''), 'id:' || id::text))
+      ORDER BY coalesce(nullif(trim(grupo_professor), ''), 'id:' || id::text), (unidade_id = ${unidadeIdAtiva}) DESC, id
     `) as ProfessorRow[];
 
         const bloqueiosDia = (await sql`
@@ -248,6 +253,7 @@ export async function GET(req: NextRequest) {
                 nome: prof.nome,
                 unidade_id: prof.unidade_id,
                 materias: prof.materiasValidas,
+                presencial: prof.presencial, online: prof.online === true,
                 todosSlots,
                 slotsDisponiveis: slotsDisponiveis.filter((slot) => dataAtiva !== agora.dataISO || horaParaMinutos(slot.inicio) > agora.minutosDoDia),
             };
@@ -263,7 +269,7 @@ export async function GET(req: NextRequest) {
                 unidades,
                 datas,
                 materias,
-                professores: professoresComHorarios,
+                professores: professoresComHorarios.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
             },
             { headers: { 'Cache-Control': 'no-store' } }
         );

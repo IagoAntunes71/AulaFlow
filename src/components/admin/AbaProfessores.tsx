@@ -5,7 +5,7 @@ import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { materiasBase } from '@/lib/materia-aula';
+import { materiaAposentada, materiasBase } from '@/lib/materia-aula';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { obterMetaStatusR4 } from '@/lib/agenda-status-r4';
@@ -59,7 +59,7 @@ function SeletorSeriesPorMateria({
     escuro: boolean;
 }) {
     const textoR4 = useTextoR4();
-    const listaMaterias = extrairListaMaterias(materiasTexto);
+    const listaMaterias = extrairListaMaterias(materiasTexto).filter((materia) => !materiaAposentada(materia));
     if (listaMaterias.length === 0) return null;
 
     function obterSeriesMateria(materia: string): string[] {
@@ -232,7 +232,7 @@ const modalidades = ['100', '100 X', '50', '50 X'] as const;
 type Modalidade = typeof modalidades[number];
 const valoresPadrao: Record<Modalidade, number> = { '100': 6000, '100 X': 4000, '50': 3000, '50 X': 2000 };
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-type PerfilFicha = { cpf?: string; nascimento?: string; endereco?: string; foto?: string };
+type PerfilFicha = { email?: string; cpf?: string; nascimento?: string; endereco?: string; foto?: string };
 type Ficha = {
     perfil: PerfilFicha; repasses: Record<string, Partial<Record<Modalidade, number>>>;
     portal: number[] | null; futuras: number; email?: string; telefone?: string;
@@ -308,7 +308,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
     const [dados, setDados] = useState<Rascunho>(() => ({
         nome: professor?.nome ?? '',
         portal_ids: ficha ? ficha.portal ?? [] : undefined,
-        perfil: ficha ? { cpf: ficha.cpf ?? '', nascimento: ficha.data_nascimento ?? '', ...ficha.perfil } : undefined,
+        perfil: ficha ? { email: ficha.email ?? '', cpf: ficha.cpf ?? '', nascimento: ficha.data_nascimento ?? '', ...ficha.perfil } : undefined,
         unidades_ids: professor?.unidades_ids ?? (unidades[0] ? [unidades[0].id] : []),
         materias: professor?.materias?.join(', ') ?? '', materias_series: professor?.materias_series ?? {},
         manha_ativo: Boolean(professor?.manha_ativo), manha_inicio: professor?.manha_inicio || '08:00',
@@ -322,7 +322,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
     async function salvar(e: FormEvent) {
         e.preventDefault();
         if (pendente) return;
-        if (!dados.nome.trim() || !dados.materias.trim() || !dados.unidades_ids.length) {
+        if (secao !== 'portal' && (!dados.nome.trim() || (!dados.materias.trim() && (!professor || professor.materias.length > 0)) || !dados.unidades_ids.length)) {
             setErro('Preencha nome e matérias e selecione pelo menos uma unidade.');
             return;
         }
@@ -330,7 +330,8 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
         setPendente(true);
         try {
             await gravarProfessor(professor ? 'PATCH' : 'POST', {
-                ...(somenteUnidades ? { acao: 'unidadesMapa', unidades_ids: dados.unidades_ids } : dados),
+                ...(somenteUnidades ? { acao: 'unidadesMapa', unidades_ids: dados.unidades_ids } :
+                    secao === 'portal' ? { ...dados, perfil: undefined, acao: 'configurarPortal' } : { ...dados, portal_ids: undefined }),
                 id: professor?.id, unidade_id: dados.unidades_ids[0],
             });
             await aoSalvar(dados);
@@ -365,6 +366,12 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
                     onChange={(e) => mudar('nome', e.target.value)} /></label>
                 <label className={linhaPerfil}>CPF<input className={input} inputMode="numeric" value={formatarCpf(dados.perfil?.cpf ?? '')}
                     onChange={(e) => mudar('perfil', { ...dados.perfil, cpf: e.target.value })} /></label>
+                <label className={linhaPerfil}>E-mail<input type="email" placeholder="professor@exemplo.com" className={input}
+                    value={dados.perfil?.email ?? ''} maxLength={254}
+                    onChange={(e) => mudar('perfil', { ...dados.perfil, email: e.target.value })} /></label>
+                {!ficha?.acesso && <p className={css.secundario + ' text-sm'}>
+                    Para liberar um novo acesso ao Portal do Professor, defina a senha em Gerenciar Perfis usando este e-mail.
+                </p>}
                 <label className={linhaPerfil}>Nascimento<input type="date" className={input} value={dados.perfil?.nascimento ?? ''}
                     onChange={(e) => mudar('perfil', { ...dados.perfil, nascimento: e.target.value })} /></label>
                 <label className={linhaPerfil}>Endereço<input className={input} maxLength={500} value={dados.perfil?.endereco ?? ''}
@@ -376,13 +383,12 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
             </div>}
             {mostrar('Unidades') && <div className={'grid gap-2 rounded-xl border p-3 ' + css.bloco}>
                 <strong className="text-sm">{secao === 'portal' ? 'Unidades no Portal do Aluno' : 'Unidades no Mapa do Dia'}</strong>
-                <div className="flex flex-wrap gap-2">{unidades.filter((unidade) =>
-                    secao !== 'portal' || dados.unidades_ids.includes(unidade.id)).map((unidade) => {
+                <div className="flex flex-wrap gap-2">{unidades.map((unidade) => {
                     const campoUnidades = secao === 'portal' ? 'portal_ids' : 'unidades_ids';
                     const ids = dados[campoUnidades] ?? [];
                     const marcada = ids.includes(unidade.id);
                     return <button type="button" key={unidade.id} aria-pressed={marcada}
-                        className={css.botao + (marcada ? ' r4-acao' : '')}
+                        className={css.botao + interacao + (marcada ? ' r4-acao' : '')}
                         onClick={() => mudar(campoUnidades, marcada
                             ? ids.filter((id) => id !== unidade.id) : [...ids, unidade.id])}>
                         {marcada && <Check size={14} />}{unidade.nome}
@@ -429,7 +435,7 @@ function FormularioProfessor({ professor, unidades, escuro, aoSalvar, formId, pe
 }
 
 function CartaoProfessor({ professor: p }: { professor: ProfessorAgrupadoLista }) {
-    const materias = p.materias ?? [];
+    const materias = (p.materias ?? []).filter((materia) => !materiaAposentada(materia));
     const turno = `Tarde/Noite: ${p.hora_inicio} às ${p.hora_fim} (${gerarTodosSlotsProfessor(p).length} turnos)`;
     return <Link href={rota + '/' + p.id} className={css.card}>
         <div className={css.identidade}>
@@ -620,6 +626,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                     </div>
                     <div className={css.divisoria + ' text-sm sm:border-l sm:pl-5'}>
                         <h2 className="font-bold">Portal do Aluno</h2>
+                        {ficha && <p className={css.secundario}>{unidadesAtivas.filter((u) => ficha.portal?.includes(u.id)).length} unidade(s) habilitada(s)</p>}
                         <p className={css.secundario}>{ficha ? unidadesAtivas.filter((u) => ficha.portal?.includes(u.id)).map((u) => u.nome).join(' · ') || 'Sem unidades habilitadas' : 'Carregando disponibilidade…'}</p>
                         <p className={css.secundario}>{gerarTodosSlotsProfessor(professor).length} turno(s) · {ficha?.acesso && professor.ativo ? 'Acesso da equipe ativo' : 'Acesso da equipe indisponível'}</p>
                     </div>
@@ -657,7 +664,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                             <h2 className="mb-4 text-lg font-bold">{secao === 'perfil' ? 'Editar perfil' : 'Portal do Aluno'}</h2>
                             <FormularioProfessor key={professor.id + ':' + secao + ':' + versaoForm} professor={professor}
                                 ficha={ficha} secao={secao} somenteUnidades={somenteUnidades} catalogo={professores.flatMap((p) => p.materias ?? [])}
-                                unidades={unidades.filter((u) => u.ativa !== false || professor.unidades_ids.includes(u.id))}
+                                unidades={unidades.filter((u) => u.ativa !== false || (secao !== 'portal' && professor.unidades_ids.includes(u.id)))}
                                 escuro={escuro} formId="editar-professor" pendente={pendente} setPendente={setPendente}
                                 aoSalvar={async (dados) => {
                                     const ordenados = [...registros].sort((a,b) => a.id - b.id);

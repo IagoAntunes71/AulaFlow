@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { filtrarMateriasVisiveis } from '@/lib/cliente-helpers';
 import { sql } from '@/lib/db';
 
 export async function GET() {
@@ -19,8 +20,7 @@ export async function GET() {
           to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
           to_char(hora_fim, 'HH24:MI') AS hora_fim,
           ativo
-        FROM professores
-        WHERE ativo = true AND portal_disponivel
+        FROM r4_professores_portal
         ORDER BY nome ASC
       `,
             sql`
@@ -38,7 +38,7 @@ export async function GET() {
 
         return NextResponse.json({
             unidades,
-            professores,
+            professores: professores.map((p) => ({ ...p, materias: filtrarMateriasVisiveis(p.materias) })),
             datasLiberadas,
         });
     } catch (error) {

@@ -209,10 +209,10 @@ export async function POST(req: NextRequest) {
         to_char(manha_fim, 'HH24:MI') AS manha_fim,
         COALESCE(to_char(hora_inicio, 'HH24:MI'), '14:10') AS hora_inicio,
         COALESCE(to_char(hora_fim, 'HH24:MI'), '20:50') AS hora_fim
-      FROM professores
+      FROM r4_professores_portal
       WHERE id = ${professorId}
-        AND unidade_id = ${unidadeId}
-        AND ativo = true AND portal_disponivel
+        AND (unidade_id = ${unidadeId} OR unidade_presencial_id = ${unidadeId})
+        AND ativo = true
         AND EXISTS (SELECT 1 FROM unidades u WHERE u.id = ${unidadeId} AND u.ativa)
       LIMIT 1
     `) as {
@@ -403,6 +403,12 @@ export async function POST(req: NextRequest) {
         const online = onlineDireto || body.modalidade === 'online';
         const unidadeAgendaId = online && !onlineDireto ? unidade.online_id : unidade.id;
         if (!unidadeAgendaId) return NextResponse.json({ error: 'A modalidade online está indisponível nesta unidade.' }, { status: 409 });
+        const [habilitado] = await sql`SELECT 1 FROM r4_professores_portal portal
+            WHERE (portal.id = ${prof.id} OR nullif(trim(portal.grupo_professor), '') = nullif(trim(${prof.grupo_professor}::text), ''))
+                AND (portal.unidade_id = ${unidadeAgendaId}
+                    OR (portal.portal_legado AND portal.unidade_id = ${unidade.id}))
+            LIMIT 1`;
+        if (!habilitado) return NextResponse.json({ error: 'O professor não atende nesta modalidade para esta unidade.' }, { status: 409 });
         const nomeUnidade = online && !onlineDireto ? unidade.online_nome! : unidade.nome;
         const telefoneAlternativo = String(body.whatsappAluno ?? '').trim();
         const telefoneLink = online ? normalizarTelefone(telefoneAlternativo || alunoTelefone) : null;

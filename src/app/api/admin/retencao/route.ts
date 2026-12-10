@@ -1,4 +1,5 @@
 import { lerSessaoAdmin } from '@/lib/admin-auth';
+import { filtrarMateriasVisiveis } from '@/lib/cliente-helpers';
 import { sql } from '@/lib/db';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { podeOperacao } from '@/lib/operacao-r4';
@@ -77,7 +78,7 @@ export async function GET(req: Request) {
                 UNION SELECT materia FROM agendamentos WHERE excluido_em IS NULL
             ) opcoes WHERE nullif(trim(nome),'') IS NOT NULL ORDER BY 1`,
         ]);
-        return json({ alunos, meses, inativados: inativacoes.total, materias: catalogo.map(item => item.nome) });
+        return json({ alunos, meses, inativados: inativacoes.total, materias: filtrarMateriasVisiveis(catalogo.map(item => item.nome)) });
     } catch {
         return json({ erro: 'Não foi possível carregar o painel de retenção.' }, 503);
     }

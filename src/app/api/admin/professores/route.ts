@@ -1,19 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { podeOperacao } from '@/lib/operacao-r4';
-import { materiaBase } from '@/lib/materia-aula';
+import { materiaAposentada, materiaBase } from '@/lib/materia-aula';
 import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { MapaMateriasSeries, SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 
 function normalizarMaterias(raw: unknown): string[] {
     if (Array.isArray(raw)) {
-        return raw.map((m) => String(m).trim()).filter(Boolean);
+        return raw.map((m) => String(m).trim()).filter((m) => m && !materiaAposentada(m));
     }
     return String(raw || '')
         .split(',')
         .map((m) => m.trim())
-        .filter(Boolean);
+        .filter((m) => m && !materiaAposentada(m));
 }
 
 function normalizarMateriasSeries(
@@ -73,18 +73,18 @@ export async function GET(req: NextRequest) {
     const grupo = grupoDaFicha(id);
     if (!admin) {
         const [ficha] = await sql`SELECT
-            (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel) AS portal
-            FROM professores WHERE id = ${id}`;
+            coalesce(p.unidades_portal_r4, (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel)) AS portal
+            FROM professores p WHERE id = ${id}`;
         return ficha ? NextResponse.json({ ...ficha, perfil: {}, repasses: {}, futuras: 0 }, { headers: { 'Cache-Control': 'private, no-store' } })
             : NextResponse.json({ error: 'Professor indisponível.' }, { status: 404 });
     }
     const [ficha] = await sql`
         SELECT p.ficha_r4 AS perfil, p.repasses_r4 AS repasses,
-            (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel) AS portal,
+            coalesce(p.unidades_portal_r4, (SELECT array_agg(unidade_id) FROM professores WHERE id IN (${grupo}) AND portal_disponivel)) AS portal,
             (SELECT count(*)::int FROM agendamentos WHERE professor_id IN (${grupo}) AND ${aulasFuturas}) AS futuras,
-            conta.email, conta.telefone, conta.cpf, conta.data_nascimento, conta.foto_url, conta.ativo AS acesso
+            conta.email, conta.telefone, conta.cpf, conta.data_nascimento, conta.foto_url, (conta.ativo AND conta.senha_hash <> '') AS acesso
         FROM professores p LEFT JOIN LATERAL (
-            SELECT email, telefone, cpf, data_nascimento::text, foto_url, ativo FROM admins_sistema
+            SELECT email, telefone, cpf, data_nascimento::text, foto_url, ativo, senha_hash FROM admins_sistema
             WHERE role = 'professor' AND professor_id IN (${grupo}) ORDER BY ativo DESC NULLS LAST, id LIMIT 1
         ) conta ON true WHERE p.id = ${id}`;
     return ficha ? NextResponse.json(ficha, { headers: { 'Cache-Control': 'private, no-store' } })
@@ -191,10 +191,10 @@ export async function PATCH(req: NextRequest) {
         }
 
         const refRows = (await sql`
-            SELECT id, nome, grupo_professor, ativo
+            SELECT id, nome, grupo_professor, ativo, materias
             FROM professores
             WHERE id = ${id}
-        `) as { id: number; nome: string; grupo_professor: string | null; ativo: boolean }[];
+        `) as { id: number; nome: string; grupo_professor: string | null; ativo: boolean; materias: string[] }[];
 
         if (refRows.length === 0) {
             return NextResponse.json(
@@ -208,10 +208,35 @@ export async function PATCH(req: NextRequest) {
             const [atual] = await sql`SELECT nome, materias, materias_series, manha_ativo,
                 to_char(manha_inicio, 'HH24:MI') AS manha_inicio, to_char(manha_fim, 'HH24:MI') AS manha_fim,
                 to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fim, 'HH24:MI') AS hora_fim
-                FROM professores WHERE id = ${id}`;
+                FROM professores p WHERE id = ${id}`;
             if (!atual) return NextResponse.json({ error: 'Professor indisponível.' }, { status: 404 });
             const unidadesIds = Array.isArray(body.unidades_ids) ? body.unidades_ids : [];
             body = { ...atual, unidades_ids: unidadesIds };
+        }
+
+        if (body.acao === 'configurarPortal') {
+            if (!Array.isArray(body.portal_ids) || body.portal_ids.some((uid: unknown) =>
+                typeof uid !== 'number' || !Number.isSafeInteger(uid) || uid < 1)) {
+                return NextResponse.json({ error: 'Confira as unidades do Portal do Aluno.' }, { status: 400 });
+            }
+            const portal = [...new Set<number>(body.portal_ids)];
+            const ativas = await sql`SELECT id FROM unidades WHERE ativa AND id = ANY(${portal}::int[])`;
+            if (ativas.length !== portal.length) {
+                return NextResponse.json({ error: 'Selecione apenas unidades ativas.' }, { status: 400 });
+            }
+            const grupo = grupoDaFicha(id);
+            const [atual] = await sql`SELECT materias FROM professores WHERE id = ${id}`;
+            const series = normalizarMateriasSeries(body.materias_series, normalizarMaterias(atual?.materias));
+            await sql`UPDATE professores SET unidades_portal_r4 = ${portal}::int[],
+                portal_disponivel = unidade_id = ANY(${portal}::int[]),
+                materias_series = ${JSON.stringify(series)}::jsonb,
+                manha_ativo = ${Boolean(body.manha_ativo)},
+                manha_inicio = ${body.manha_ativo ? String(body.manha_inicio || '08:00') : null}::time,
+                manha_fim = ${body.manha_ativo ? String(body.manha_fim || '11:20') : null}::time,
+                hora_inicio = ${String(body.hora_inicio || '14:10')}::time,
+                hora_fim = ${String(body.hora_fim || '20:50')}::time
+                WHERE id IN (${grupo})`;
+            return NextResponse.json({ sucesso: true });
         }
 
         if (body.acao === 'situacaoFicha') {
@@ -291,7 +316,7 @@ export async function PATCH(req: NextRequest) {
         const horaInicio = String(body?.hora_inicio || '14:10').trim();
         const horaFim = String(body?.hora_fim || '20:50').trim();
 
-        if (!nome || unidadesIds.length === 0 || materias.length === 0) {
+        if (!nome || unidadesIds.length === 0 || (materias.length === 0 && normalizarMaterias(ref.materias).length > 0)) {
             return NextResponse.json(
                 { error: 'Informe nome, unidade e ao menos uma matéria.' },
                 { status: 400 }
@@ -330,7 +355,7 @@ export async function PATCH(req: NextRequest) {
             }
         }
 
-        const [configuracao] = await sql`SELECT ficha_r4, repasses_r4 FROM professores WHERE id = ${id}`;
+        const [configuracao] = await sql`SELECT ficha_r4, repasses_r4, unidades_portal_r4 FROM professores WHERE id = ${id}`;
         const perfil = body.perfil && typeof body.perfil === 'object' ? {
             cpf: String(body.perfil.cpf ?? '').replace(/\D/g, '').slice(0, 11),
             nascimento: String(body.perfil.nascimento ?? '').slice(0, 10),
@@ -338,29 +363,45 @@ export async function PATCH(req: NextRequest) {
             foto: /^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(String(body.perfil.foto ?? ''))
                 && String(body.perfil.foto).length < 750000 ? String(body.perfil.foto) : '',
         } : configuracao.ficha_r4;
-        const portal = Array.isArray(body.portal_ids) ? body.portal_ids.map(Number).filter(Number.isSafeInteger) : null;
-        const unidadeNovaNoPortal = (unidade: number) => portal === null || portal.includes(unidade);
+        const email = typeof body.perfil?.email === 'string' ? body.perfil.email.trim().toLowerCase() : undefined;
+        if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+            return NextResponse.json({ error: 'Informe um e-mail válido.' }, { status: 400 });
+        }
+        const acessos = email !== undefined ? await sql`SELECT id, email FROM admins_sistema
+            WHERE role = 'professor' AND professor_id IN (${grupoDaFicha(id)})
+            ORDER BY ativo DESC NULLS LAST, id` : [];
+        const acesso = acessos[0];
+        if (email === '' && acesso) {
+            return NextResponse.json({ error: 'Informe o e-mail usado no acesso do professor.' }, { status: 400 });
+        }
+        if (email) {
+            const [duplicado] = await sql`SELECT id FROM admins_sistema
+                WHERE lower(trim(email)) = ${email} AND id IS DISTINCT FROM ${acesso?.id ?? null} LIMIT 1`;
+            if (duplicado) return NextResponse.json({ error: 'Este e-mail já está em uso.' }, { status: 409 });
+        }
+        const unidadesPortal = configuracao.unidades_portal_r4 as number[] | null;
+        const operacoes = [];
 
         const primeiroMantidoId = Array.from(mantidosPorUnidade.values())[0];
         const idSobrevivente = primeiroMantidoId || sobrasIds[0] || id;
 
         const idsParaExcluir = sobrasIds.filter((rowId) => rowId !== idSobrevivente);
         if (idsParaExcluir.length > 0) {
-            await sql`
+            operacoes.push(sql`
                 UPDATE agendamentos
                 SET professor_id = ${idSobrevivente}
                 WHERE professor_id = ANY(${idsParaExcluir}::int[])
-            `;
-            await sql`
+            `);
+            operacoes.push(sql`
                 DELETE FROM r4_bloqueios_agenda
                 WHERE professor_id = ANY(${idsParaExcluir}::int[])
-            `;
-            await sql`UPDATE admins_sistema SET professor_id = ${idSobrevivente}
-                WHERE professor_id = ANY(${idsParaExcluir}::int[]) AND role = 'professor'`;
-            await sql`
+            `);
+            operacoes.push(sql`UPDATE admins_sistema SET professor_id = ${idSobrevivente}
+                WHERE professor_id = ANY(${idsParaExcluir}::int[]) AND role = 'professor'`);
+            operacoes.push(sql`
                 DELETE FROM professores
                 WHERE id = ANY(${idsParaExcluir}::int[])
-            `;
+            `);
         }
 
         const unidadesFaltantes = unidadesIds.filter(
@@ -369,11 +410,11 @@ export async function PATCH(req: NextRequest) {
 
         if (!primeiroMantidoId && unidadesFaltantes.length > 0) {
             const primeiraNovaUnidade = unidadesFaltantes.shift()!;
-            await sql`
+            operacoes.push(sql`
                 UPDATE professores
                 SET unidade_id = ${primeiraNovaUnidade}
                 WHERE id = ${idSobrevivente}
-            `;
+            `);
         }
 
         // Atualiza dados gerais em todos os registros mantidos
@@ -382,7 +423,7 @@ export async function PATCH(req: NextRequest) {
             ...(primeiroMantidoId ? [] : [idSobrevivente]),
         ];
 
-        await sql`
+        operacoes.push(sql`
             UPDATE professores
             SET
                 nome = ${nome},
@@ -395,13 +436,13 @@ export async function PATCH(req: NextRequest) {
                 hora_inicio = ${horaInicio}::time,
                 hora_fim = ${horaFim}::time,
                 ficha_r4 = ${JSON.stringify(perfil)}::jsonb,
-                portal_disponivel = CASE WHEN ${portal === null} THEN portal_disponivel ELSE unidade_id = ANY(${portal ?? []}::int[]) END
+                portal_disponivel = CASE WHEN unidades_portal_r4 IS NULL THEN portal_disponivel ELSE unidade_id = ANY(unidades_portal_r4) END
             WHERE id = ANY(${idsMantidosFinais}::int[])
-        `;
+        `);
 
         // Insere eventuais unidades novas
         for (const novaUnidadeId of unidadesFaltantes) {
-            await sql`
+            operacoes.push(sql`
                 INSERT INTO professores (
                     nome,
                     grupo_professor,
@@ -413,7 +454,7 @@ export async function PATCH(req: NextRequest) {
                     manha_fim,
                     hora_inicio,
                     hora_fim,
-                    ativo, ficha_r4, repasses_r4, portal_disponivel
+                    ativo, ficha_r4, repasses_r4, portal_disponivel, unidades_portal_r4
                 )
                 VALUES (
                     ${nome},
@@ -427,13 +468,23 @@ export async function PATCH(req: NextRequest) {
                     ${horaInicio}::time,
                     ${horaFim}::time,
                     ${ref.ativo}, ${JSON.stringify(perfil)}::jsonb,
-                    ${JSON.stringify(configuracao.repasses_r4)}::jsonb, ${unidadeNovaNoPortal(novaUnidadeId)}
+                    ${JSON.stringify(configuracao.repasses_r4)}::jsonb, ${unidadesPortal === null || unidadesPortal.includes(novaUnidadeId)}, ${unidadesPortal}::int[]
                 )
-            `;
+            `);
         }
 
+        if (email && acesso) {
+            operacoes.push(sql`UPDATE admins_sistema SET email = ${email} WHERE id = ${acesso.id}`);
+        } else if (email) {
+            operacoes.push(sql`INSERT INTO admins_sistema (nome, email, senha_hash, role, professor_id, ativo)
+                VALUES (${nome}, ${email}, '', 'professor', ${idSobrevivente}, false)`);
+        }
+        await sql.transaction(operacoes);
         return NextResponse.json({ sucesso: true });
     } catch (error) {
+        if ((error as { code?: string }).code === '23505') {
+            return NextResponse.json({ error: 'Já existe um cadastro com estes dados. Confira o e-mail e as unidades.' }, { status: 409 });
+        }
         console.error('Erro ao editar professor:', error);
         return NextResponse.json(
             { error: 'Falha ao salvar alterações do professor.' },

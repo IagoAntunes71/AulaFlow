@@ -63,6 +63,8 @@ interface DataLiberada {
 }
 
 interface ProfessorDisponivel {
+  presencial?: boolean;
+  online?: boolean;
   id: number;
   nome: string;
   unidade_id: number;
@@ -1220,7 +1222,7 @@ export default function PaginaAgendamentoReforco() {
       consultaHorario.current = false;
       setChecandoHorario(false);
     }
-    setModalidade('presencial');
+    setModalidade(prof.presencial === false ? 'online' : 'presencial');
     setWhatsappAluno('');
     setSelecaoSlot({ professor: prof, slot });
     const matInicial =
@@ -2967,7 +2969,7 @@ export default function PaginaAgendamentoReforco() {
                   {!onlineDireto && <fieldset>
                     <legend className="mb-1 text-xs font-semibold">Modalidade da aula</legend>
                     <div className="grid grid-cols-2 gap-2">
-                      {(['presencial', 'online'] as const).map((opcao) => (
+                      {(['presencial', 'online'] as const).filter((opcao) => selecaoSlot.professor[opcao] !== false).map((opcao) => (
                         <label key={opcao} className={`flex min-h-10 items-center gap-2 rounded-xl border px-3 text-sm font-semibold ${modalidade === opcao ? 'border-sky-500' : clsSubCard}`}>
                           <input type="radio" name="modalidade" checked={modalidade === opcao} onChange={() => setModalidade(opcao)} />
                           {opcao === 'online' ? 'Online' : 'Presencial'}

@@ -1,4 +1,5 @@
 'use client';
+import { materiaAposentada } from '@/lib/materia-aula';
 
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -228,7 +229,7 @@ function Calendario({ id, controle, ficha, contextoAgenda, atualizarPainel }: {
                 <label>De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
                 <label>Até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
                 <label>Matéria<select value={materia} onChange={(e) => setMateria(e.target.value)}><option value="">Todas</option>
-                    {[...new Set(aulas.map((a) => a.materia))].map((item) => <option key={item}>{item}</option>)}
+                    {[...new Set(aulas.map((a) => a.materia))].filter((item) => !materiaAposentada(item)).map((item) => <option key={item}>{item}</option>)}
                 </select></label>
                 <label>Status<select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Todos</option>
                     {statusDisponiveis.map((item) => <option key={item} value={item}>{obterMetaStatusR4(item).rotulo}</option>)}
