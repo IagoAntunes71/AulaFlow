@@ -1,4 +1,6 @@
 'use client';
+
+import type { DistribuicoesMapa } from './ModalDistribuicaoUnidades';
 import { motion, useReducedMotion } from 'motion/react';
 import ModalBloqueioR4 from './ModalBloqueioR4';
 import { useOperacaoR4 } from './OperacaoPainelR4';
@@ -34,6 +36,7 @@ export default function ModalNovoAgendamentoR4({
                                                    escuro,
                                                    roleUsuario,
                                                    professorTravadoId,
+                                                   distribuicoesMapa,
                                                    unidadeInicialId,
                                                    professorInicialId,
                                                    dataInicial,
@@ -51,6 +54,7 @@ export default function ModalNovoAgendamentoR4({
     escuro: boolean;
     roleUsuario: RoleSistema;
     professorTravadoId?: number | null;
+    distribuicoesMapa?: DistribuicoesMapa;
     unidadeInicialId: number;
     professorInicialId: number;
     dataInicial: string;
@@ -197,9 +201,12 @@ export default function ModalNovoAgendamentoR4({
 
     const totalMinutos = duracaoHoras * 60 + duracaoMinutos;
     const profSelecionado = professores.find((p) => p.id === professorId);
-    const profsDaUnidade = professores.filter(
-        (p) => p.ativo && (!unidadeId || (p.unidade_id === unidadeId || p.unidade_id === unidades.find((u) => u.id === unidadeId)?.unidade_presencial_id))
-    );
+    function atendeNaUnidade(p: (typeof professores)[number], unidade: number) {
+        const efetiva = distribuicoesMapa?.[data]?.[p.id] ?? p.unidade_id;
+        return p.ativo && (!unidade || efetiva === unidade ||
+            efetiva === unidades.find(u => u.id === unidade)?.unidade_presencial_id);
+    }
+    const profsDaUnidade = professores.filter(p => atendeNaUnidade(p, unidadeId));
 
     const alunoPrincipal = alunos.find((aluno) => aluno.id === alunoId);
     const normalizarDadoEscolar = (valor?: string | null) => valor?.trim().toLocaleLowerCase('pt-BR');
@@ -345,7 +352,7 @@ export default function ModalNovoAgendamentoR4({
                                         const uid = Number(e.target.value);
                                         setUnidadeId(uid);
                                         const primeiroProf = professores.find(
-                                            (p) => p.ativo && (p.unidade_id === uid || p.unidade_id === unidades.find((u) => u.id === uid)?.unidade_presencial_id)
+                                            p => atendeNaUnidade(p, uid)
                                         );
                                         if (primeiroProf) {
                                             setProfessorId(primeiroProf.id);

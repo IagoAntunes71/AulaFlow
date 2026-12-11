@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
         if (!dataISOValida(data)) return erro('Data inválida.', 400);
         if (sessao.role !== 'admin' && cfg.bloquearRetroativo && data < obterAgoraBahia().dataISO) return erro('Agendamento retroativo bloqueado.', 403);
         if (!unidadeId && !cfg.unidadeObrigatoria) {
-            const [prof] = await sql`SELECT unidade_id FROM professores WHERE id = ${professorId}`;
+            const [prof] = await sql`SELECT r4_unidade_professor_no_dia(id, unidade_id, ${data}::date) AS unidade_id FROM professores WHERE id = ${professorId}`;
             unidadeId = prof?.unidade_id || 0;
         }
 
@@ -90,7 +90,8 @@ export async function POST(req: NextRequest) {
             return erro('Horário ou duração inválidos.', 400);
         }
         const [destino] = await sql`SELECT p.id, p.grupo_professor, p.materias FROM professores p JOIN unidades u ON u.id = ${unidadeId}
-            WHERE p.id = ${professorId} AND p.unidade_id IN (u.id, u.unidade_presencial_id) AND p.ativo AND u.ativa`;
+            WHERE p.id = ${professorId} AND r4_unidade_professor_no_dia(p.id, p.unidade_id, ${data}::date)
+                IN (u.id, u.unidade_presencial_id) AND p.ativo AND u.ativa`;
         if (!destino || !materiasBase(destino.materias).includes(materia)) {
             return erro('Selecione uma matéria cadastrada para o professor.', 400);
         }
@@ -113,6 +114,17 @@ export async function POST(req: NextRequest) {
         const candidatas = body.recorrencia ? datasRecorrenciaMapa(data, body.recorrencia) :
             Array.from({ length: recorrencia }, (_, indice) => adicionarDiasISO(data, indice * 7));
         if (!candidatas.length) return erro('Confira os dias e a data final da recorrência.', 400);
+        const [unidadeRecorrencia] = await sql`
+            SELECT NOT EXISTS (
+                SELECT 1 FROM unnest(${candidatas}::date[]) AS dias(dia)
+                WHERE r4_unidade_professor_no_dia(p.id, p.unidade_id, dias.dia)
+                    IS DISTINCT FROM u.id AND r4_unidade_professor_no_dia(p.id, p.unidade_id, dias.dia)
+                    IS DISTINCT FROM u.unidade_presencial_id
+            ) AS valida
+            FROM professores p JOIN unidades u ON u.id = ${unidadeId}
+            WHERE p.id = ${professorId}
+        `;
+        if (!unidadeRecorrencia?.valida) return erro('A distribuição do professor muda a unidade em uma das datas selecionadas.', 409);
         const horaFim = minutosParaHora(horaParaMinutos(horaInicio) + duracaoMinutos);
         const recorrenciaRevisada = Boolean(body.recorrencia && body.recorrencia.modo !== 'unica');
         const verificarProfessor = recorrenciaRevisada || !podeOperacao(cfg, sessao.role, 'simultaneos');
@@ -650,7 +662,8 @@ export async function PATCH(req: NextRequest) {
             }
             const [destino] = await sql`
                 SELECT p.id, p.grupo_professor, p.materias FROM professores p JOIN unidades u ON u.id = ${unidade}
-                WHERE p.id = ${professor} AND (p.unidade_id IN (u.id, u.unidade_presencial_id)
+                WHERE p.id = ${professor} AND (r4_unidade_professor_no_dia(p.id, p.unidade_id, ${data}::date)
+                    IN (u.id, u.unidade_presencial_id)
                     OR (p.id = ${aula.professor_id} AND u.id = ${aula.unidade_id}))
                 AND ((p.ativo AND u.ativa) OR (p.id = ${aula.professor_id} AND u.id = ${aula.unidade_id}))
             `;
