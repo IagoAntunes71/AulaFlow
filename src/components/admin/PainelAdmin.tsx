@@ -240,15 +240,16 @@ export default function PainelAdmin({
     }
 
 
-    const carregarPerfisETextos = useCallback(async () => {
+    const carregarPerfisETextos = useCallback(async (signal?: AbortSignal) => {
         try {
             const [resPerfis, resTextos] = await Promise.all([
-                fetch('/api/admin/perfis', { cache: 'no-store' }),
-                fetch('/api/admin/textos-portal', { cache: 'no-store' }),
+                fetch('/api/admin/perfis', { cache: 'no-store', signal }),
+                fetch('/api/admin/textos-portal', { cache: 'no-store', signal }),
             ]);
 
             if (resPerfis.ok) {
                 const jsonP = await resPerfis.json();
+                if (signal?.aborted) return;
                 if (jsonP.perfilAtual) {
                     setPerfilAtual(jsonP.perfilAtual);
                 }
@@ -257,6 +258,7 @@ export default function PainelAdmin({
 
             if (resTextos.ok) {
                 const jsonT = await resTextos.json();
+                if (signal?.aborted) return;
                 if (jsonT.textos) {
                     setTextosPortal(jsonT.textos);
                 }
@@ -270,7 +272,15 @@ export default function PainelAdmin({
     const painelInicial = estadoPainel === null;
     const erroPainel = estadoPainel?.erro;
     const consultaMapa = aba === 'mapa' ? datasMapa : '';
+    useEffect(() => {
+        if (!autenticado) return;
+        const pedido = new AbortController();
+        void carregarPerfisETextos(pedido.signal);
+        return () => pedido.abort();
+    }, [autenticado, carregarPerfisETextos]);
+
     const carregarDados = useCallback(async (signal?: AbortSignal, silencioso = false) => {
+        if (mapa && !consultaMapa) return;
         if (!silencioso) setCarregandoDados(true);
         try {
             const params = new URLSearchParams();
@@ -317,7 +327,6 @@ export default function PainelAdmin({
             setBloqueios(json.bloqueios || []);
             setEstadoPainel({ mapa: consultaMapa });
 
-            if (!silencioso) await carregarPerfisETextos();
         } catch (erro) {
             if (!silencioso && !signal?.aborted) setEstadoPainel(atual => atual?.mapa === consultaMapa && !atual.erro
                 ? atual : { mapa: consultaMapa, erro: erro instanceof Error ? erro.message : 'Falha ao carregar o painel.' });
@@ -327,13 +336,13 @@ export default function PainelAdmin({
         } finally {
             if (!silencioso && !signal?.aborted) setCarregandoDados(false);
         }
-    }, [carregarPerfisETextos, mesConsulta, consultaMapa]);
+    }, [mapa, mesConsulta, consultaMapa]);
 
     useEffect(() => {
         if (!autenticado) return;
         const pedido = new AbortController();
-        const timer = window.setTimeout(() => void carregarDados(pedido.signal), 0);
-        return () => { window.clearTimeout(timer); pedido.abort(); };
+        void carregarDados(pedido.signal);
+        return () => pedido.abort();
     }, [autenticado, carregarDados]);
 
     useEffect(() => {

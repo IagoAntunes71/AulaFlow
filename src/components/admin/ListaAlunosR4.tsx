@@ -151,8 +151,9 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
         return () => pedido.abort();
     }, [idsFotos, chaveFotos]);
 
+    const ferramentasLayout = layout?.item("lista_ferramentas", "listagem", "Barra de ferramentas");
     return <>
-        <div className={css.toolbar} {...layout?.item("lista_ferramentas", "listagem", "Barra de ferramentas")} role="group" aria-label="Ferramentas de alunos">
+        <div className={css.toolbar} {...ferramentasLayout} role="group" aria-label="Ferramentas de alunos">
             <nav className={css.segmentado} aria-label="Cadastros">
                 <button type="button" {...layout?.item("aba_alunos", "abas_cadastro", "Alunos")} aria-pressed={modo !== 'portal'} onClick={() => setModo('alunos')}>
                     <TextoLayoutR4 id="aba_alunos" campo="titulo" texto="Alunos" />
@@ -187,7 +188,7 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
                 </button>}
             </div>
         </div>
-        {modo === 'alunos' && (carregando ? <ModuleLoadingState title="Carregando alunos…..." /> : <>
+        {modo === 'alunos' && (carregando ? <div style={{ order: ferramentasLayout?.style.order }}><ModuleLoadingState title="Carregando alunos..." /></div> : <>
             <p className={css.contagem} aria-live="polite">{quantidade.format(resultado.length)} {resultado.length === 1 ? 'aluno' : 'alunos'}</p>
             {!resultado.length && <p className={css.vazio}>Nenhum aluno encontrado.</p>}
             <div {...layout?.item("lista_grade", "listagem", "Grade de alunos")}><div className={css.grade}>{visiveis.map((a) => <CartaoAluno key={a.id} aluno={a}

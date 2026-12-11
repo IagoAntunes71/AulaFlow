@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState, { ModuleLoadingBoundary } from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
@@ -797,8 +797,9 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
         </>}
     </div>;
 
+    const ferramentasLayout = layout?.item("professores_filtros", "listagem_professores", "Filtros e ações");
     return <section className={css.tema + ' grid gap-4'} {...layout?.item('lista', 'colunas', 'Lista de professores')}>
-        <header className={css.painel + ' ' + css.toolbar} {...layout?.item("professores_filtros", "listagem_professores", "Filtros e ações")}>
+        <header className={css.painel + ' ' + css.toolbar} {...ferramentasLayout}>
             <h2 className="font-bold">{t('Professores Cadastrados')}{!carregando && !erroCarregamento && ` (${filtrados.length})`}</h2>
             <div className={css.filtros}>
                 <label className={css.busca}><Search size={16} aria-hidden="true" />
@@ -818,10 +819,10 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 }}><Plus size={16} /> Novo Professor</button>}
             </div>
         </header>
-        <ModuleLoadingBoundary loading={carregando} title="Carregando professores..." dark={escuro}>
-        {erroCarregamento ? <p role="alert">{erroCarregamento}</p> : filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} mostrarContatos={!somenteUnidades} />)}</div> :
+        {carregando ? <div style={{ order: ferramentasLayout?.style.order }}>
+            <ModuleLoadingState title="Carregando professores..." dark={escuro} />
+        </div> : erroCarregamento ? <p role="alert">{erroCarregamento}</p> : filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} mostrarContatos={!somenteUnidades} />)}</div> :
             <p className={css.painel} role="status">Nenhum professor encontrado com esses filtros.</p>}
-        </ModuleLoadingBoundary>
         <dialog ref={modal} className={css.modal} aria-labelledby="novo-professor-titulo"
             onCancel={(e) => { if (pendente) e.preventDefault(); }} onClose={() => setNovo(false)}>
             <div className={css.topoModal}>
