@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { formatarDataBR } from './types';
 import css from './DetalhesAula.module.css';
@@ -81,7 +82,7 @@ export default function FinanceiroAulaMapaR4({ id, onAtualizado }: { id: number;
     return <div className={css.form}>
         {erro && <p className={css.erro} role="alert">{erro}</p>}
         {aviso && <p className={css.aviso} role="status">{aviso}</p>}
-        {!dados && !erro && <p role="status">Carregando financeiro…</p>}
+        {!dados && !erro && <ModuleLoadingState title="Carregando financeiro…..." compact />}
         {dados && <>
             <section className={css.financeiroBloco}>
                 <header><strong>A receber</strong><b>{centavos(dados.acompanhamento ? 0 : dados.valor)}</b></header>

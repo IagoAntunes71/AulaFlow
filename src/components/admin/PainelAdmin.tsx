@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import TopbarAdminR4 from './TopbarAdminR4';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
@@ -142,7 +143,8 @@ export default function PainelAdmin({
     const [preferenciaSidebar, setPreferenciaSidebar] = useState<{ aba: typeof pagina; recolhida: boolean }>();
 
     const [resumoSemana, setResumoSemana] = useState<ResumoSemana | null>(null);
-    const [carregandoDados, setCarregandoDados] = useState(false);
+    const [carregandoDados, setCarregandoDados] = useState(true);
+    const [estadoPainel, setEstadoPainel] = useState<{ mapa: string; erro?: string } | null>(null);
     const [mesProfessor, setMesProfessor] = useState(() => obterAgoraBahia().dataISO.slice(0, 7));
     const [consultaProfessor, setConsultaProfessor] = useState<{ mes: string; erro?: string } | null>(null);
 
@@ -265,6 +267,8 @@ export default function PainelAdmin({
     }, []);
 
     const [datasMapa, setDatasMapa] = useState('');
+    const painelInicial = estadoPainel === null;
+    const erroPainel = estadoPainel?.erro;
     const consultaMapa = aba === 'mapa' ? datasMapa : '';
     const carregarDados = useCallback(async (signal?: AbortSignal, silencioso = false) => {
         if (!silencioso) setCarregandoDados(true);
@@ -311,9 +315,12 @@ export default function PainelAdmin({
             setAgendamentos(json.agendamentos || []);
             setResumoSemana(json.resumoSemana || null);
             setBloqueios(json.bloqueios || []);
+            setEstadoPainel({ mapa: consultaMapa });
 
             if (!silencioso) await carregarPerfisETextos();
         } catch (erro) {
+            if (!silencioso && !signal?.aborted) setEstadoPainel(atual => atual?.mapa === consultaMapa && !atual.erro
+                ? atual : { mapa: consultaMapa, erro: erro instanceof Error ? erro.message : 'Falha ao carregar o painel.' });
             if (mesConsulta && !signal?.aborted) setConsultaProfessor({
                 mes: mesConsulta, erro: erro instanceof Error ? erro.message : 'Falha ao carregar a agenda.',
             });
@@ -1114,7 +1121,7 @@ export default function PainelAdmin({
                                  : 'max-w-full px-4 sm:px-8 py-6'
                      } w-full mx-auto transition-all motion-reduce:transition-none`}
                 >
-                    {aba === 'inicio' && (
+                    {aba === 'inicio' && (painelInicial ? <ModuleLoadingState title="Carregando painel..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> :
                             <InicioAdminR4 perfil={perfilAtual} unidades={unidades} resumo={resumoSemana}
                                 modulos={itensVisiveis.filter((item) => item.id !== 'inicio' && (item.id === 'portal' || !MODULOS_PORTAL.includes(item.id)))} escuro={escuro}>
                                 {admin && <section className="space-y-2" {...editorLayout.item('bloco_feedback', 'secoes', 'Metas de feedback')}>
@@ -1212,7 +1219,7 @@ export default function PainelAdmin({
                             {retornoStatus.texto}
                         </p>
                     )}
-                    {aba === 'agendamentos' && (
+                    {aba === 'agendamentos' && (painelInicial ? <ModuleLoadingState title="Carregando agendamentos..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> :
                         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start" data-r4-layout-grid="colunas-12">
                             <section className="xl:col-span-8 space-y-4" {...editorLayout.item("agendamentos_lista", "colunas", "Agenda e filtros")}>
                                 <div className={`border rounded-2xl p-5 space-y-4 ${clsCard}`}>
@@ -1475,6 +1482,9 @@ export default function PainelAdmin({
 
                     {aba === 'mapa' && (
                         <AbaMapaDia
+                            carregandoPainel={painelInicial}
+                            datasCarregadas={estadoPainel?.mapa}
+                            erroPainel={erroPainel}
                             roleUsuario={perfilAtual.role}
                             professorTravadoId={perfilAtual.professor_id ?? null}
                             unidades={unidades}
@@ -1493,7 +1503,7 @@ export default function PainelAdmin({
                     {aba === 'alunos' && (
                         <div className="space-y-4">
                             <FichaAlunosR4 atualizarPainel={carregarDados}
-                                contextoAgenda={{ roleUsuario: perfilAtual.role, unidades, professores, alunos, escuro }} contas={(contaId, atualizarFicha) =>
+                                contextoAgenda={{ roleUsuario: perfilAtual.role, unidades, professores, alunos, escuro }} contas={(contaId, atualizarFicha) => painelInicial ? <ModuleLoadingState title="Carregando contas do portal..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> :
                                 <AbaAlunos contaId={contaId} responsaveis={responsaveis} classes={classesCompartilhadas}
                                     onRecarregarDadosAction={async () => { await carregarDados(); atualizarFicha?.(); }} />
                             } />
@@ -1522,7 +1532,7 @@ export default function PainelAdmin({
                         </div>
                     )}
 
-                    {aba === 'datas' && (
+                    {aba === 'datas' && (painelInicial ? <ModuleLoadingState title="Carregando datas liberadas..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> :
                         <AbaDatas
                             datasLiberadas={datasLiberadas}
                             classes={classesCompartilhadas}
@@ -1532,6 +1542,8 @@ export default function PainelAdmin({
 
                     {aba === 'professores' && (admin || (perfilAtual.role === 'atendimento' && operacao.permissoes.atendimento.agenda) ? (
                         <AbaProfessores
+                            carregando={painelInicial}
+                            erroCarregamento={erroPainel}
                             professorId={professorId}
                             somenteUnidades={!admin}
                             agendamentos={agendamentos}
@@ -1541,7 +1553,7 @@ export default function PainelAdmin({
                             classes={classesCompartilhadas}
                             onRecarregarDadosAction={carregarDados}
                         />
-                    ) : <DiretorioProfessoresR4 professores={professores} classes={classesCompartilhadas} />)}
+                    ) : painelInicial ? <ModuleLoadingState title="Carregando professores..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> : <DiretorioProfessoresR4 professores={professores} classes={classesCompartilhadas} />)}
 
                     {aba === 'unidades' && (
                         <AbaUnidades

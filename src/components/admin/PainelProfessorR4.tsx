@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { ContadorProfessor, IndicadorProfessor, molaInicio } from './MovimentoInicioProfessor';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -312,7 +313,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                 </motion.div>
                 <div className={css.timelineInicio} aria-busy={carregando}>
                     <h3>Aulas de {formatarDataBR(dataAtiva)}</h3>
-                    {carregando ? <p role="status">Carregando aulas…</p> : erro ?
+                    {carregando ? <ModuleLoadingState title="Carregando aulas…..." /> : erro ?
                         <p role="alert">{erro} <button type="button" onClick={() => void atualizarTudo()}>Tentar novamente</button></p> :
                         aulasDoDia.length === 0 ? <p>Nenhuma aula neste dia.</p> :
                             <div key={dataAtiva}>{[
@@ -372,7 +373,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
             <div className={css.resumos}>
                 <section aria-labelledby="feedback-professor">
                     <h2 id="feedback-professor">Meta de feedbacks</h2>
-                    {!metas ? <p role="status">Carregando meta…</p> : metas.erro ?
+                    {!metas ? <ModuleLoadingState title="Carregando meta…..." /> : metas.erro ?
                         <p role="alert">{metas.erro} <button type="button" onClick={() => setRevisao((valor) => valor + 1)}>Tentar novamente</button></p> :
                         metas.dados?.metas[0] ? <MetaFeedbackR4 {...metas.dados.metas[0]} compacto animado onFiltrar={(filtro) => abrirAba('feedbacks', filtro)} /> : <p>Nenhuma aula realizada neste mês.</p>}
                 </section>
@@ -444,7 +445,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                             }`}>{filtroRepasse === filtro && <IndicadorProfessor id="repasseProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}</motion.button>)}
                     </div>
 
-                    {!repasses ? <p role="status" className={textoSecundarioValores}>Carregando valores.</p> : repasses.erro ?
+                    {!repasses ? <ModuleLoadingState title="Carregando valores..." /> : repasses.erro ?
                         <p role="alert">{repasses.erro}{' '}
                             <button type="button" className={`underline ${movimento}`} onClick={() => setRevisao((valor) => valor + 1)}>Tentar novamente</button>
                         </p> : repasses.dados && <>
@@ -503,7 +504,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                     {filtroFeedback === filtro && <IndicadorProfessor id="feedbackProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}{!carregando && !erro && <> (<ContadorProfessor valor={aulasDeFeedback[filtro].length} />)</>}
                 </motion.button>)}
             </div>
-            {carregando ? <p role="status">Carregando aulas.</p> : erro ?
+            {carregando ? <ModuleLoadingState title="Carregando aulas..." /> : erro ?
                 <p role="alert">{erro}{' '}
                     <button type="button" className={`cursor-pointer underline ${movimento}`} onClick={() => void atualizarTudo()}>
                         Tentar novamente

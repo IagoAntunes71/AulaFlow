@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './EditarAgendaLoteR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -421,7 +422,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                     <input type="checkbox" disabled={ocupado || !dados?.total} checked={!!dados?.total && selecionadas.length === dados.total}
                         ref={(input) => { if (input) input.indeterminate = selecionadas.length > 0 && selecionadas.length !== dados?.total; }}
                         onChange={(e) => e.target.checked ? void selecionarTudo() : limparSelecao()} />
-                    Selecionar todos <strong>{selecionadas.length}/{dados?.total ?? 0}</strong>
+                    Selecionar todos {dados && !dados.erro && <strong>{selecionadas.length}/{dados.total}</strong>}
                 </label>
                 {selecionadas.length > 0 && <>
                     <button type="button" className={css.linkAcao} disabled={ocupado} onClick={limparSelecao}>Limpar seleção</button>
@@ -464,7 +465,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 </form>
             </DialogoLote>}
             {mensagem && <p role="status" className={css.mensagem}>{mensagem}</p>}
-            {!dados && <p role="status" className={css.mensagem}>Carregando aulas…</p>}
+            {!dados && <ModuleLoadingState title="Carregando aulas…..." />}
             {dados?.erro && <p role="alert" className={css.mensagem}>{dados.erro} <button type="button" onClick={() => setRevisao((v) => v + 1)}>Tentar novamente</button></p>}
             {dados && !dados.erro && !aulas.length && <p className={css.mensagem}>{showDeleted ? 'Nenhuma aula excluída com esses filtros.' : 'Nenhuma aula com esses filtros.'}</p>}
             {previaAtual && <section id="recepcao-consolidado" aria-label="Prévia por aluno"

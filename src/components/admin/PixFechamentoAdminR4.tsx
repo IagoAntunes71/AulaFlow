@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import FinanceiroR4 from '../FinanceiroR4';
@@ -12,7 +13,7 @@ function ConteudoPixFechamento({ escuro }: { escuro: boolean }) {
 }
 
 export default function PixFechamentoAdminR4({ escuro }: { escuro: boolean }) {
-    return <Suspense fallback={<p role="status">Carregando financeiro…</p>}>
+    return <Suspense fallback={<ModuleLoadingState title="Carregando financeiro…..." />}>
         <ConteudoPixFechamento escuro={escuro} />
     </Suspense>;
 }

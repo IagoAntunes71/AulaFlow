@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Save } from 'lucide-react';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -97,7 +98,7 @@ export default function EditarPerfilProfessorR4({ onSalvo }: {
                 className={`mt-7 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--perfil-acao)] px-4 text-sm font-bold text-[var(--perfil-acao-texto)] hover:brightness-110 hover:shadow-md disabled:opacity-60 ${movimento}`}>
                 <Save size={17} aria-hidden="true" /> {salvando ? 'Salvando…' : 'Salvar Alterações'}
             </button>
-        </form> : !aviso && <p role="status">Carregando perfil…</p>}
+        </form> : !aviso && <ModuleLoadingState title="Carregando perfil…..." />}
         {aviso && <p className="mt-3 text-sm" role={aviso.erro ? 'alert' : 'status'}>
             {aviso.texto} {!perfil && <button type="button" className={movimento} onClick={() => {
                 setAviso(null);

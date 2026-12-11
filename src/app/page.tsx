@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { motion, useReducedMotion } from 'motion/react';
 import { RegrasInicio, NumeroInicio, molaInicio } from '@/components/portal/InicioMotion';
@@ -274,6 +275,7 @@ export default function PaginaAgendamentoReforco() {
   const pressionarInicio = reduzirInicio ? undefined : { scale: 0.97 };
   const [buscaProfessor, setBuscaProfessor] = useState<string>('');
 
+  const [inicializandoPortal, setInicializandoPortal] = useState(true);
   const [carregandoHorarios, setCarregandoHorarios] = useState<boolean>(true);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
 
@@ -513,6 +515,7 @@ export default function PaginaAgendamentoReforco() {
         }
       } finally {
         if (!cancelado) {
+          setInicializandoPortal(false);
           setBuscandoCliente(false);
           setCarregandoHorarios(false);
         }
@@ -1367,6 +1370,10 @@ export default function PaginaAgendamentoReforco() {
               </div>
             </div>
   );
+
+  if (inicializandoPortal) return <main className={escuro ? 'bg-[#0B0F19] min-h-dvh' : 'bg-white min-h-dvh'}>
+    <ModuleLoadingState title="Carregando Portal do Aluno..." dark={escuro} />
+  </main>;
 
   if (!telefoneConfirmado) {
     const destaqueAcesso = escuro ? 'text-[#38BDF8]' : 'text-sky-800';
@@ -2651,9 +2658,7 @@ export default function PaginaAgendamentoReforco() {
                               </div>
 
                               {carregandoHorarios ? (
-                                  <div
-                                      className={`border rounded-2xl p-10 text-center text-sm ${clsCard} ${clsSubtexto}`}
-                                  >{textoR4("Sincronizando agenda em tempo real...")}</div>
+                                  <ModuleLoadingState title="Carregando horários..." dark={escuro} />
                               ) : datas.length === 0 ? null : professoresExibidos.length ===
                               0 ? (
                                   <div

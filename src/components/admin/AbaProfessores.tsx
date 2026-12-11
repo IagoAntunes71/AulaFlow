@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState, { ModuleLoadingBoundary } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
@@ -513,8 +514,10 @@ function VinculosProfessor({ registros, agendamentos, unidades }: {
     </div>;
 }
 
-export default function AbaProfessores({ unidades, professores, agendamentos, escuro, onRecarregarDadosAction, professorId, somenteUnidades = false }: {
+export default function AbaProfessores({ unidades, professores, agendamentos, escuro, onRecarregarDadosAction, professorId, somenteUnidades = false, carregando = false, erroCarregamento }: {
     somenteUnidades?: boolean;
+    carregando?: boolean;
+    erroCarregamento?: string;
     professorId?: number;
     unidades: UnidadeAdmin[]; professores: ProfessorAdmin[]; agendamentos: AgendamentoAdmin[];
     escuro: boolean; classes: TemaClasses; onRecarregarDadosAction: () => Promise<void>;
@@ -638,7 +641,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
             </nav>
             <span className={css.secundario}><Calendar size={14} className="mr-2 inline" />{rotuloData.format(new Date())}</span>
         </div>
-        {!professor ? <p role="status">Professor indisponível.</p> : <>
+        {carregando ? <ModuleLoadingState title="Carregando professor..." dark={escuro} /> : erroCarregamento ? <p role="alert">{erroCarregamento}</p> : !professor ? <p role="status">Professor indisponível.</p> : <>
             <div>
                 <header className={superficie + ' flex flex-wrap items-center justify-between gap-5'}
                     {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
@@ -718,7 +721,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                         </aside>
                     </div>}
                     {(secao === 'perfil' || secao === 'portal' || secao === 'valores') && !ficha && !consulta?.erro &&
-                        <p role="status">Carregando ficha…</p>}
+                        <ModuleLoadingState title="Carregando ficha…..." />}
                     {!somenteUnidades && secao === 'valores' && ficha && <section>
                         <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Valores por sessão</h2>
                             <Link href={perfil} className={css.botao}>Voltar</Link></div>
@@ -796,7 +799,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
 
     return <section className={css.tema + ' grid gap-4'} {...layout?.item('lista', 'colunas', 'Lista de professores')}>
         <header className={css.painel + ' ' + css.toolbar} {...layout?.item("professores_filtros", "listagem_professores", "Filtros e ações")}>
-            <h2 className="font-bold">{t('Professores Cadastrados (')}{filtrados.length})</h2>
+            <h2 className="font-bold">{t('Professores Cadastrados')}{!carregando && !erroCarregamento && ` (${filtrados.length})`}</h2>
             <div className={css.filtros}>
                 <label className={css.busca}><Search size={16} aria-hidden="true" />
                     <input aria-label={somenteUnidades ? 'Buscar professor ou matéria' : 'Buscar professor, matéria, e-mail, telefone ou CPF'}
@@ -815,8 +818,10 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                 }}><Plus size={16} /> Novo Professor</button>}
             </div>
         </header>
-        {filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} mostrarContatos={!somenteUnidades} />)}</div> :
+        <ModuleLoadingBoundary loading={carregando} title="Carregando professores..." dark={escuro}>
+        {erroCarregamento ? <p role="alert">{erroCarregamento}</p> : filtrados.length ? <div className={css.grade} {...layout?.item("professores_grade", "listagem_professores", "Cards de professores")}>{filtrados.map((p) => <CartaoProfessor key={p.id} professor={p} mostrarContatos={!somenteUnidades} />)}</div> :
             <p className={css.painel} role="status">Nenhum professor encontrado com esses filtros.</p>}
+        </ModuleLoadingBoundary>
         <dialog ref={modal} className={css.modal} aria-labelledby="novo-professor-titulo"
             onCancel={(e) => { if (pendente) e.preventDefault(); }} onClose={() => setNovo(false)}>
             <div className={css.topoModal}>

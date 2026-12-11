@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
@@ -186,7 +187,7 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
                 </button>}
             </div>
         </div>
-        {modo === 'alunos' && (carregando ? <p role="status">Carregando alunos…</p> : <>
+        {modo === 'alunos' && (carregando ? <ModuleLoadingState title="Carregando alunos…..." /> : <>
             <p className={css.contagem} aria-live="polite">{quantidade.format(resultado.length)} {resultado.length === 1 ? 'aluno' : 'alunos'}</p>
             {!resultado.length && <p className={css.vazio}>Nenhum aluno encontrado.</p>}
             <div {...layout?.item("lista_grade", "listagem", "Grade de alunos")}><div className={css.grade}>{visiveis.map((a) => <CartaoAluno key={a.id} aluno={a}

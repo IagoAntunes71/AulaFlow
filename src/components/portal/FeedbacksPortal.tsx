@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -43,7 +44,7 @@ export default function FeedbacksPortal({ alvo, escuro, voltar, selecionar }: {
         <h2 className="text-lg font-bold">Feedbacks</h2>
         {erro && <div role="alert" className="grid gap-2"><p>{erro}</p><button type="button" className={acaoPortal}
             onClick={() => { avisar(''); tentar((n) => n + 1); }}>Tentar novamente</button></div>}
-        {!lista && !erro && <p role="status">Carregando feedbacks…</p>}
+        {!lista && !erro && <ModuleLoadingState title="Carregando feedbacks…..." />}
         <AnimatePresence initial={false} mode="wait" onExitComplete={() => titulo.current?.focus()}>
         {alvo && lista ? <motion.div key="registro" className="grid gap-3"
             initial={reduzir ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={animacao}>

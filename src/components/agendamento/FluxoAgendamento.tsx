@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import AvatarProfessor from './AvatarProfessor';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
@@ -316,7 +317,7 @@ export default function FluxoAgendamento() {
 
     if (carregandoInicial) {
         return (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-300">{textoR4("Carregando unidades e horários disponíveis...")}</div>
+            <ModuleLoadingState title="Carregando unidades e horários..." />
         );
     }
 

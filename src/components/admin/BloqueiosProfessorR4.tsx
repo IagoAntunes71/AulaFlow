@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { motion } from 'motion/react';
 import { IndicadorProfessor, useEntradaProfessor } from './MovimentoInicioProfessor';
 
@@ -124,7 +125,7 @@ export default function BloqueiosProfessorR4({ mes, bloqueios, escuro, carregand
                     escuro ? 'aria-pressed:text-[#0B0F19]' : 'aria-pressed:text-white'
                 }`} onClick={() => { setAnteriores(Boolean(i)); setRevelado(null); }}>{anteriores === Boolean(i) && <IndicadorProfessor id="bloqueiosProfessor" className={escuro ? 'bg-[#38BDF8]' : 'bg-sky-700'} />}{rotulo}</button>)}
         </div>
-        {carregando ? <p role="status">Carregando bloqueios.</p> : erro ?
+        {carregando ? <ModuleLoadingState title="Carregando bloqueios..." /> : erro ?
             <p role="alert">{erro} <button type="button" onClick={() => void onAtualizar()} className="cursor-pointer underline">Tentar novamente</button></p> :
             lista.length > 0 ? <ul key={String(anteriores)} className="grid gap-3">{lista.map((bloqueio, indice) => <CardBloqueio indice={indice}
                 key={bloqueio.ocorrencia_id ?? bloqueio.id} bloqueio={bloqueio} escuro={escuro} aberto={revelado === bloqueio.id}

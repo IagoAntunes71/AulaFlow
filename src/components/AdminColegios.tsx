@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
@@ -305,7 +306,7 @@ export default function AdminColegios({ aoUnificar }: { aoUnificar?: () => Promi
 
             {/* Lista de colégios oficiais */}
             {carregando ? (
-                <p className="text-xs text-slate-400">{textoR4("Carregando colégios...")}</p>
+                <ModuleLoadingState title="Carregando colégios..." compact />
             ) : oficiais.length === 0 ? (
                 <p className="text-xs text-slate-500">{textoR4("Nenhum colégio oficial cadastrado ainda.")}</p>
             ) : (

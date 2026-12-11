@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import AvisosCoordenacaoR4 from '../AvisosCoordenacaoR4';
@@ -114,7 +115,7 @@ export default function AutomacoesWhatsAppR4({ className, escuro }: { className:
                 </div>}
                 {!evento && <h3 className="border-t border-[var(--r4-borda)] pt-4 text-sm font-semibold">Fluxos e modelos de mensagens</h3>}
                 {!evento && <>
-                    {ocupado && !modelos && <p role="status">Carregando automações.</p>}
+                    {ocupado && !modelos && <ModuleLoadingState title="Carregando automações..." compact />}
                     {!ocupado && !modelos && <button className={principal} type="button" onClick={() => void carregar()}>Tentar novamente</button>}
                     <motion.div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" initial={reduzir ? false : 'oculta'} animate="visivel"
                         variants={{ visivel: { transition: { staggerChildren: reduzir ? 0 : 0.04 } } }}>{modelos && EVENTOS_WHATSAPP.map((chave) => {

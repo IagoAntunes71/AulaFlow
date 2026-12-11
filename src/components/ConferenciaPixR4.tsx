@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
 import { Copy } from 'lucide-react';
@@ -98,7 +99,7 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
             </select>
         </div>}
         {mensagem && (!pagina || !selecionado) && <p role="status">{mensagem}</p>}
-        {carregando ? <p>Carregando cobranças…</p> : visiveis.length === 0 ? <p>Nenhuma cobrança para este filtro.</p> :
+        {carregando ? <ModuleLoadingState title="Carregando cobranças…..." /> : visiveis.length === 0 ? <p>Nenhuma cobrança para este filtro.</p> :
             <ul className={pagina ? "grid gap-3" : "divide-y divide-slate-500/25"}>{visiveis.map((pedido) => <li key={pedido.txid} className={pagina ? 'grid min-w-0 gap-2 rounded-2xl border border-[var(--r4-borda)] p-4 ' + (escuro ? 'bg-[#151E32]' : 'bg-white') : 'grid gap-2 py-3'}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div><strong>{pedido.nome}</strong>

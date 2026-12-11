@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useEffect, useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { formatarDataBR } from './types';
@@ -41,7 +42,7 @@ export default function DetalhesFeedbackR4({ chave, mes, feitos, total }: {
                 <button type="button" aria-pressed={filtro === 'faltantes'} onClick={() => setFiltro('faltantes')}>Faltantes ({faltam})</button>
                 <button type="button" aria-pressed={filtro === 'feitos'} onClick={() => setFiltro('feitos')}>Feitos ({feitos})</button>
             </div>
-            {!dados && <p role="status">Carregando feedbacks…</p>}
+            {!dados && <ModuleLoadingState title="Carregando feedbacks…..." compact />}
             {dados?.erro && <p role="alert">{dados.erro} <button type="button" onClick={() => setRevisao(revisao + 1)}>Tentar de novo</button></p>}
             {aulas?.length === 0 && <p>Nenhum feedback nesta lista.</p>}
             {!!aulas?.length && <ul>{aulas.map((aula) => <li key={aula.id}>

@@ -1,4 +1,5 @@
 'use client';
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import type { CSSProperties } from 'react';
@@ -181,6 +182,7 @@ interface HoverCardEstado {
 
 export default function AbaMapaDia({
                                        roleUsuario = 'admin',
+                                       carregandoPainel = false, datasCarregadas, erroPainel,
                                        professorTravadoId = null,
                                        unidades,
                                        professores,
@@ -194,6 +196,9 @@ export default function AbaMapaDia({
                                        onDatasMapaChange,
                                    }: {
     roleUsuario?: RoleSistema;
+    carregandoPainel?: boolean;
+    datasCarregadas?: string;
+    erroPainel?: string;
     professorTravadoId?: number | null;
     unidades: UnidadeAdmin[];
     professores: ProfessorAdmin[];
@@ -381,6 +386,10 @@ export default function AbaMapaDia({
     const [consultaDistribuicao, setConsultaDistribuicao] = useState('');
     const [erroDistribuicao, setErroDistribuicao] = useState('');
     const [tentativaDistribuicao, setTentativaDistribuicao] = useState(0);
+    const aguardaMapa = carregandoPainel ||
+        (datasCarregadas !== undefined && datasCarregadas !== datasConsulta) ||
+        consultaDistribuicao !== datasConsulta;
+    const falhaMapa = datasCarregadas === datasConsulta ? erroPainel : undefined;
     const [distribuirAberto, setDistribuirAberto] = useState(false);
     useEffect(() => {
         const controlador = new AbortController();
@@ -553,7 +562,7 @@ export default function AbaMapaDia({
             observador.disconnect();
             window.removeEventListener('resize', medir);
         };
-    }, [temColunas, apresentacao, semana, semanaExpandida]);
+    }, [temColunas, apresentacao, semana, semanaExpandida, aguardaMapa, falhaMapa]);
 
     useEffect(() => {
         const grade = scrollGradeRef.current;
@@ -574,7 +583,7 @@ export default function AbaMapaDia({
             observer.disconnect();
             grade.removeEventListener('scroll', medir);
         };
-    }, [colunas.length]);
+    }, [colunas.length, aguardaMapa, falhaMapa]);
 
     function obterDataDoProfessor(profId: number): string {
         return datasPorProfessor[profId] || dataGlobal;
@@ -910,10 +919,12 @@ export default function AbaMapaDia({
                             </button>
                         ))}
                     </div>
+                    {aguardaMapa || falhaMapa ? <span /> : (
                     <div className={styles.resumo} aria-label="Resumo da agenda">
                         <span><Calendar /> <b>{resumoAulas.size}</b> {resumoAulas.size === 1 ? 'aula' : 'aulas'}</span>
                         <span data-cor="coral"><Ban /> <b>{resumoBloqueios.size}</b> {resumoBloqueios.size === 1 ? 'bloqueio' : 'bloqueios'}</span>
                     </div>
+                    )}
                     <div className={styles.controles + ' ' + styles.opcoesTopo}>
                         {!semana && temDatasIndividuais && (
                             <button type="button" className={styles.botao} onClick={() => setDatasPorProfessor({})}>
@@ -936,7 +947,9 @@ export default function AbaMapaDia({
                     <button type="button" className={styles.botao} onClick={() => void alternarApresentacao()}>Sair da tela cheia</button>
                 </div>}
                 {mensagemCopia && <p role="status" className="px-3 py-1 text-xs">{mensagemCopia}</p>}
-                {!temColunas && !podeAdicionarProfissional ? (
+                {aguardaMapa ? <ModuleLoadingState title="Carregando mapa de horários..." dark={escuro} /> : falhaMapa ? (
+                    <p role="alert" className={styles.vazio}>{falhaMapa}</p>
+                ) : !temColunas && !podeAdicionarProfissional ? (
                     <p className={styles.vazio}>{textoR4("Nenhum professor encontrado com os filtros atuais.")}</p>
                 ) : (
                     <div ref={scrollGradeRef} onScroll={() => { if (hoverCard) setHoverCard(null); }}

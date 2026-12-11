@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Bell, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { preferenciasPadrao, preferenciasProfessor, type PreferenciaProfessor } from '@/lib/preferencias-professor';
@@ -69,7 +70,7 @@ export function PreferenciasProfessorR4({ abrirPush }: { abrirPush?: () => void 
                     </span>
                 </button>
             </li>)}
-        </ul> : !aviso && <p role="status">Carregando preferências…</p>}
+        </ul> : !aviso && <ModuleLoadingState title="Carregando preferências…..." />}
         {aviso && <p role="alert" className="text-sm text-[var(--perfil-perigo)]">{aviso} {!preferencias && <button type="button" className="underline" onClick={() => {
             setAviso('');
             setTentativa((valor) => valor + 1);

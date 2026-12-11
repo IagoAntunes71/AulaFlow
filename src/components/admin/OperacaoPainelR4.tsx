@@ -1,5 +1,6 @@
 'use client';
 
+import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -210,7 +211,7 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
                     <h3><TextoLayoutR4 id="bloco_feedback" campo="titulo" texto="Feedback geral" /></h3>
                     <Link href="/admin/metas" className={feedbackCss.atalho}>Ver feedbacks por professor <span aria-hidden="true">↗</span></Link>
                 </header>
-                {!atual && <p role="status">Carregando progresso…</p>}
+                {!atual && <ModuleLoadingState title="Carregando progresso…..." />}
                 {atual?.erro && <p role="alert">{atual.erro} <button type="button" className="underline"
                     onClick={() => setAtualizar((v) => v + 1)}>Tentar novamente</button></p>}
                 {totais && <>
