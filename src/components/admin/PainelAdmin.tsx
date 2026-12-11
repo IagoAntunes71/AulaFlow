@@ -732,7 +732,7 @@ export default function PainelAdmin({
     const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'pix-fechamento', 'alunos', 'professores', 'portal'];
     const itensPrincipais = ordemPrincipal.flatMap((id) => itensVisiveis.filter((item) => item.id === id));
     const itensGestao = itensVisiveis.filter((item) =>
-        MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
+        item.id !== 'unidades' && MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
     );
     const noPortal = MODULOS_PORTAL.includes(aba);
 
@@ -866,7 +866,6 @@ export default function PainelAdmin({
             ['Visão geral', principais.filter(item => item.id !== 'portal')],
             ['Operação', principais.filter(item => item.id === 'portal')],
         ] as const;
-        const estrutura = itensPortal.filter(item => item.id === 'unidades');
         return <div className="r4-sidebar-shell">
             <div className="r4-sidebar-scroll overflow-x-hidden! overflow-y-auto! [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!" onScroll={() => setDicaSidebar(undefined)}>
                     <div className="r4-sidebar-marca flex items-center justify-between w-full">
@@ -905,7 +904,7 @@ export default function PainelAdmin({
                     </label>}
                     <LayoutGroup id={recolhida ? 'rail-sidebar' : 'menu-sidebar'}>
                     <nav aria-label="Módulos" className="grid gap-3">
-                        {[...grupos, ['Estrutura & Gestão', estrutura] as const].map(([rotulo, itens]) => {
+                        {grupos.map(([rotulo, itens]) => {
                             const visiveis = itens.filter(filtrar);
                             return visiveis.length > 0 && <div key={rotulo} className="grid gap-1">
                                 {!recolhida && <p className="r4-sidebar-grupo">{rotulo}</p>}
@@ -1546,7 +1545,6 @@ export default function PainelAdmin({
 
                     {aba === 'unidades' && (
                         <AbaUnidades
-                            unidades={unidades}
                             classes={classesCompartilhadas}
                             onRecarregarDadosAction={carregarDados}
                         />

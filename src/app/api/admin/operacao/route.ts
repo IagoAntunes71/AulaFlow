@@ -161,7 +161,7 @@ export async function GET(req: NextRequest) {
                         THEN tarifa_repasse ELSE 0 END AS repasse,
                     CASE WHEN (previsao OR status IN ('realizado','concluido','desmarcado_com_cobranca')) AND NOT acompanhamento
                         AND modelo_cobranca = 'pos_pago'
-                        THEN CASE WHEN duracao >= 100 THEN 200 ELSE 100 END ELSE 0 END AS cobrar
+                        THEN r4_valor_aula_centavos(duracao)::float8 / 100 ELSE 0 END AS cobrar
                 FROM escopo
             )
             SELECT pagina.*, resumo.*, registro.excluido_em,
@@ -379,3 +379,4 @@ export async function POST(req: Request) {
         return erro('Não foi possível salvar os lançamentos.', 500);
     }
 }
+
