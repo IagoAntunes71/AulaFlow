@@ -667,3 +667,68 @@
     .mapa .diaGrade .aula, .mapa .diaGrade .slot button, .adicionarProfissional { transition: none; }
     .adicionarProfissional:active { transform: none; }
 }
+
+.mapa .cartaoProfessor .professor {
+    min-height: 0;
+    gap: 3px;
+    padding: 10px 28px 8px;
+}
+.cartaoProfessor .professor .avatar { width: 36px; height: 36px; }
+.cartaoProfessor .dataProfessor { min-height: 25px; }
+.cartaoProfessor .dataProfessor .data { font-size: 11px; }
+.mapa .diaGrade .aula,
+.mapa .diaGrade .aula[data-curta='true'] {
+    min-height: 0;
+    box-sizing: border-box;
+    gap: 1px;
+    padding: 4px 8px 4px 10px;
+    border-radius: 6px;
+}
+.mapa .diaGrade .aula::before { inset-block: 0; }
+.mapa .diaGrade .aula .aulaHora,
+.mapa .diaGrade .aula[data-curta='true'] .aulaHora {
+    font-size: 10px;
+    line-height: 10px;
+}
+.mapa .diaGrade .aula strong,
+.mapa .diaGrade .aula[data-curta='true'] strong {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.2;
+}
+.mapa .diaGrade .aula strong > span {
+    min-width: 0;
+    -webkit-line-clamp: 2;
+}
+.mapa .diaGrade .aula[data-curta='true'] strong > span {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.mapa .diaGrade .aula small,
+.mapa .diaGrade .aula[data-curta='true'] small {
+    display: flex;
+    font-size: 10px;
+    line-height: 12px;
+}
+.mapa .diaGrade .aula small > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mapa .diaGrade .aula[data-curta='true'] .unidadeAula { display: none; }
+.mapa .diaGrade .bloqueio {
+    box-sizing: border-box;
+    min-height: 0;
+    border-block: 0;
+    font-size: 10.5px;
+    line-height: 1.2;
+}
+.mapa .diaGrade .bloqueio :is(span, strong, small) {
+    margin-block: 0;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.mapa .diaGrade .aula[data-curta='true'] { padding-block: 1px; }
