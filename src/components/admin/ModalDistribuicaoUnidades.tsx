@@ -5,8 +5,7 @@ import { ArrowRightLeft, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ProfessorAdmin, UnidadeAdmin } from './types';
 
-export type DistribuicaoDia = Record<number, number>;
-export type DistribuicoesMapa = Record<string, DistribuicaoDia>;
+import { agruparProfessoresMapa, chaveProfessorMapa, type DistribuicaoDia } from './distribuicao-mapa';
 
 export default function ModalDistribuicaoUnidades({
     data, dataFormatada, professores, unidades, distribuicao, escuro, onFechar, onSalvo,
@@ -35,22 +34,31 @@ export default function ModalDistribuicaoUnidades({
         return () => elemento?.close();
     }, []);
 
-    const unidadesAtivas = unidades.filter(u => u.ativa);
-    const ativos = professores.filter(p => p.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const unidadesAtivas = unidades.filter(u => u.ativa && !u.unidade_presencial_id);
+    const grupos = agruparProfessoresMapa(professores, unidades);
+    const ativos = [...grupos.values()].map(([principal]) => principal)
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const unidadeBase = (id: number) => unidades.find(u => u.id === id)?.unidade_presencial_id ?? id;
     const nomeUnidade = (id: number) => unidades.find(u => u.id === id)?.nome;
-    const visiveis = ativos.filter(p =>
-        p.nome.toLocaleLowerCase('pt-BR').includes(busca.trim().toLocaleLowerCase('pt-BR')) &&
-        (!filtroUnidade || (rascunho[p.id] ?? p.unidade_id) === filtroUnidade) &&
-        (!somenteRemanejados || Boolean(rascunho[p.id])));
-    const alteracoes = ativos
-        .filter(p => (rascunho[p.id] ?? null) !== (distribuicao[p.id] ?? null))
+    function unidadeRemanejada(p: ProfessorAdmin, dia: DistribuicaoDia) {
+        return grupos.get(chaveProfessorMapa(p))?.map(vinculo => dia[vinculo.id]).find(Boolean);
+    }
+    const visiveis = ativos.filter(p => {
+        const remanejada = unidadeRemanejada(p, rascunho);
+        const padroes = grupos.get(chaveProfessorMapa(p))?.map(vinculo => unidadeBase(vinculo.unidade_id)) ?? [];
+        return p.nome.toLocaleLowerCase('pt-BR').includes(busca.trim().toLocaleLowerCase('pt-BR')) &&
+            (!filtroUnidade || (remanejada ? unidadeBase(remanejada) === filtroUnidade : padroes.includes(filtroUnidade))) &&
+            (!somenteRemanejados || Boolean(remanejada));
+    });
+    const alteracoes = professores.filter(p => p.ativo &&
+        (rascunho[p.id] ?? null) !== (distribuicao[p.id] ?? null))
         .map(p => ({ professor_id: p.id, unidade_id: rascunho[p.id] ?? null }));
 
     function atualizarUnidade(professor: ProfessorAdmin, unidade: number) {
         setRascunho(atual => {
             const proximo = { ...atual };
-            if (unidade === professor.unidade_id) delete proximo[professor.id];
-            else proximo[professor.id] = unidade;
+            for (const vinculo of grupos.get(chaveProfessorMapa(professor)) ?? []) delete proximo[vinculo.id];
+            if (unidade) proximo[professor.id] = unidade;
             return proximo;
         });
     }
@@ -95,7 +103,7 @@ export default function ModalDistribuicaoUnidades({
                     <span className={`rounded-xl p-2.5 ${destaque}`}><ArrowRightLeft size={20} aria-hidden="true" /></span>
                     <div className="grow">
                         <h2 id="titulo-distribuicao-unidades" className="text-base font-semibold sm:text-lg">Distribuição de Professores por Unidade</h2>
-                        <p className={`mt-1 text-sm ${suave}`}>Defina em qual unidade cada professor atenderá em {dataFormatada}.</p>
+                        <p className={`mt-1 text-sm ${suave}`}>Organize a exibição dos professores no Mapa do Dia em {dataFormatada}.</p>
                     </div>
                     <button type="button" aria-label="Fechar distribuição" disabled={salvando} onClick={onFechar} className={controle}><X size={16} /></button>
                 </header>
@@ -115,7 +123,10 @@ export default function ModalDistribuicaoUnidades({
                     </div>
                 </div>
                 <ul className={`min-h-0 flex-1 divide-y overflow-y-auto px-4 sm:px-6 ${escuro ? 'divide-slate-800' : 'divide-slate-100'}`}>
-                    {visiveis.map(p => (
+                    {visiveis.map(p => {
+                        const padrao = unidadeBase(p.unidade_id);
+                        const remanejada = unidadeRemanejada(p, rascunho);
+                        return (
                         <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
                             <span className={`relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-semibold ${destaque}`}>
                                 {p.nome.split(/\s+/).slice(0, 2).map(parte => parte[0]).join('').toUpperCase()}
@@ -127,19 +138,20 @@ export default function ModalDistribuicaoUnidades({
                             </span>
                             <div className="min-w-32 flex-1">
                                 <p className="text-sm font-semibold">{p.nome}</p>
-                                <p className={`text-xs ${suave}`}>Unidade padrão: {nomeUnidade(p.unidade_id) ?? 'Sem unidade'}</p>
-                                {rascunho[p.id] && <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] ${destaque}`}>Remanejado hoje</span>}
+                                <p className={`text-xs ${suave}`}>Unidade padrão: {nomeUnidade(padrao) ?? 'Sem unidade'}</p>
+                                {remanejada && <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] ${destaque}`}>Remanejado hoje</span>}
                             </div>
-                            <select value={rascunho[p.id] ?? p.unidade_id} disabled={salvando}
+                            <select value={remanejada ? unidadeBase(remanejada) : 0} disabled={salvando}
                                 aria-label={`Unidade do dia para ${p.nome}`} className={`min-w-32 text-sm ${controle}`}
                                 onChange={evento => atualizarUnidade(p, Number(evento.target.value))}>
-                                {!unidadesAtivas.some(u => u.id === p.unidade_id) && <option value={p.unidade_id}>{nomeUnidade(p.unidade_id) ?? 'Unidade padrão'}</option>}
+                                <option value={0}>Padrão do perfil</option>
                                 {unidadesAtivas.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
                             </select>
-                            {rascunho[p.id] && <button type="button" title="Restaurar unidade padrão" aria-label={`Restaurar unidade padrão de ${p.nome}`}
-                                className={controle} disabled={salvando} onClick={() => atualizarUnidade(p, p.unidade_id)}><RotateCcw size={16} /></button>}
+                            {remanejada && <button type="button" title="Restaurar unidade padrão" aria-label={`Restaurar unidade padrão de ${p.nome}`}
+                                className={controle} disabled={salvando} onClick={() => atualizarUnidade(p, 0)}><RotateCcw size={16} /></button>}
                         </li>
-                    ))}
+                        );
+                    })}
                     {!visiveis.length && <li className={`py-6 text-center text-sm ${suave}`}>Nenhum professor encontrado.</li>}
                 </ul>
                 <footer className={`flex flex-wrap items-center justify-end gap-2 border-t p-4 text-sm sm:px-6 ${escuro ? 'border-slate-800' : 'border-slate-100'}`}>

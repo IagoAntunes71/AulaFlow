@@ -2,7 +2,8 @@
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import type { CSSProperties } from 'react';
-import ModalDistribuicaoUnidades, { type DistribuicoesMapa } from './ModalDistribuicaoUnidades';
+import ModalDistribuicaoUnidades from './ModalDistribuicaoUnidades';
+import { agruparProfessoresMapa, chaveProfessorMapa, type DistribuicoesMapa } from './distribuicao-mapa';
 import LogoR4 from '@/components/LogoR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
@@ -404,6 +405,20 @@ export default function AbaMapaDia({
         return () => controlador.abort();
     }, [datasConsulta, tentativaDistribuicao]);
 
+    const gruposProfessores = useMemo(() => agruparProfessoresMapa(professores, unidades), [professores, unidades]);
+    const distribuicoesPorGrupo = useMemo(() => {
+        const resultado: DistribuicoesMapa = {};
+        for (const [data, dia] of Object.entries(distribuicoes)) {
+            for (const vinculos of gruposProfessores.values()) {
+                const id = vinculos.map(prof => dia[prof.id]).find(Boolean);
+                if (id) for (const prof of vinculos) (resultado[data] ??= {})[prof.id] = id;
+            }
+        }
+        return resultado;
+    }, [distribuicoes, gruposProfessores]);
+    const totalRemanejados = [...gruposProfessores.values()]
+        .filter(([prof]) => distribuicoesPorGrupo[dataGlobal]?.[prof.id]).length;
+
     const professoresVisiveis = useMemo(() => {
         if (ehProfessor && !podeVerOutrasAgendas) {
             const principal = professores.find(p => p.id === professorTravadoId);
@@ -412,7 +427,7 @@ export default function AbaMapaDia({
         const datasSemana = semana ? faixaDiasSemana : [dataGlobal];
         const naUnidade = professores.filter(p => p.ativo &&
             (semana ? datasSemana : [datasPorProfessor[p.id] || dataGlobal]).some(dia => {
-                const id = distribuicoes[dia]?.[p.id] ?? p.unidade_id;
+                const id = distribuicoesPorGrupo[dia]?.[p.id] ?? p.unidade_id;
                 return unidades.some(u => u.id === id && (unidadeIdAtiva
                     ? u.id === unidadeIdAtiva || u.unidade_presencial_id === unidadeIdAtiva : u.ativa));
             }));
@@ -423,12 +438,21 @@ export default function AbaMapaDia({
                 if ((unidade?.unidade_presencial_id ?? aula.unidade_id) !== unidadeIdAtiva ||
                     naUnidade.some(p => correspondeProfessor(aula, p))) continue;
                 const professorDaAula = professores.find(p => p.ativo && p.id === aula.professor_id);
-                if (professorDaAula && !distribuicoes[datasPorProfessor[professorDaAula.id] || aula.data]?.[professorDaAula.id]) naUnidade.push(professorDaAula);
+                if (professorDaAula && !distribuicoesPorGrupo[datasPorProfessor[professorDaAula.id] || aula.data]?.[professorDaAula.id]) naUnidade.push(professorDaAula);
             }
         }
-        return naUnidade;
+        const unicos = new Map<string, ProfessorAdmin>();
+        const ordem = (prof: ProfessorAdmin) => prof.unidade_id === unidadeIdAtiva ? 0 :
+            unidades.some(u => u.id === prof.unidade_id && u.unidade_presencial_id) ? 2 : 1;
+        for (const prof of naUnidade) {
+            const chave = chaveProfessorMapa(prof);
+            const anterior = unicos.get(chave);
+            if (!anterior || ordem(prof) < ordem(anterior) ||
+                (ordem(prof) === ordem(anterior) && prof.id < anterior.id)) unicos.set(chave, prof);
+        }
+        return [...unicos.values()];
     }, [ehProfessor, podeVerOutrasAgendas, professorTravadoId, professores, unidadeIdAtiva, unidades,
-        agendamentos, dataGlobal, datasPorProfessor, distribuicoes, faixaDiasSemana, semana]);
+        agendamentos, dataGlobal, datasPorProfessor, distribuicoesPorGrupo, faixaDiasSemana, semana]);
 
     const professorSemana = professoresVisiveis.find(p => p.id === professorSemanaId) || professoresVisiveis[0];
 
@@ -446,7 +470,7 @@ export default function AbaMapaDia({
                 : [{ prof, data: datasPorProfessor[prof.id] || dataGlobal }]);
 
         return dias.map(({ prof, data }) => {
-            const perfis = ehProfessor && !podeVerOutrasAgendas ? professoresDoProprioPerfil : [prof];
+            const perfis = ehProfessor && !podeVerOutrasAgendas ? professoresDoProprioPerfil : gruposProfessores.get(chaveProfessorMapa(prof)) ?? [prof];
             const recortarIntervalo = (intervalo: { inicio: number; fim: number }) => {
                 const inicio = Math.max(inicioMapa, intervalo.inicio);
                 const fim = Math.min(fimMapa, intervalo.fim);
@@ -454,14 +478,10 @@ export default function AbaMapaDia({
             };
             const aulas = agendamentos.flatMap((aula) => {
                 if (aula.data !== data || !perfis.some((p) => correspondeProfessor(aula, p))) return [];
-                if (!ehProfessor && !distribuicoes[data]?.[prof.id]) {
+                if (!ehProfessor && unidadeIdAtiva && !distribuicoesPorGrupo[data]?.[prof.id]) {
                     const unidadeAula = unidades.find((unidade) => unidade.id === aula.unidade_id);
-                    const unidadeProfessor = unidades.find((unidade) => unidade.id === prof.unidade_id);
-                    if ((unidadeAula?.unidade_presencial_id ?? aula.unidade_id) !==
-                        (unidadeIdAtiva || unidadeProfessor?.unidade_presencial_id || prof.unidade_id)) return [];
-                    if (aula.professor_id !== prof.id && (
-                        !unidadeIdAtiva || (!semana && professoresVisiveis.some((p) => p.id === aula.professor_id))
-                    )) return [];
+                    if ((unidadeAula?.unidade_presencial_id ?? aula.unidade_id) !== unidadeIdAtiva) return [];
+
                 }
                 const intervalo = recortarIntervalo(intervaloAula(aula));
                 return intervalo ? [{ ...intervalo, aula }] : [];
@@ -484,7 +504,7 @@ export default function AbaMapaDia({
             };
         });
     }, [agendamentos, bloqueios, unidades, unidadeIdAtiva, dataGlobal, datasPorProfessor, ehProfessor, faixaDiasSemana,
-        distribuicoes, professorSemana, professores, professoresVisiveis, semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa]);
+        distribuicoesPorGrupo, gruposProfessores, professorSemana, professores, professoresVisiveis, semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa]);
 
     const layout = useLayoutR4();
     const professoresComAula = new Set(colunasCalculadas.filter(({ aulas }) =>
@@ -703,9 +723,7 @@ export default function AbaMapaDia({
         setAulaArrastando(null);
     }
 
-    function unidadeDaTransferencia(aula: AgendamentoAdmin, destino: ProfessorAdmin, data: string) {
-        const alocacao = distribuicoes[data]?.[destino.id];
-        if (alocacao) return unidades.find(unidade => unidade.id === alocacao);
+    function unidadeDaTransferencia(aula: AgendamentoAdmin, destino: ProfessorAdmin) {
         const origem = unidades.find((unidade) => unidade.id === aula.unidade_id);
         const unidadeDestino = unidades.find((unidade) => unidade.id === destino.unidade_id);
         if (!origem?.unidade_presencial_id || unidadeDestino?.unidade_presencial_id) return unidadeDestino;
@@ -731,7 +749,7 @@ export default function AbaMapaDia({
         setSalvandoTransferencia(true);
         try {
             const { aula, professorDestino, novaData, novoHorario } = transferenciaPendente;
-            const unidadeDestino = unidadeDaTransferencia(aula, professorDestino, novaData);
+            const unidadeDestino = unidadeDaTransferencia(aula, professorDestino);
             if (!unidadeDestino) {
                 setErroTransferencia('A unidade de destino não tem sala online ativa para esta aula.');
                 return;
@@ -872,8 +890,8 @@ export default function AbaMapaDia({
                                 } else setDistribuirAberto(true);
                             }}>
                             <ArrowRightLeft aria-hidden="true" />Distribuir unidades
-                            {Object.keys(distribuicoes[dataGlobal] ?? {}).length > 0 && (
-                                <span className="rounded-full bg-sky-500/15 px-1.5 text-[11px]">{Object.keys(distribuicoes[dataGlobal]).length}</span>
+                            {totalRemanejados > 0 && (
+                                <span className="rounded-full bg-sky-500/15 px-1.5 text-[11px]">{totalRemanejados}</span>
                             )}
                         </button>}
                         {podeAgendar && <button type="button"
@@ -930,7 +948,7 @@ export default function AbaMapaDia({
                             {gruposColunas.map(({ id, dias }) => {
                                 const [{ prof, data }] = dias;
                                 const expandida = dias.length > 1;
-                                const unidadeDoDia = unidades.find(u => u.id === distribuicoes[expandida ? dataGlobal : data]?.[prof.id]);
+                                const unidadeDoDia = unidades.find(u => u.id === distribuicoesPorGrupo[expandida ? dataGlobal : data]?.[prof.id]);
                                 const props = layout?.item(id, 'mapa_colunas', semana ? formatarDiaCurtoPT(data) : prof.nome);
                                 return <section className={styles.cartaoProfessor} key={id} {...props}
                                     style={{ ...props?.style, order: undefined }}>
@@ -1339,7 +1357,7 @@ export default function AbaMapaDia({
                                     <strong className={clsTitulo}>
                                         {transferenciaPendente.novoHorario}
                                     </strong>{' · '}
-                                    {unidadeDaTransferencia(transferenciaPendente.aula, transferenciaPendente.professorDestino, transferenciaPendente.novaData)?.nome || 'Sala online indisponível'}?
+                                    {unidadeDaTransferencia(transferenciaPendente.aula, transferenciaPendente.professorDestino)?.nome || 'Sala online indisponível'}?
                                 </p>
 
                                 <div className="grid grid-cols-2 gap-3 pt-2">
@@ -1482,8 +1500,7 @@ export default function AbaMapaDia({
                 escuro={escuro}
                 roleUsuario={roleUsuario}
                 professorTravadoId={professorTravadoId}
-                distribuicoesMapa={distribuicoes}
-                unidadeInicialId={distribuicoes[modalDataInicial]?.[modalProfInicial] || unidadeIdAtiva || professores.find((prof) => prof.id === modalProfInicial)?.unidade_id || 0}
+                unidadeInicialId={professores.find((prof) => prof.id === modalProfInicial)?.unidade_id || unidadeIdAtiva || 0}
                 professorInicialId={modalProfInicial}
                 dataInicial={modalDataInicial}
                 horaInicial={modalHoraInicial}

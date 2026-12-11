@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Informe datas válidas.' }, { status: 400 });
     }
     const distribuicoes = await sql`
-        SELECT d.professor_id, to_char(d.data, 'YYYY-MM-DD') AS data, d.unidade_id
+        SELECT d.professor_id, to_char(d.data, 'YYYY-MM-DD') AS data, coalesce(u.unidade_presencial_id, d.unidade_id) AS unidade_id
         FROM r4_distribuicao_unidades d
         JOIN unidades u ON u.id = d.unidade_id AND u.ativa
         WHERE d.data = ANY(${datas}::date[])
@@ -48,9 +48,9 @@ export async function PUT(req: NextRequest) {
             SELECT * FROM jsonb_to_recordset(${JSON.stringify(alteracoes)}::jsonb)
             AS e(professor_id int, unidade_id int)
         ), validos AS (
-            SELECT e.professor_id, nullif(e.unidade_id, p.unidade_id) AS unidade_id
+            SELECT e.professor_id, e.unidade_id
             FROM entrada e JOIN professores p ON p.id = e.professor_id AND p.ativo
-            LEFT JOIN unidades u ON u.id = e.unidade_id AND u.ativa
+            LEFT JOIN unidades u ON u.id = e.unidade_id AND u.ativa AND u.unidade_presencial_id IS NULL
             WHERE e.unidade_id IS NULL OR u.id IS NOT NULL
         ), validacao AS (
             SELECT (SELECT count(*) FROM validos) = (SELECT count(*) FROM entrada) AS ok
