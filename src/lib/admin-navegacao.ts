@@ -5,12 +5,17 @@ export type ModuloAdmin = (typeof MODULOS_ADMIN)[number];
 export type PaginaAdmin = 'inicio' | ModuloAdmin;
 
 export const MODULOS_PORTAL: readonly PaginaAdmin[] = ['portal', 'portal-textos', 'portal-regras', 'datas', 'unidades', 'whatsapp'];
-export const MODULOS_GESTAO: readonly PaginaAdmin[] = ['agendamentos', 'alunos', 'controle-alunos', 'professores', 'metas', 'configuracoes', 'textos'];
+export const MODULOS_GESTAO: readonly PaginaAdmin[] = ['alunos', 'controle-alunos', 'professores', 'metas', 'configuracoes'];
+
+export function moduloAdminRetirado(pagina: string) {
+    return pagina === 'agendamentos' || pagina === 'textos';
+}
 
 export function podeAcessarModulo(role: RoleSistema, pagina: PaginaAdmin) {
+    if (moduloAdminRetirado(pagina)) return false;
     if (pagina === 'inicio' || role === 'admin') return true;
     if (role === 'professor') return ['mapa', 'alunos', 'controle-alunos', 'recepcao', 'metas'].includes(pagina);
-    return pagina === 'mapa' || pagina === 'agendamentos' || pagina === 'alunos' || pagina === 'professores' || pagina === 'controle-alunos' || pagina === 'recepcao' || pagina === 'pix-fechamento';
+    return pagina === 'mapa' || pagina === 'alunos' || pagina === 'professores' || pagina === 'controle-alunos' || pagina === 'recepcao' || pagina === 'pix-fechamento';
 }
 
 export function enderecoAdmin(pagina: PaginaAdmin) {

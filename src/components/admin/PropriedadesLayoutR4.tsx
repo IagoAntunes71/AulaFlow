@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { MODULOS_ADMIN } from '@/lib/admin-navegacao';
+import { MODULOS_ADMIN, moduloAdminRetirado } from '@/lib/admin-navegacao';
 import { ESPACAMENTOS, FONTES, GRUPOS_CARDS, ICONES_CARDS, LARGURAS, PESOS, SUPERFICIES, TAMANHOS_TEXTO,
     moduloLayout, type PosicaoLayout, type TextoLayout } from '@/lib/layout-admin';
 import type { useEditorLayoutR4 } from './EditorLayoutR4';
@@ -13,6 +13,7 @@ export const nomesModulos = {
     portal: 'Portal do Aluno', 'portal-textos': 'Textos do Portal', 'portal-regras': 'Regras do Portal',
     'pix-fechamento': 'Pix e Fechamento',
 };
+const modulosAtivos = MODULOS_ADMIN.filter(modulo => !moduloAdminRetirado(modulo));
 const nomesGrupos = ['Visão geral', 'Boas-vindas e aulas da semana', 'Mapa por unidade', 'Atendimento e agenda', 'Metas de feedback'];
 const cores = ['#ffffff','#0b1e3b','#0e7c86','#0f766e','#fef3c7','#f1f5f9'];
 
@@ -61,7 +62,7 @@ function NovoCard({ editor }: { editor: Editor }) {
         <label>Descrição<textarea name="descricao" maxLength={1600} rows={3} /></label>
         <label>Ícone<select name="icone"><option value="">Automático</option>{ICONES_CARDS.map((icone) => <option key={icone}>{icone}</option>)}</select></label>
         {tipo === 'atalho' && <label>Destino<select name="modulo" required><option value="">Selecione</option>
-            {MODULOS_ADMIN.map((modulo) => <option key={modulo} value={modulo}>{nomesModulos[modulo]}</option>)}
+            {modulosAtivos.map((modulo) => <option key={modulo} value={modulo}>{nomesModulos[modulo]}</option>)}
         </select></label>}
         <button type="submit" disabled={editor.ocupado}>Inserir card</button>
     </form>;
@@ -130,8 +131,8 @@ function Propriedades({ editor, id }: { editor: Editor; id: string }) {
         </>}
         <Cor titulo="Cor geral do card" valor={pos.corTexto} fallback="#0f172a" alterar={(corTexto) => alterar({ corTexto })} />
         <Cor titulo="Cor dos ícones" valor={pos.corIcone} fallback="#0e7c86" alterar={(corIcone) => alterar({ corIcone })} />
-        {permiteDestino && <Opcoes titulo="Destino do atalho" valor={pos.modulo} opcoes={MODULOS_ADMIN}
-            nomes={MODULOS_ADMIN.map((modulo) => nomesModulos[modulo])} alterar={(modulo) => {
+        {permiteDestino && <Opcoes titulo="Destino do atalho" valor={pos.modulo} opcoes={modulosAtivos}
+            nomes={modulosAtivos.map((modulo) => nomesModulos[modulo])} alterar={(modulo) => {
                 if (!modulo && pos.card) return;
                 alterar({ modulo });
                 if (modulo) editor.atualizarTexto(id, 'titulo', { texto: nomesModulos[modulo] });

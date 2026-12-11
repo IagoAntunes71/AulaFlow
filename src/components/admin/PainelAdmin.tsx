@@ -20,10 +20,10 @@ import type { SessaoAdmin } from '@/lib/admin-auth';
 import { enderecoAdmin, MODULOS_GESTAO, MODULOS_PORTAL, podeAcessarModulo } from '@/lib/admin-navegacao';
 import { BarraLayoutR4, LayoutR4Context, useEditorLayoutR4 } from './EditorLayoutR4';
 import { CardsLayoutR4, TextosLivresR4, TextoLayoutR4 } from './ConteudoLayoutR4';
+import ExportacaoR4 from './ExportacaoR4';
 import InicioAdminR4, { type ResumoSemana } from './InicioAdminR4';
 import {
     Building2,
-    CalendarCheck2,
     CalendarDays,
     CalendarPlus,
     Camera,
@@ -35,6 +35,11 @@ import {
     EyeOff,
     FileText,
     GraduationCap,
+    LibraryBig,
+    Settings2,
+    ChartNoAxesCombined,
+    MessageSquareCheck,
+    ListChecks,
     Fingerprint,
     Lock,
     Mail,
@@ -680,21 +685,14 @@ export default function PainelAdmin({
         icone: React.ReactNode;
     }[] = [
         { id: 'inicio', rotulo: 'Início', subtitulo: 'Visão geral e atalhos', icone: <LayoutGrid className="w-4 h-4" /> },
-        { id: 'portal', rotulo: 'Portal do Aluno', subtitulo: 'Acesso, textos e automação', icone: <GraduationCap className="w-4 h-4" /> },
+        { id: 'portal', rotulo: 'Portal do Aluno', subtitulo: 'Acesso, textos e automação', icone: <LibraryBig className="w-4 h-4" /> },
         { id: 'portal-textos', rotulo: 'Textos do Portal', subtitulo: 'Conteúdo exibido às famílias', icone: <FileText className="w-4 h-4" /> },
-        { id: 'portal-regras', rotulo: 'Regras e automação', subtitulo: 'Antecedência e confirmação', icone: <ClipboardCheck className="w-4 h-4" /> },
-        { id: 'configuracoes', rotulo: 'Configurações', subtitulo: 'Agenda e permissões', icone: <LayoutGrid className="w-4 h-4" /> },
-        { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <Users className="w-4 h-4" /> },
+        { id: 'portal-regras', rotulo: 'Regras e automação', subtitulo: 'Antecedência e confirmação', icone: <ListChecks className="w-4 h-4" /> },
+        { id: 'configuracoes', rotulo: 'Configurações', subtitulo: 'Agenda e permissões', icone: <Settings2 className="w-4 h-4" /> },
+        { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <ChartNoAxesCombined className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
         { id: 'pix-fechamento', rotulo: 'Pix e Fechamento', subtitulo: 'Conferência Pix, pacotes e fechamento', icone: <Wallet size={16} strokeWidth={1.5} /> },
-        { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <ClipboardCheck className="w-4 h-4" /> },
-        {
-            id: 'agendamentos',
-            rotulo: 'Agendamentos',
-            subtitulo: 'Aulas e relatórios',
-            badge: confirmadosCount,
-            icone: <CalendarCheck2 className="w-4 h-4" />,
-        },
+        { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <MessageSquareCheck className="w-4 h-4" /> },
         {
             id: 'mapa',
             rotulo: 'Mapa do Dia',
@@ -707,12 +705,6 @@ export default function PainelAdmin({
             subtitulo: 'Responsáveis, WhatsApp e PIN',
             badge: alunos.length,
             icone: <Users className="w-4 h-4" />,
-        },
-        {
-            id: 'textos',
-            rotulo: 'Textos e cores do Admin',
-            subtitulo: 'Cabeçalhos, rótulos e identidade do R4',
-            icone: <FileText className="w-4 h-4" />,
         },
         {
             id: 'datas',
@@ -1217,7 +1209,10 @@ export default function PainelAdmin({
                         </div>
                     </section>}
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
-                    {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
+                    {aba === 'configuracoes' && admin && <div className="space-y-4">
+                        <ExportacaoR4 className={clsCard + ' grid w-full max-w-sm gap-1 rounded-xl border p-4'} />
+                        <ConfiguracoesOperacaoR4 />
+                    </div>}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}

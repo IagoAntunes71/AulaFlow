@@ -1,6 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
-import ExportacaoR4 from './ExportacaoR4';
 import AutomacoesWhatsAppR4 from './AutomacoesWhatsAppR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 import { useState, type ReactNode } from 'react';
@@ -17,7 +16,7 @@ type QuantidadesSemana = { total: number; marcadas: number; realizadas: number; 
 export type ResumoSemana = QuantidadesSemana & { inicio: string; fim: string; dias?: (QuantidadesSemana & { data: string })[] };
 
 const perfis = { admin: 'Administrador', atendimento: 'Atendimento', professor: 'Professor' };
-const atalhosOperacao = ['recepcao', 'agendamentos', 'alunos', 'controle-alunos'];
+const atalhosOperacao = ['alunos', 'professores', 'recepcao', 'controle-alunos'];
 const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const segmentos = [
     { id: 'realizadas', label: 'Realizadas' }, { id: 'marcadas', label: 'Agendadas' },
@@ -133,7 +132,7 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                     const personalizado = layout?.layout[id];
                     const href = destino(id, enderecoMapa(hoje, unidade.id));
                     const nome = unidade.id === 'todas' ? textoR4(unidade.nome) : unidade.nome;
-                    return href && <Link className={css.card} key={id} href={href}
+                return href && <Link className={css.card} key={id} href={href}
                         target={personalizado?.modulo ? undefined : '_blank'} rel={personalizado?.modulo ? undefined : 'noopener'}
                         {...layout?.item(id, 'unidades', nome)}>
                         <span className={css.icones}><IconeLayoutR4 icone={personalizado?.icone} fallback={<Building2 size={22} />} />
@@ -147,27 +146,23 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
             </div>
         </section>}
 
-        {(perfil.role === 'admin' || atalhos.some((item) => item.id !== 'recepcao') || Object.values(layout?.layout ?? {}).some((pos) => pos.card?.grupo === 'atalhos')) &&
+        {(perfil.role === 'admin' || atalhos.length > 0 || Object.values(layout?.layout ?? {}).some((pos) => pos.card?.grupo === 'atalhos')) &&
         <section className={css.secao} {...layout?.item('bloco_atalhos', 'secoes', 'Atendimento e agenda')}>
             <div className={css.cabecalho}><h2><TextoLayoutR4 id="bloco_atalhos" campo="titulo"
                 texto={textoR4(perfil.role === 'professor' ? 'Minha agenda' : 'Atendimento e agenda')} /></h2></div>
-            <div className={css.grade} data-r4-layout-grid="atalhos">{atalhos.filter((item) => item.id !== 'recepcao').map((item) => {
+            <div className={css.grade} data-r4-layout-grid="atalhos">{atalhos.map((item, ordem) => {
                 const id = 'atalho_' + item.id;
                 const personalizado = layout?.layout[id];
                 const href = destino(id, enderecoAdmin(item.id));
+                const posicionamento = layout?.item(id, 'atalhos', item.rotulo);
                 return href && <Link className={css.card} key={id} href={href}
-                    {...layout?.item(id, 'atalhos', item.rotulo)}>
+                    {...posicionamento} style={{ ...posicionamento?.style, order: ordem }}>
                     <span className={css.icones}><IconeLayoutR4 icone={personalizado?.icone} fallback={item.icone} /><ArrowRight size={15} /></span>
-                    <strong>
-                        {item.id === 'agendamentos'
-                            ? 'Professores'
-                            : <TextoLayoutR4 id={id} campo="titulo" texto={textoR4(item.rotulo)} />}
-                    </strong>
+                    <strong><TextoLayoutR4 id={id} campo="titulo" texto={textoR4(item.rotulo)} /></strong>
                     <small><TextoLayoutR4 id={id} campo="descricao" texto={personalizado?.modulo ? 'Abrir módulo' : textoR4(item.subtitulo)} /></small>
                 </Link>;
             })}
-                {perfil.role === 'admin' && <AutomacoesWhatsAppR4 className={css.card} escuro={escuro} />}
-                {perfil.role === 'admin' && <ExportacaoR4 className={css.card} />}
+                {perfil.role === 'admin' && <AutomacoesWhatsAppR4 className={css.card + ' order-4'} escuro={escuro} />}
                 <CardsLayoutR4 grupo="atalhos" perfil={perfil.role} />
             </div>
         </section>}
