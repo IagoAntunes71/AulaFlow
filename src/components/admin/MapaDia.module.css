@@ -607,7 +607,7 @@
     border: 0;
     border-radius: 9px;
     background: transparent;
-    color: var(--texto-personalizado, var(--ink));
+    color: var(--card-texto);
     padding: 5px 8px 5px 13px;
     box-shadow: none;
     transition: filter 150ms ease;
@@ -618,18 +618,9 @@
     width: auto;
     border-inline-start: 4px solid var(--borda-evento);
     border-radius: inherit;
-    background: var(--cor-personalizada, color-mix(in srgb, var(--borda-evento) 17%, var(--surface)));
+    background: var(--card-fundo);
     box-shadow: 0 1px 2px var(--shadow);
 }
-.mapa[data-tema='escuro'] .diaGrade .aula::before {
-    background: var(--cor-personalizada, color-mix(in srgb, var(--borda-evento) 24%, var(--surface)));
-}
-.mapa .diaGrade .aula[data-status='confirmado'] { --borda-evento: #10b981; }
-.mapa .diaGrade .aula:is([data-status='agendado'], [data-status='reservado'], [data-status='pendente']) { --borda-evento: #0284c7; }
-.mapa .diaGrade .aula:is([data-status='realizado'], [data-status='concluido']) { --borda-evento: #6366f1; }
-.mapa .diaGrade .aula:is([data-status='desmarcado'], [data-status='desmarcado_com_cobranca'], [data-status='desmarcado_sem_cobranca']) { --borda-evento: #8b5cf6; }
-.mapa .diaGrade .aula[data-status='cancelado'] { --borda-evento: #64748b; }
-.mapa[data-tema='escuro'] .diaGrade .aula:is([data-status='agendado'], [data-status='reservado'], [data-status='pendente']) { --borda-evento: #38bdf8; }
 .mapa .diaGrade .aula:hover { filter: brightness(.95); }
 .mapa .diaGrade .aula:focus-visible { outline: 2px solid var(--borda-evento); outline-offset: -4px; }
 .mapa .diaGrade .aula strong { font-size: 12px; line-height: 14px; margin: 1px 0; }
@@ -732,3 +723,14 @@
 }
 
 .mapa .diaGrade .aula[data-curta='true'] { padding-block: 1px; }
+
+
+.mapa .diaGrade .aula { gap: 2px; }
+.mapa .diaGrade .aula .aulaHora { font-size: 11px; line-height: 12px; margin-bottom: 2px; }
+.mapa .diaGrade .aula strong { align-items: flex-start; font-size: 12px; line-height: 14px; }
+.mapa .diaGrade .aula strong > svg { margin-top: 1px; }
+.mapa .diaGrade .aula small { font-size: 11px; line-height: 13px; }
+.mapa .diaGrade .aula[data-curta='true'] { gap: 1px; }
+.mapa .diaGrade .aula[data-curta='true'] .aulaHora { font-size: 11px; line-height: 11px; margin-bottom: 1px; }
+.mapa .diaGrade .aula[data-curta='true'] strong { font-size: 12px; line-height: 13px; }
+.mapa .diaGrade .aula[data-curta='true'] small { font-size: 11px; line-height: 12px; }

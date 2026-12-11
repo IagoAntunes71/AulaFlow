@@ -216,7 +216,7 @@ export default function AbaMapaDia({
     const [apresentacao, setApresentacao] = useState(false);
     const [somenteComAula, setSomenteComAula] = useState(false);
     const [nomeCompleto, setNomeCompleto] = useState(false);
-    const [corAluno, setCorAluno] = useState(true);
+    const [corAluno, setCorAluno] = useState(false);
     const [copiando, setCopiando] = useState(false);
     const [mensagemCopia, setMensagemCopia] = useState('');
     const [manuais, setManuais] = useState<number[] | null>(null);
@@ -1022,8 +1022,6 @@ export default function AbaMapaDia({
                                                         data-status={meta.valor} data-dividida={totalFaixas > 1} data-arrastando={aulaArrastando?.id === aula.id}
                                                         aria-label={`${aula.nome_aluno}, ${aula.materia}, ${formatarIntervaloCard(aula)}, ${textoR4(meta.rotulo)}`}
                                                         style={{ top: posicao(inicio), height: alturaEvento(inicio, fim),
-                                                            '--cor-personalizada': corAluno && cor ? fundo : undefined,
-                                                            '--texto-personalizado': corAluno && cor ? textoSobreCorMapa(fundo) : undefined,
                                                             '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
                                                             '--card-fundo': fundo,
                                                             '--card-texto': textoSobreCorMapa(fundo),
