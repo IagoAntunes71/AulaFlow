@@ -734,3 +734,8 @@
 .mapa .diaGrade .aula[data-curta='true'] .aulaHora { font-size: 11px; line-height: 11px; margin-bottom: 1px; }
 .mapa .diaGrade .aula[data-curta='true'] strong { font-size: 12px; line-height: 13px; }
 .mapa .diaGrade .aula[data-curta='true'] small { font-size: 11px; line-height: 12px; }
+
+.mapa .diaGrade .aula[data-nome-resumido='true'] .aulaHora { font-size: 12px; }
+.mapa .diaGrade .aula[data-nome-resumido='true'] strong { font-size: 13px; }
+.mapa .diaGrade .aula[data-nome-resumido='true'] small { font-size: 12px; }
+.mapa .diaGrade .aula[data-nome-resumido='true'][data-curta='true'] .unidadeAula { display: none; }

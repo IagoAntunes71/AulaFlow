@@ -38,7 +38,7 @@ import {
     User,
     X,
 } from 'lucide-react';
-import { CORES_MAPA_R4, FUNDOS_STATUS_MAPA_R4, nomeResumidoMapa, textoSobreCorMapa } from '@/lib/visual-mapa';
+import { CORES_MAPA_R4, FUNDOS_STATUS_MAPA_R4, textoSobreCorMapa } from '@/lib/visual-mapa';
 import { RoleSistema } from '@/lib/admin-auth';
 import {
     LISTA_STATUS_AULA_R4,
@@ -1013,12 +1013,15 @@ export default function AbaMapaDia({
                                                 const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
                                                 const fundo = cor || FUNDOS_STATUS_MAPA_R4[meta.valor] || '#dadee5';
                                                 const alunoCompleto = [aula.nome_aluno, aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ');
-                                                    const materiaCompleta = rotuloMateriaAula(aula.materia, duracaoDaAula(aula)) +
+                                                    const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];
+                                                const serieResumida = aula.serie_aluno?.replace(/\s*[-–—·]?\s*\bEnsino\s+(?:Médio|Fundamental)\b/gi, '').trim();
+                                                const alunoResumido = [primeiroNome, aula.colegio_aluno, serieResumida].filter(Boolean).join(' · ');
+                                                const materiaCompleta = rotuloMateriaAula(aula.materia, duracaoDaAula(aula)) +
                                                         (aula.modalidade_repasse?.endsWith(' X') ? ' X' : '');
                                                     return (
                                                     <button type="button" key={aula.id} className={styles.aula}
                                                         title={[formatarIntervaloCard(aula), alunoCompleto, materiaCompleta, aula.unidade_nome, textoR4(meta.rotulo)].filter(Boolean).join(' · ')}
-                                                        data-compacta={semana || prof.id === semanaExpandida} data-curta={fim - inicio < 60}
+                                                        data-compacta={semana || prof.id === semanaExpandida} data-nome-resumido={!nomeCompleto} data-curta={fim - inicio < 60}
                                                         data-status={meta.valor} data-dividida={totalFaixas > 1} data-arrastando={aulaArrastando?.id === aula.id}
                                                         aria-label={`${aula.nome_aluno}, ${aula.materia}, ${formatarIntervaloCard(aula)}, ${textoR4(meta.rotulo)}`}
                                                         style={{ top: posicao(inicio), height: alturaEvento(inicio, fim),
@@ -1035,7 +1038,7 @@ export default function AbaMapaDia({
                                                         <span className={styles.aulaHora}>
                                                             {formatarIntervaloCard(aula)}
                                                         </span>
-                                                        <strong><User aria-hidden="true" /><span>{[nomeCompleto ? aula.nome_aluno : nomeResumidoMapa(aula.nome_aluno), aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ')}</span></strong>
+                                                        <strong><User aria-hidden="true" /><span>{nomeCompleto ? alunoCompleto : alunoResumido}</span></strong>
                                                         <small><BookOpen aria-hidden="true" /><span>{materiaCompleta}</span></small>
                                                         {aula.unidade_nome && <small className={styles.unidadeAula}><Building2 aria-hidden="true" /><span>{aula.unidade_nome}</span></small>}
                                                     </button>
