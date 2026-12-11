@@ -23,7 +23,7 @@ import {
     Calendar,
     CalendarPlus,
     CalendarX,
-    Check,
+    BookOpen,
     ChevronLeft,
     ChevronRight,
     GraduationCap,
@@ -48,7 +48,6 @@ import {
 import { filtrarMateriasVisiveis } from '@/lib/cliente-helpers';
 import { adicionarDiasISO, horaParaMinutos, minutosParaHora } from '@/lib/horarios-reforco';
 import {
-    alturaSlotMapa,
     distribuirSobreposicoes,
     intervaloAula,
     intervaloBloqueio,
@@ -227,10 +226,9 @@ export default function AbaMapaDia({
     const gradeImagem = useRef<HTMLDivElement>(null);
     const [ocultos, setOcultos] = useState<number[]>([]);
     const [semanaExpandida, setSemanaExpandida] = useState<number | null>(null);
-    const [alturaDisponivel, setAlturaDisponivel] = useState(600);
     const reguaRef = useRef<HTMLDivElement>(null);
     const mapaRef = useRef<HTMLElement>(null);
-    const alturaSlot = alturaSlotMapa(cfg.intervalo, alturaDisponivel, Math.min(fimMapa - inicioMapa, Math.max(60, 20 * 60 - inicioMapa + cfg.intervalo)));
+    const alturaSlot = cfg.intervalo * 1.6;
     const horariosGrade = Array.from({ length: (fimMapa - inicioMapa) / cfg.intervalo }, (_, i) => inicioMapa + i * cfg.intervalo);
     const alturaGrade = horariosGrade.length * alturaSlot;
     const horasRegua = Array.from({ length: (fimMapa - inicioMapa) / 60 }, (_, i) => inicioMapa + i * 60);
@@ -477,9 +475,13 @@ export default function AbaMapaDia({
     }, []).filter(({ id }) => !layout?.layout[id]?.oculto)
         .sort((a, b) => (layout?.layout[a.id]?.order ?? 1000) - (layout?.layout[b.id]?.order ?? 1000));
     const colunas = gruposColunas.flatMap(({ dias }) => dias);
-    const temSemanaExpandida = gruposColunas.some(({ dias }) => dias.length > 1);
-    const larguraColunas = gruposColunas.map(({ dias }) => dias.length > 1 ? 'repeat(7, 112px)' :
-        temSemanaExpandida ? 'minmax(175px, 1fr)' : `minmax(${apresentacao ? 118 : semana ? 150 : 190}px, 1fr)`).join(' ');
+    const larguraDia = (dia: typeof colunas[number]) =>
+        Math.max(270, 48 + 164 * Math.max(1, ...dia.aulasExibidas.map(({ totalFaixas }) => totalFaixas)));
+    const podeAdicionarProfissional = !semana && (!ehProfessor || podeVerOutrasAgendas);
+    const larguraColunas = [
+        ...gruposColunas.map(({ dias }) => `minmax(${dias.reduce((total, dia) => total + larguraDia(dia), 0)}px, 1fr)`),
+        ...(podeAdicionarProfissional ? ['210px'] : []),
+    ].join(' ');
 
     const resumoAulas = new Map(colunas.flatMap((coluna) =>
         coluna.aulasExibidas.map(({ aula }) => [aula.id, aula] as const)));
@@ -494,12 +496,10 @@ export default function AbaMapaDia({
         const medir = () => {
             const alturaGradeVisivel = Math.max(260, Math.floor(window.innerHeight - grade.getBoundingClientRect().top - 8));
             grade.style.setProperty('--altura-mapa-visivel', alturaGradeVisivel + 'px');
-            const topo = regua.getBoundingClientRect().top + grade.scrollTop;
-            setAlturaDisponivel(Math.max(0, Math.floor(window.innerHeight - topo - 20)));
         };
         medir();
         const observador = new ResizeObserver(medir);
-        for (const elemento of [grade, regua.previousElementSibling, mapa.firstElementChild]) {
+        for (const elemento of [grade, regua.parentElement?.previousElementSibling, mapa.firstElementChild]) {
             if (elemento) observador.observe(elemento);
         }
         window.addEventListener('resize', medir);
@@ -507,7 +507,7 @@ export default function AbaMapaDia({
             observador.disconnect();
             window.removeEventListener('resize', medir);
         };
-    }, [temColunas, apresentacao]);
+    }, [temColunas, apresentacao, semana, semanaExpandida]);
 
     useEffect(() => {
         const grade = scrollGradeRef.current;
@@ -885,22 +885,22 @@ export default function AbaMapaDia({
                     <button type="button" className={styles.botao} onClick={() => void alternarApresentacao()}>Sair da tela cheia</button>
                 </div>}
                 {mensagemCopia && <p role="status" className="px-3 py-1 text-xs">{mensagemCopia}</p>}
-                {colunas.length === 0 ? (
+                {!temColunas && !podeAdicionarProfissional ? (
                     <p className={styles.vazio}>{textoR4("Nenhum professor encontrado com os filtros atuais.")}</p>
                 ) : (
                     <div ref={scrollGradeRef} onScroll={() => { if (hoverCard) setHoverCard(null); }}
                         className={styles.scroll} data-expandido={modoTelaCheia} data-arrastando={Boolean(aulaArrastando)}
                         tabIndex={0} aria-label={textoR4("Grade de horários")}>
                         <div className={styles.grade} ref={gradeImagem} style={{
-                            gridTemplateColumns: `58px ${larguraColunas}`,
+                            gridTemplateColumns: larguraColunas,
                         }}>
-                            <div className={`${styles.cabecalho} ${styles.canto}`}>{textoR4("Horário")}</div>
                             {gruposColunas.map(({ id, dias }) => {
                                 const [{ prof, data }] = dias;
                                 const expandida = dias.length > 1;
                                 const props = layout?.item(id, 'mapa_colunas', semana ? formatarDiaCurtoPT(data) : prof.nome);
-                                return <div className={styles.cabecalho} key={id} {...props}
-                                    style={{ ...props?.style, order: undefined, gridColumn: `span ${dias.length}` }}>
+                                return <section className={styles.cartaoProfessor} key={id} {...props}
+                                    style={{ ...props?.style, order: undefined }}>
+                                    <div className={styles.cabecalho}>
                                     {semana ? (
                                         <div className={styles.professor}>
                                             <span className={styles.avatar}><Calendar /></span>
@@ -925,10 +925,7 @@ export default function AbaMapaDia({
                                                 )}
                                                 <div>
                                                     <strong title={prof.nome}>{prof.nome}</strong>
-                                                    {prof.unidade_nome && <small className={styles.unidadeProfessor}>{prof.unidade_nome}</small>}
-                                                    <small title={filtrarMateriasVisiveis(prof.materias).join(' · ')}>
-                                                        {filtrarMateriasVisiveis(prof.materias).join(' · ') || '—'}
-                                                    </small>
+                                                    <small className={styles.unidadeProfessor}>{prof.unidade_nome || textoR4("Aulas")}</small>
                                                 </div>
                                             </div>
                                             {expandida ? (
@@ -945,103 +942,126 @@ export default function AbaMapaDia({
                                                 <button type="button" aria-label={`Semana de ${prof.nome}`} title="Expandir ou recolher semana"
                                                     aria-pressed={semanaExpandida === prof.id}
                                                     onClick={() => setSemanaExpandida((atual) => atual === prof.id ? null : prof.id)}><Calendar /></button>
-                                                <button type="button" aria-label={`Dia anterior para ${prof.nome}`}
-                                                    onClick={() => alterarDataProfessor(prof.id, adicionarDiasISO(data, -1))}><ChevronLeft /></button>
                                                 <label className={styles.data}>
                                                     {formatarDiaCurtoPT(data)}
                                                     <input type="date" aria-label={`Data de ${prof.nome}`} value={data}
                                                         onChange={(e) => alterarDataProfessor(prof.id, e.target.value)} />
                                                 </label>
-                                                <button type="button" aria-label={`Próximo dia para ${prof.nome}`}
-                                                    onClick={() => alterarDataProfessor(prof.id, adicionarDiasISO(data, 1))}><ChevronRight /></button>
                                             </div>}
                                         </>
                                     )}
-                                </div>;
-                            })}
-                            <div ref={reguaRef} className={styles.horas} style={{ height: alturaGrade }}>
-                                {horasRegua.map((minuto) => (
-                                    <div key={minuto} className={styles.hora} style={{ height: posicao(inicioMapa + 60) }}>
-                                        <b>{minutosParaHora(minuto)}</b>
                                     </div>
-                                ))}
-                                
-                            </div>
-                            {colunas.map(({ chave, prof, data, aulas, bloqueios, bloqueiosOriginais, aulasExibidas }) => (
-                                <div className={styles.coluna} key={chave} style={{ height: alturaGrade }}>
-                                    {horariosGrade.map((minuto) => {
-                                        const hora = minutosParaHora(minuto);
-                                        const chaveSlot = chave + '-' + hora;
-                                        const ocupado = bloqueiosOriginais.some((b) => minuto < b.fim && minuto + cfg.intervalo > b.inicio) ||
-                                            aulas.some(({ aula, inicio, fim }) =>
-                                                obterMetaStatusR4(aula.status).ocupaHorario && minuto < fim && minuto + cfg.intervalo > inicio);
-                                        return (
-                                            <div key={hora} className={styles.slot} data-cheio={ocupado} data-fim-hora={(minuto + cfg.intervalo) % 60 === 0}
-                                                data-drop={alvoDrop === chaveSlot} style={{ height: alturaSlot }}
-                                                onDragOver={(e) => {
-                                                    if (!aulaArrastando || ehProfessor || !podeAgendar) return;
-                                                    e.preventDefault();
-                                                    setAlvoDrop(chaveSlot);
-                                                }}
-                                                onDragLeave={(e) => {
-                                                    if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
-                                                        setAlvoDrop((atual) => atual === chaveSlot ? null : atual);
-                                                }}
-                                                onDrop={(e) => soltarAulaNaCelula(e, prof, data, hora)}>
-                                                {!ocupado && (podeAgendar || ehProfessor) && (
-                                                    <button data-fora-clipboard type="button"
-                                                        aria-label={`${ehProfessor && !podeAgendar ? 'Bloquear' : 'Agendar'} ${hora}, ${prof.nome}, ${formatarDiaCurtoPT(data)}`}
-                                                        onClick={() => abrirModalCriacao(ehProfessor && !podeAgendar ? 'bloqueio' : 'aula', prof.id, hora, data)}>
-                                                        <Plus /><span>{hora}</span>
-                                                    </button>
-                                                )}
+                                    <div className={styles.diasGrade} style={{
+                                        gridTemplateColumns: dias.map(dia => `minmax(${larguraDia(dia)}px, 1fr)`).join(' '),
+                                    }}>
+                                    {dias.map(({ chave, prof, data, aulas, bloqueios, bloqueiosOriginais, aulasExibidas }, indice) => (
+                                        <div className={styles.diaGrade} key={chave}>
+                                            <div ref={id === gruposColunas[0]?.id && indice === 0 ? reguaRef : undefined}
+                                                className={styles.horas} aria-hidden="true">
+                                                {horasRegua.map(minuto => (
+                                                    <div key={minuto} className={styles.hora} style={{ height: posicao(inicioMapa + 60) }}>
+                                                        <b>{minutosParaHora(minuto)}</b>
+                                                    </div>
+                                                ))}
                                             </div>
-                                        );
-                                    })}
-                                    {bloqueios.map(({ bloqueio, inicio, fim, faixa, totalFaixas }) => (
-                                        <button type="button" key={bloqueio.id + '-' + inicio} className={styles.bloqueio} disabled={bloqueio.origem !== 'manual'}
-                                            style={{ top: posicao(inicio), height: posicao(fim) - posicao(inicio),
-                                                left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` }}
-                                            title={`${bloqueio.origem === 'manual' ? formatarMotivoBloqueio(bloqueio.motivo) : 'Bloqueio de agenda'} · ${minutosParaHora(inicio)}–${minutosParaHora(fim)}`}
-                                            onClick={() => abrirDetalhesBloqueio(bloqueio, prof.nome)}>
-                                            <span><Ban />{minutosParaHora(inicio)}–{minutosParaHora(fim)}</span>
-                                            <strong>{bloqueio.origem === 'manual' ? formatarMotivoBloqueio(bloqueio.motivo) : 'Bloqueio de agenda'}</strong>
-                                        </button>
-                                    ))}
-                                    {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
-                                        const meta = obterMetaStatusR4(aula.status);
-                                        const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
-                                        const fundo = cor || FUNDOS_STATUS_MAPA_R4[meta.valor] || '#dadee5';
-                                        return (
-                                            <button type="button" key={aula.id} className={styles.aula + ' transition-colors duration-150 ease-out'}
-                                                title={`${aula.nome_aluno} · ${aula.materia} · ${formatarIntervaloCard(aula)} · ${aula.unidade_nome || ""} · ${meta.rotulo}`}
-                                                data-compacta={semana || prof.id === semanaExpandida} data-curta={posicao(fim) - posicao(inicio) < 34}
-                                                data-status={meta.valor} data-dividida={totalFaixas > 1} data-arrastando={aulaArrastando?.id === aula.id}
-                                                aria-label={`${aula.nome_aluno}, ${aula.materia}, ${formatarIntervaloCard(aula)}, ${textoR4(meta.rotulo)}`}
-                                                style={{ top: posicao(inicio), height: posicao(fim) - posicao(inicio),
-                                                    '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
-                                                    '--card-fundo': fundo,
-                                                    '--card-texto': textoSobreCorMapa(fundo),
-                                                    left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` } as CSSProperties}
-                                                draggable={!ehProfessor && podeAgendar && meta.ocupaHorario}
-                                                onDragStart={(e) => iniciarArrasteAula(e, aula)}
-                                                onDragEnd={() => { setAulaArrastando(null); setAlvoDrop(null); }}
-                                                onMouseEnter={(e) => { if (!apresentacao) abrirHoverCard(e, aula); }}
-                                                onMouseLeave={() => setHoverCard(null)}
-                                                onClick={() => { setHoverCard(null); setAulaSelecionada(aula); }}>
-                                                <span className={styles.aulaHora}>
-                                                    {meta.valor === 'confirmado' ? <Check /> : <i />}
-                                                    {formatarIntervaloCard(aula)}
-                                                </span>
-                                                <strong><User aria-hidden="true" /><span>{nomeCompleto ? aula.nome_aluno : nomeResumidoMapa(aula.nome_aluno)}</span></strong>
-                                                <small><GraduationCap aria-hidden="true" />{rotuloMateriaAula(aula.materia, duracaoDaAula(aula))}{aula.modalidade_repasse?.endsWith(' X') ? ' X' : ''}</small>
-                                                {aula.unidade_nome && <small><Building2 aria-hidden="true" />{aula.unidade_nome}</small>}
-                                            </button>
-                                        );
-                                    })}
+                                            <div className={styles.coluna} style={{
+                                                height: alturaGrade,
+                                                '--meia-hora': `${posicao(inicioMapa + 30)}px`,
+                                            } as CSSProperties}>
+                                            {horariosGrade.map((minuto) => {
+                                                const hora = minutosParaHora(minuto);
+                                                const chaveSlot = chave + '-' + hora;
+                                                const ocupado = bloqueiosOriginais.some((b) => minuto < b.fim && minuto + cfg.intervalo > b.inicio) ||
+                                                    aulas.some(({ aula, inicio, fim }) =>
+                                                        obterMetaStatusR4(aula.status).ocupaHorario && minuto < fim && minuto + cfg.intervalo > inicio);
+                                                return (
+                                                    <div key={hora} className={styles.slot} data-cheio={ocupado} data-fim-hora={(minuto + cfg.intervalo) % 60 === 0}
+                                                        data-drop={alvoDrop === chaveSlot} style={{ height: alturaSlot }}
+                                                        onDragOver={(e) => {
+                                                            if (!aulaArrastando || ehProfessor || !podeAgendar) return;
+                                                            e.preventDefault();
+                                                            setAlvoDrop(chaveSlot);
+                                                        }}
+                                                        onDragLeave={(e) => {
+                                                            if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget))
+                                                                setAlvoDrop((atual) => atual === chaveSlot ? null : atual);
+                                                        }}
+                                                        onDrop={(e) => soltarAulaNaCelula(e, prof, data, hora)}>
+                                                        {!ocupado && (podeAgendar || ehProfessor) && (
+                                                            <button data-fora-clipboard type="button"
+                                                                aria-label={`${ehProfessor && !podeAgendar ? 'Bloquear' : 'Agendar'} ${hora}, ${prof.nome}, ${formatarDiaCurtoPT(data)}`}
+                                                                onClick={() => abrirModalCriacao(ehProfessor && !podeAgendar ? 'bloqueio' : 'aula', prof.id, hora, data)}>
+                                                                <Plus /><span>{hora}</span>
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+                                            {bloqueios.map(({ bloqueio, inicio, fim, faixa, totalFaixas }) => (
+                                                <button type="button" key={bloqueio.id + '-' + inicio} className={styles.bloqueio} disabled={bloqueio.origem !== 'manual'}
+                                                    style={{ top: posicao(inicio), height: posicao(fim) - posicao(inicio),
+                                                        left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` }}
+                                                    title={`${bloqueio.origem === 'manual' ? formatarMotivoBloqueio(bloqueio.motivo) : 'Bloqueio de agenda'} · ${minutosParaHora(inicio)}–${minutosParaHora(fim)}`}
+                                                    onClick={() => abrirDetalhesBloqueio(bloqueio, prof.nome)}>
+                                                    <span><Ban />{minutosParaHora(inicio)}–{minutosParaHora(fim)}</span>
+                                                    <strong>BLOQUEIO</strong>
+                                                    <small>{bloqueio.motivo ? formatarMotivoBloqueio(bloqueio.motivo) : 'Indisponível'}</small>
+                                                </button>
+                                            ))}
+                                            {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
+                                                const meta = obterMetaStatusR4(aula.status);
+                                                const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
+                                                const fundo = cor || FUNDOS_STATUS_MAPA_R4[meta.valor] || '#dadee5';
+                                                return (
+                                                    <button type="button" key={aula.id} className={styles.aula}
+                                                        title={`${aula.nome_aluno} · ${aula.materia} · ${formatarIntervaloCard(aula)} · ${aula.unidade_nome || ""} · ${meta.rotulo}`}
+                                                        data-compacta={semana || prof.id === semanaExpandida} data-curta={posicao(fim) - posicao(inicio) < 34}
+                                                        data-status={meta.valor} data-dividida={totalFaixas > 1} data-arrastando={aulaArrastando?.id === aula.id}
+                                                        aria-label={`${aula.nome_aluno}, ${aula.materia}, ${formatarIntervaloCard(aula)}, ${textoR4(meta.rotulo)}`}
+                                                        style={{ top: posicao(inicio), height: posicao(fim) - posicao(inicio),
+                                                            '--cor-personalizada': corAluno && cor ? fundo : undefined,
+                                                            '--texto-personalizado': corAluno && cor ? textoSobreCorMapa(fundo) : undefined,
+                                                            '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
+                                                            '--card-fundo': fundo,
+                                                            '--card-texto': textoSobreCorMapa(fundo),
+                                                            left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` } as CSSProperties}
+                                                        draggable={!ehProfessor && podeAgendar && meta.ocupaHorario}
+                                                        onDragStart={(e) => iniciarArrasteAula(e, aula)}
+                                                        onDragEnd={() => { setAulaArrastando(null); setAlvoDrop(null); }}
+                                                        onMouseEnter={(e) => { if (!apresentacao) abrirHoverCard(e, aula); }}
+                                                        onMouseLeave={() => setHoverCard(null)}
+                                                        onClick={() => { setHoverCard(null); setAulaSelecionada(aula); }}>
+                                                        <span className={styles.aulaHora}>
+                                                            {formatarIntervaloCard(aula)}
+                                                        </span>
+                                                        <strong><User aria-hidden="true" /><span>{[nomeCompleto ? aula.nome_aluno : nomeResumidoMapa(aula.nome_aluno), aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ')}</span></strong>
+                                                        <small><BookOpen aria-hidden="true" />{rotuloMateriaAula(aula.materia, duracaoDaAula(aula))}{aula.modalidade_repasse?.endsWith(' X') ? ' X' : ''}</small>
+                                                        {aula.unidade_nome && <small className={styles.unidadeAula}><Building2 aria-hidden="true" />{aula.unidade_nome}</small>}
+                                                    </button>
+                                                );
+                                            })}
                                     
-                                </div>
-                            ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                    </div>
+                                </section>;
+                            })}
+                            {podeAdicionarProfissional && (
+                                <button type="button" className={styles.adicionarProfissional} data-fora-clipboard
+                                    onClick={() => {
+                                        if (ocultos.length) {
+                                            setOcultos([]);
+                                            return;
+                                        }
+                                        setUnidadeManual(unidadeEndereco || 'todas');
+                                        setRascunhoManual(manuais ?? professoresVisiveis.map(prof => prof.id));
+                                        dialogoManual.current?.showModal();
+                                    }}>
+                                    <Plus aria-hidden="true" />
+                                    {textoR4("Adicionar profissional")}
+                                </button>
+                            )}
                         </div>
                     </div>
                 )}
