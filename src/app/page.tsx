@@ -1,5 +1,4 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { motion, useReducedMotion } from 'motion/react';
 import { RegrasInicio, NumeroInicio, molaInicio } from '@/components/portal/InicioMotion';
@@ -547,6 +546,7 @@ export default function PaginaAgendamentoReforco() {
 
   async function handleVerificarTelefone(e: React.FormEvent) {
     e.preventDefault();
+    if (inicializandoPortal || buscandoCliente) return;
     const tel = normalizarTelefone(telefoneInput);
 
     if (tel.length < 10 || tel.length > 11) {
@@ -1371,10 +1371,6 @@ export default function PaginaAgendamentoReforco() {
             </div>
   );
 
-  if (inicializandoPortal) return <main className={escuro ? 'bg-[#0B0F19] min-h-dvh' : 'bg-white min-h-dvh'}>
-    <ModuleLoadingState title="Carregando Portal do Aluno..." dark={escuro} />
-  </main>;
-
   if (!telefoneConfirmado) {
     const destaqueAcesso = escuro ? 'text-[#38BDF8]' : 'text-sky-800';
     const bordaAcesso = escuro ? 'border-slate-700' : 'border-slate-200';
@@ -1408,7 +1404,7 @@ export default function PaginaAgendamentoReforco() {
               <Image src="/logo-r4-natal.png" alt="R4" width={88} height={100} className="h-20 w-auto object-contain" loading="eager" unoptimized />
               <h1 className="font-serif text-4xl font-semibold tracking-tight">Portal do Aluno</h1>
             </header>
-            <section aria-label="Acesso ao Portal do Aluno" className={`space-y-4 rounded-2xl border p-5 shadow-xl transition-colors duration-200 sm:p-6 ${bordaAcesso} ${escuro ? 'bg-[#151E32] shadow-black/20' : 'bg-white shadow-slate-900/5'}`}>
+            <section aria-label="Acesso ao Portal do Aluno" aria-busy={inicializandoPortal} className={`space-y-4 rounded-2xl border p-5 shadow-xl transition-colors duration-200 sm:p-6 ${bordaAcesso} ${escuro ? 'bg-[#151E32] shadow-black/20' : 'bg-white shadow-slate-900/5'}`}>
                 {etapaLogin === 'telefone' && (
                     <>
                       <div className="space-y-1">
@@ -1451,7 +1447,7 @@ export default function PaginaAgendamentoReforco() {
                             disabled={buscandoCliente}
                             className={`w-full py-3 rounded-xl ${acaoAcesso}`}
                         >
-                          {buscandoCliente ? textoR4("Verificando...") : iniciandoCadastro ? 'Continuar cadastro' : textoR4("Continuar")}
+                          {buscandoCliente && !inicializandoPortal ? textoR4("Verificando...") : iniciandoCadastro ? 'Continuar cadastro' : textoR4("Continuar")}
                         </button>
                       </form>
                       <div className={`border-t pt-4 text-center text-sm ${bordaAcesso}`}>
@@ -2645,21 +2641,21 @@ export default function PaginaAgendamentoReforco() {
                                 </div>
                             )}
 
-                            <section className="space-y-4">
+                            <section className="space-y-4" aria-busy={carregandoHorarios}>
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h2 className={`text-base font-bold ${clsTitulo}`}>{textoR4("3. Horários Disponíveis (100 min) —")}{' '}
                                   {unidadeAtual?.nome || 'Unidade'}
                                 </h2>
-                                <span className={`text-xs ${clsSubtexto}`}>
-                          <NumeroInicio valor={professoresExibidos.length} />{' '}{alunoAtivo.serie?.trim()
-                              ? `${textoR4("professor(es) para")} ${alunoAtivo.serie.trim()}`
-                              : textoR4("professor(es)")}
-                        </span>
+                                {!carregandoHorarios && (
+                                  <span className={`text-xs ${clsSubtexto}`}>
+                                    <NumeroInicio valor={professoresExibidos.length} />{' '}{alunoAtivo.serie?.trim()
+                                        ? `${textoR4("professor(es) para")} ${alunoAtivo.serie.trim()}`
+                                        : textoR4("professor(es)")}
+                                  </span>
+                                )}
                               </div>
 
-                              {carregandoHorarios ? (
-                                  <ModuleLoadingState title="Carregando horários..." dark={escuro} />
-                              ) : datas.length === 0 ? null : professoresExibidos.length ===
+                              {carregandoHorarios || datas.length === 0 ? null : professoresExibidos.length ===
                               0 ? (
                                   <div
                                       className={`border rounded-2xl p-10 text-center text-sm ${clsCard} ${clsSubtexto}`}

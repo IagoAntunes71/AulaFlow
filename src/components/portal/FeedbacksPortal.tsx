@@ -1,5 +1,4 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -40,12 +39,11 @@ export default function FeedbacksPortal({ alvo, escuro, voltar, selecionar }: {
 
     useEffect(() => { if (aula) titulo.current?.focus(); }, [aula]);
 
-    return <section className="grid gap-3" aria-label="Feedbacks das aulas">
+    return <section className="grid gap-3" aria-label="Feedbacks das aulas" aria-busy={!lista && !erro}>
         <h2 className="text-lg font-bold">Feedbacks</h2>
         {erro && <div role="alert" className="grid gap-2"><p>{erro}</p><button type="button" className={acaoPortal}
             onClick={() => { avisar(''); tentar((n) => n + 1); }}>Tentar novamente</button></div>}
-        {!lista && !erro && <ModuleLoadingState title="Carregando feedbacks…..." />}
-        <AnimatePresence initial={false} mode="wait" onExitComplete={() => titulo.current?.focus()}>
+        <AnimatePresence mode="wait" onExitComplete={() => titulo.current?.focus()}>
         {alvo && lista ? <motion.div key="registro" className="grid gap-3"
             initial={reduzir ? false : { opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={animacao}>
             <motion.button type="button" whileTap={reduzir ? undefined : { scale: 0.98 }}
