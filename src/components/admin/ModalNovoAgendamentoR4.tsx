@@ -1,19 +1,19 @@
 'use client';
 import { motion, useReducedMotion } from 'motion/react';
-import ModalBloqueioR4 from './ModalBloqueioR4';
+import { gravarBloqueioR4, revisarHorarioBloqueio } from './ModalBloqueioR4';
+import css from './ModalNovoAgendamentoR4.module.css';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { adicionarDiasISO } from '@/lib/horarios-reforco';
+import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
 import type { RecorrenciaMapa, ConflitoMapa } from '@/lib/recorrencia-mapa';
-import { useEffect, useId, useState } from 'react';
-import { CalendarPlus, Check, Plus, Search, UserPlus, X } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Ban, BookOpen, Building2, CalendarPlus, Check, ChevronDown, Plus, UserRound, UsersRound, X } from 'lucide-react';
 import { RoleSistema } from '@/lib/admin-auth';
 import { materiasBase } from '@/lib/materia-aula';
-import { formatarDuracaoLabel } from '@/lib/agenda-status-r4';
 import {
     formatarDataBR,
     AlunoAdmin,
@@ -26,6 +26,13 @@ const HORAS_INICIO = Array.from({ length: 15 }, (_, i) =>
     String(8 + i).padStart(2, '0')
 );
 const MINUTOS_PASSO = ['00', '10', '20', '30', '40', '50'];
+
+const HORAS_BLOQUEIO = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTOS_BLOQUEIO = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
+function Linha({ icone, tom, children }: { icone: ReactNode; tom: 'azul' | 'indigo' | 'ambar' | 'verde'; children: ReactNode }) {
+    return <div className={css.linha}><span className={css.iconeCampo} data-tom={tom} aria-hidden="true">{icone}</span>{children}</div>;
+}
 
 export default function ModalNovoAgendamentoR4({
                                                    aberto, naRecepcao = false,
@@ -42,7 +49,6 @@ export default function ModalNovoAgendamentoR4({
                                                    professores,
                                                    alunos,
                                                    onSucessoAction,
-                                                   classes,
                                                }: {
     aberto: boolean;
     naRecepcao?: boolean;
@@ -63,10 +69,13 @@ export default function ModalNovoAgendamentoR4({
 }) {
     const reduzirRecepcao = useReducedMotion();
     const textoR4 = useTextoR4();
-    const { clsCard, clsSubCard, clsTitulo, clsSubtexto } = classes;
-    const clsInput = `${classes.clsInput} transition-all duration-150 focus:ring-2 focus:ring-sky-500/30`;
+    const tituloId = useId();
+    const dialogo = useRef<HTMLDialogElement>(null);
+    const confirmacao = useRef<HTMLButtonElement>(null);
+    const initializedForOpenRef = useRef(false);
+    const envio = useRef(false);
     const ehProfessor = roleUsuario === 'professor';
-    const { cfg } = useOperacaoR4();
+    const { cfg, carregado, erro: erroOperacao } = useOperacaoR4();
     const podeAgendar = podeOperacao(cfg, roleUsuario, 'agenda');
     const [acompanhamento, setAcompanhamento] = useState(false);
 
@@ -84,6 +93,13 @@ export default function ModalNovoAgendamentoR4({
 
     const [duracaoHoras, setDuracaoHoras] = useState<number>(1);
     const [duracaoMinutos, setDuracaoMinutos] = useState<number>(40);
+    const [duracaoBloqueio, setDuracaoBloqueio] = useState(60);
+    const [motivoBloqueio, setMotivoBloqueio] = useState('Indisponível');
+    const [descricaoBloqueio, setDescricaoBloqueio] = useState('');
+    const [semanasBloqueio, setSemanasBloqueio] = useState(1);
+    const [revisaoBloqueio, setRevisaoBloqueio] = useState<{ urgente: boolean } | null>(null);
+    const [grupoAberto, setGrupoAberto] = useState(false);
+    const [historicoAberto, setHistoricoAberto] = useState(false);
     const [reservaSemCobertura, setReservaSemCobertura] = useState(false);
     const [modoRecorrencia, setModoRecorrencia] = useState<RecorrenciaMapa['modo']>('unica');
     const [diasRecorrencia, setDiasRecorrencia] = useState<number[]>([]);
@@ -145,60 +161,96 @@ export default function ModalNovoAgendamentoR4({
     const [salvando, setSalvando] = useState<boolean>(false);
     const [erro, setErro] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (!aberto) return;
-        setReservaSemCobertura(false);
-        const modoAlvo = podeAgendar ? modoInicial : 'bloqueio';
-        setModo(modoAlvo);
-        setUnidadeId(unidadeInicialId || unidades[0]?.id || 0);
-        const profAlvo =
-            ehProfessor && professorTravadoId
-                ? professorTravadoId
-                : professorInicialId || professores[0]?.id || 0;
-        setProfessorId(profAlvo);
+    const aguardandoPermissao = ehProfessor && !carregado && !erroOperacao;
+    const bloqueio = modo === 'bloqueio' || !podeAgendar;
 
-        const profObj = professores.find((p) => p.id === profAlvo);
-        setMateria(materiasBase(profObj?.materias)[0] || '');
+    useLayoutEffect(() => {
+        if (!aberto) {
+            initializedForOpenRef.current = false;
+            return;
+        }
+        if (aguardandoPermissao || initializedForOpenRef.current) return;
+        initializedForOpenRef.current = true;
 
-        setData(dataInicial);
+        const unidadeAlvo = unidadeInicialId || unidades[0]?.id || 0;
+        const unidadePai = unidades.find((u) => u.id === unidadeAlvo)?.unidade_presencial_id;
+        const profAlvo = ehProfessor && professorTravadoId ? professorTravadoId : professorInicialId ||
+            professores.find((p) => p.ativo && (!unidadeAlvo || p.unidade_id === unidadeAlvo || p.unidade_id === unidadePai))?.id || 0;
         const [h, m] = (horaInicial || '08:00').split(':');
-        setHora(HORAS_INICIO.includes(h) ? h : '08');
-        setMinuto(MINUTOS_PASSO.includes(m) ? m : '00');
-
+        setModo(podeAgendar ? modoInicial : 'bloqueio');
+        setUnidadeId(unidadeAlvo);
+        setProfessorId(profAlvo);
+        setMateria(materiasBase(professores.find((p) => p.id === profAlvo)?.materias)[0] || '');
+        setData(dataInicial);
+        setHora(HORAS_BLOQUEIO.includes(h) ? h : '08');
+        setMinuto(MINUTOS_BLOQUEIO.includes(m) ? m : '00');
         setDuracaoHoras(1);
         setDuracaoMinutos(40);
-        setListaAberta(false);
+        setDuracaoBloqueio(60);
+        setSemanasBloqueio(1);
+        setMotivoBloqueio('Indisponível');
+        setDescricaoBloqueio('');
+        setRevisaoBloqueio(null);
         setAcompanhamento(false);
+        setReservaSemCobertura(false);
+        setModoRecorrencia('unica');
+        setDiasRecorrencia([]);
+        setAteRecorrencia('');
+        setAnoRecorrencia(false);
+        setRevisaoDatas(null);
+        setAlunoId(0);
+        setAlunosAdicionais([]);
+        setHistorico(undefined);
+        setBuscaAluno('');
+        setListaAberta(false);
+        setOpcaoAtiva(0);
+        setGrupoAberto(false);
+        setHistoricoAberto(false);
+        setCadastroRapido(false);
+        setNovoAlunoNome('');
+        setNovoRespNome('');
+        setNovoTelefone('');
+        setNovoColegio('');
+        setNovoSerie('');
+        setColegioId('');
+        setCriarColegio(false);
         setErro(null);
-    }, [
-        aberto,
-        ehProfessor,
-        podeAgendar,
-        modoInicial,
-        professorTravadoId,
-        unidadeInicialId,
-        professorInicialId,
-        dataInicial,
-        horaInicial,
-        unidades,
-        professores,
-    ]);
+    }, [aberto, aguardandoPermissao, ehProfessor, podeAgendar, modoInicial, professorTravadoId, unidadeInicialId,
+        professorInicialId, dataInicial, horaInicial, unidades, professores]);
+
+    useLayoutEffect(() => {
+        if (!aberto) return;
+        const elemento = dialogo.current;
+        if (elemento && !elemento.open) elemento.showModal();
+        return () => elemento?.close();
+    }, [aberto]);
+
+    useEffect(() => {
+        if (revisaoBloqueio) confirmacao.current?.focus();
+    }, [revisaoBloqueio]);
 
     if (!aberto) return null;
-    if (modo === 'bloqueio' || !podeAgendar) {
-        const vinculado = professores.find((p) => p.id === (ehProfessor ? professorTravadoId : professorId));
-        return <ModalBloqueioR4 escuro={escuro} professorIdInicial={ehProfessor ? professorTravadoId ?? 0 : professorId}
-            professorNome={vinculado?.nome ?? 'Professor(a)'}
-            selecao={ehProfessor ? undefined : { unidades, professores, unidadeInicial: unidadeId }}
-            dataInicial={data || dataInicial} horaInicial={modoInicial === 'bloqueio' || !podeAgendar ? horaInicial : hora + ':' + minuto}
-            onAlternarParaAula={podeAgendar ? () => setModo('aula') : undefined}
-            onFechar={onFecharAction} onSalvo={onSucessoAction} />;
-    }
 
     const totalMinutos = duracaoHoras * 60 + duracaoMinutos;
     const profSelecionado = professores.find((p) => p.id === professorId);
+    function pertenceUnidade(professor: ProfessorAdmin, id: number) {
+        return !id || professor.unidade_id === id || professor.unidade_id === unidades.find((u) => u.id === id)?.unidade_presencial_id;
+    }
+
+    function trocarProfessor(id: number) {
+        setProfessorId(id);
+        setMateria(materiasBase(professores.find((p) => p.id === id)?.materias)[0] || '');
+    }
+
+    function trocarUnidade(id: number) {
+        setUnidadeId(id);
+        if (!profSelecionado || !pertenceUnidade(profSelecionado, id)) {
+            trocarProfessor(professores.find((p) => p.ativo && pertenceUnidade(p, id))?.id || 0);
+        }
+    }
+
     const profsDaUnidade = professores.filter(
-        (p) => p.ativo && (!unidadeId || (p.unidade_id === unidadeId || p.unidade_id === unidades.find((u) => u.id === unidadeId)?.unidade_presencial_id))
+        (p) => p.ativo && (p.id === professorId || pertenceUnidade(p, unidadeId))
     );
 
     const alunoPrincipal = alunos.find((aluno) => aluno.id === alunoId);
@@ -221,6 +273,8 @@ export default function ModalNovoAgendamentoR4({
         setBuscaAluno('');
         setOpcaoAtiva(0);
         setListaAberta(!id);
+        setGrupoAberto(false);
+        setHistoricoAberto(false);
     }
 
     const parametrosAula = {
@@ -253,8 +307,21 @@ export default function ModalNovoAgendamentoR4({
 
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
-        if (salvando) return;
+        if (envio.current || aguardandoPermissao) return;
         setErro(null);
+
+        if (!professorId) {
+            setErro('Selecione o professor.');
+            return;
+        }
+        if (bloqueio) {
+            try {
+                setRevisaoBloqueio({ urgente: revisarHorarioBloqueio(data, hora + ':' + minuto, duracaoBloqueio) });
+            } catch (falha) {
+                setErro(falha instanceof Error ? falha.message : 'Confira os dados do bloqueio.');
+            }
+            return;
+        }
 
         if (totalMinutos < 50 || totalMinutos > 300) {
             setErro('A duração da aula deve ficar entre 50 e 300 minutos.');
@@ -265,6 +332,7 @@ export default function ModalNovoAgendamentoR4({
             setErro('Selecione um aluno da lista.');
             return;
         }
+        envio.current = true;
         setSalvando(true);
         try {
             const dados = parametrosAula;
@@ -291,330 +359,294 @@ export default function ModalNovoAgendamentoR4({
                 return;
             }
 
-            await onSucessoAction();
             onFecharAction();
+            await onSucessoAction();
         } catch {
             setErro('Não foi possível consultar ou salvar a agenda.');
         } finally {
+            envio.current = false;
             setSalvando(false);
         }
     }
 
-    return (
-        <div className={`fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 ${naRecepcao ? 'backdrop-blur-[10px]' : 'backdrop-blur-xs'}`}>
-            <motion.div
-                initial={naRecepcao && !reduzirRecepcao ? { opacity: 0, scale: 0.95, y: 8 } : false}
-                animate={naRecepcao ? { opacity: 1, scale: 1, y: 0 } : undefined}
-                transition={reduzirRecepcao ? { duration: 0 } : { type: 'spring', stiffness: naRecepcao ? 400 : 380, damping: 30 }}
-                className={`border rounded-2xl max-w-xl w-full p-4 sm:p-5 space-y-3 shadow-2xl max-h-[92dvh] overflow-y-auto ${naRecepcao ? '' : 'motion-safe:transition-[opacity,scale] motion-safe:duration-150 motion-safe:ease-out motion-safe:starting:opacity-0 motion-safe:starting:scale-95'} ${clsCard}`}
-            >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                        <span className="flex size-9 items-center justify-center rounded-xl bg-sky-700 text-white">
-                            <CalendarPlus className="size-4" />
-                        </span>
-                        <div>
-                            <h2 className={`text-base font-bold ${clsTitulo}`}>
-                                {textoR4("Nova Marcação R4")}
-                            </h2>
+    async function confirmarBloqueio() {
+        if (envio.current || !revisaoBloqueio) return;
+        envio.current = true;
+        setSalvando(true);
+        setErro(null);
+        try {
+            await gravarBloqueioR4({ professorId, motivo: motivoBloqueio, descricao: descricaoBloqueio, data,
+                hora: hora + ':' + minuto, duracao: duracaoBloqueio, semanas: semanasBloqueio });
+        } catch (falha) {
+            setErro(falha instanceof Error ? falha.message : 'Falha ao salvar o bloqueio.');
+            envio.current = false;
+            setSalvando(false);
+            return;
+        }
+        onFecharAction();
+        await onSucessoAction().catch(() => undefined);
+    }
 
+    function alternarModo(proximo: 'aula' | 'bloqueio') {
+        setModo(proximo);
+        setErro(null);
+        setRevisaoBloqueio(null);
+        setListaAberta(false);
+    }
+
+    const minutosInicio = bloqueio ? MINUTOS_BLOQUEIO : [...new Set([...MINUTOS_PASSO, minuto])].sort();
+    const horasInicio = bloqueio ? HORAS_BLOQUEIO : [...new Set([...HORAS_INICIO, hora])].sort();
+    const materias = materiasBase(profSelecionado?.materias);
+    const profsDisponiveis = ehProfessor ? professores.filter((p) => p.id === professorTravadoId) : profsDaUnidade;
+    const interacao = reduzirRecepcao ? undefined : { scale: 0.97 };
+
+    return <dialog ref={dialogo} className={css.dialogo} data-tema={escuro ? 'escuro' : 'claro'} data-recepcao={naRecepcao}
+        aria-labelledby={tituloId} onCancel={(e) => { e.preventDefault(); if (!envio.current) onFecharAction(); }}>
+        <motion.form className={css.formulario} onSubmit={(e) => void handleSalvar(e)}
+            initial={reduzirRecepcao ? false : { opacity: 0, scale: 0.97, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={reduzirRecepcao ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 34 }}>
+            <header className={css.cabecalho}>
+                <span className={css.iconeTitulo} aria-hidden="true">{bloqueio ? <Ban size={17} /> : <CalendarPlus size={17} />}</span>
+                <h2 id={tituloId}>{bloqueio ? 'Bloqueio de Agenda' : 'Novo Agendamento'}</h2>
+                <motion.button type="button" className={css.botaoIcone} aria-label="Fechar" onClick={onFecharAction}
+                    disabled={salvando} whileTap={interacao}><X size={18} aria-hidden="true" /></motion.button>
+            </header>
+
+            <fieldset className={css.campos} disabled={salvando || aguardandoPermissao} aria-busy={salvando || aguardandoPermissao}>
+                {aguardandoPermissao ? <p className={css.aviso} role="status">Verificando permissões da agenda…</p>
+                : revisaoBloqueio ? <section className={css.bloco} aria-label="Confirmar bloqueio">
+                    {revisaoBloqueio.urgente && <strong>O início escolhido está a menos de 24 horas.</strong>}
+                    <p>Os bloqueios devem ser realizados com pelo menos 24 horas de antecedência. Deseja confirmar a criação?</p>
+                </section> : <>
+                    <Linha tom="azul" icone={<UserRound size={17} />}>
+                        <select required aria-label="Professor(a)" className={css.campoLinha} value={professorId || ''} disabled={ehProfessor}
+                            onChange={(e) => trocarProfessor(Number(e.target.value))}>
+                            <option value="" disabled>Selecione o professor</option>
+                            {professorId > 0 && !profsDisponiveis.some((p) => p.id === professorId)
+                                && <option value={professorId}>{profSelecionado?.nome || 'Professor indisponível'}</option>}
+                            {profsDisponiveis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                        </select>
+                        {!ehProfessor && professorId > 0 && <button type="button" className={css.botaoIcone}
+                            aria-label="Limpar professor" title="Trocar professor" onClick={() => trocarProfessor(0)}>
+                            <X size={15} aria-hidden="true" />
+                        </button>}
+                    </Linha>
+
+                    {!bloqueio && <>
+                        <div className={css.escolhaAluno} onBlur={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget)) setListaAberta(false);
+                        }}>
+                            <Linha tom="indigo" icone={<UsersRound size={17} />}>
+                                {cadastroRapido ? <span className={css.textoLinha}>Cadastrar novo aluno</span> :
+                                    <input role="combobox" aria-label="Selecione o aluno" aria-expanded={listaAberta}
+                                        aria-controls={listaAberta ? listaId : undefined} aria-autocomplete="list"
+                                        aria-activedescendant={listaAberta && alunosFiltrados[opcaoAtiva] ? listaId + '-' + opcaoAtiva : undefined}
+                                        autoComplete="off" placeholder="Selecione o aluno" className={css.campoLinha}
+                                        value={alunoPrincipal?.nome_aluno ?? buscaAluno}
+                                        onFocus={() => { if (!alunoId) setListaAberta(true); }}
+                                        onClick={() => { if (!alunoId) setListaAberta(true); }}
+                                        onChange={(e) => { selecionarAluno(0); setBuscaAluno(e.target.value); }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Escape' && listaAberta) {
+                                                e.preventDefault();
+                                                setListaAberta(false);
+                                            }
+                                            if (!alunoId && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+                                                e.preventDefault();
+                                                setListaAberta(true);
+                                                const indice = Math.max(0, Math.min(alunosFiltrados.length - 1,
+                                                    opcaoAtiva + (e.key === 'ArrowDown' ? 1 : -1)));
+                                                setOpcaoAtiva(indice);
+                                                document.getElementById(listaId + '-' + indice)?.scrollIntoView({ block: 'nearest' });
+                                            }
+                                            if (e.key === 'Enter' && listaAberta) {
+                                                e.preventDefault();
+                                                const aluno = alunosFiltrados[opcaoAtiva];
+                                                if (aluno) selecionarAluno(aluno.id);
+                                            }
+                                        }} />}
+                                {!cadastroRapido && alunoId > 0 && <button type="button" aria-label="Trocar aluno" className={css.botaoIcone}
+                                    onClick={(e) => { selecionarAluno(0); e.currentTarget.parentElement?.querySelector('input')?.focus(); }}>
+                                    <X size={15} aria-hidden="true" />
+                                </button>}
+                                <motion.button type="button" className={css.botaoIcone} whileTap={interacao}
+                                    aria-label={cadastroRapido ? 'Selecionar aluno já cadastrado' : 'Cadastrar novo aluno'}
+                                    title={cadastroRapido ? 'Selecionar aluno já cadastrado' : 'Cadastrar novo aluno'}
+                                    onClick={() => { setListaAberta(false); setCadastroRapido((aberto) => !aberto); }}>
+                                    {cadastroRapido ? <X size={17} aria-hidden="true" /> : <Plus size={17} aria-hidden="true" />}
+                                </motion.button>
+                            </Linha>
+                            {!cadastroRapido && listaAberta && <ul id={listaId} role="listbox" className={css.listaAlunos}>
+                                {alunosFiltrados.length === 0 && <li className={css.itemAluno}>Nenhum aluno encontrado.</li>}
+                                {alunosFiltrados.map((aluno, indice) => <li key={aluno.id} id={listaId + '-' + indice}
+                                    className={css.itemAluno} role="option" aria-selected={indice === opcaoAtiva}
+                                    onMouseDown={(e) => e.preventDefault()} onClick={() => selecionarAluno(aluno.id)}>
+                                    {[aluno.nome_aluno, aluno.serie?.trim(), aluno.colegio_nome?.trim()].filter(Boolean).join(' — ')}
+                                </li>)}
+                            </ul>}
                         </div>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onFecharAction}
-                        className={`p-1.5 rounded-lg cursor-pointer ${clsSubtexto}`}
-                    >
-                        <X className="w-5 h-5" />
-                    </button>
-                </div>
 
-                <button type="button" onClick={() => setModo('bloqueio')}
-                    className="w-full cursor-pointer rounded-xl border border-sky-500/35 px-3 py-2 text-xs font-semibold transition-colors duration-200 ease-in-out hover:bg-sky-500/10 active:scale-[0.98]">
-                    Bloqueio de Agenda
-                </button>
-
-                <form onSubmit={(e) => void handleSalvar(e)} className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {!ehProfessor && (
-                            <div>
-                                <label className={`block text-[11px] mb-1 ${clsSubtexto}`}>{textoR4("Unidade *")}</label>
-                                <select
-                                    value={unidadeId}
-                                    onChange={(e) => {
-                                        const uid = Number(e.target.value);
-                                        setUnidadeId(uid);
-                                        const primeiroProf = professores.find(
-                                            (p) => p.ativo && (p.unidade_id === uid || p.unidade_id === unidades.find((u) => u.id === uid)?.unidade_presencial_id)
-                                        );
-                                        if (primeiroProf) {
-                                            setProfessorId(primeiroProf.id);
-                                            setMateria(materiasBase(primeiroProf.materias)[0] || '');
-                                        }
-                                    }}
-                                    className={`w-full border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                >
-                                    {unidades.map((u) => (
-                                        <option key={u.id} value={u.id}>
-                                            {u.nome}
-                                        </option>
-                                    ))}
+                        {cadastroRapido ? (
+                            <div className={css.cadastro}>
+                                <input
+                                    type="text"
+                                    required
+                                    value={novoAlunoNome}
+                                    onChange={(e) => setNovoAlunoNome(e.target.value)}
+                                    placeholder={textoR4("Nome do aluno *")}
+                                    className={css.campo}
+                                />
+                                <input
+                                    type="text"
+                                    required
+                                    value={novoTelefone}
+                                    onChange={(e) => setNovoTelefone(e.target.value)}
+                                    placeholder={textoR4("WhatsApp c/ DDD *")}
+                                    className={css.campo}
+                                />
+                                <input
+                                    type="text"
+                                    value={novoRespNome}
+                                    onChange={(e) => setNovoRespNome(e.target.value)}
+                                    placeholder={textoR4("Nome do responsável")}
+                                    className={css.campo}
+                                />
+                                <select required aria-label="Série" value={novoSerie}
+                                    onChange={(e) => setNovoSerie(e.target.value)}
+                                    className={css.campo}>
+                                    <option value="">Selecione a série</option>
+                                    {SERIES_ESCOLARES.map((serie) => <option key={serie}>{serie}</option>)}
                                 </select>
-                            </div>
-                        )}
-
-                        <div className={ehProfessor ? 'sm:col-span-2' : ''}>
-                            <label className={`block text-[11px] mb-1 ${clsSubtexto}`}>{textoR4("Professor(a) *")}</label>
-                            <select
-                                disabled={ehProfessor}
-                                value={professorId}
-                                onChange={(e) => {
-                                    const pid = Number(e.target.value);
-                                    setProfessorId(pid);
-                                    const prof = professores.find((p) => p.id === pid);
-                                    setMateria(materiasBase(prof?.materias)[0] || '');
-                                }}
-                                className={`w-full border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                            >
-                                {(ehProfessor ? professores.filter((p) => p.id === professorTravadoId) : profsDaUnidade).map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.nome}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                            <div className={`border rounded-xl p-3 space-y-2.5 ${clsSubCard}`}>
-                                <div className="flex items-center justify-between">
-                                    <span className={`text-xs font-bold ${clsTitulo}`}>{textoR4("Aluno(a) *")}</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => setCadastroRapido((v) => !v)}
-                                        className="text-[11px] font-bold text-[#1496A1] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                                    >
-                                        <UserPlus className="w-3.5 h-3.5" />
-                                        {cadastroRapido
-                                            ? textoR4("Selecionar aluno já cadastrado")
-                                            : textoR4("+ Cadastrar novo aluno")}
+                                <div className="flex flex-wrap gap-2 col-span-full">
+                                    {criarColegio ? <input required minLength={2} maxLength={180} aria-label="Nome do novo colégio"
+                                        value={novoColegio} onChange={(e) => setNovoColegio(e.target.value)} placeholder="Nome do novo colégio"
+                                        className={css.campo} /> :
+                                        <select required aria-label="Colégio" value={colegioId} onChange={(e) => setColegioId(e.target.value)}
+                                            className={css.campo}>
+                                            <option value="">Selecione o colégio</option>
+                                            {colegios.map((colegio) => <option key={colegio.id} value={colegio.id}>{colegio.nome}</option>)}
+                                        </select>}
+                                    <button type="button" className="px-2 text-xs font-semibold text-[#1496A1]"
+                                        onClick={() => setCriarColegio(!criarColegio)}>
+                                        {criarColegio ? 'Usar colégio cadastrado' : '+ Novo colégio'}
                                     </button>
+                                    {erroColegios && <p role="alert" className="w-full text-xs text-rose-500">Não foi possível carregar os colégios.</p>}
                                 </div>
-
-                                {!cadastroRapido ? (
-                                    <div className="space-y-2">
-                                        <div className="relative" onBlur={(e) => {
-                                            if (!e.currentTarget.contains(e.relatedTarget)) setListaAberta(false);
-                                        }}>
-                                            <Search aria-hidden className={`pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 ${clsSubtexto}`} />
-                                            <input role="combobox" aria-label="Pesquisar ou selecionar aluno"
-                                                aria-expanded={listaAberta} aria-controls={listaId} aria-autocomplete="list"
-                                                aria-activedescendant={listaAberta && alunosFiltrados[opcaoAtiva] ? listaId + '-' + opcaoAtiva : undefined}
-                                                autoComplete="off" placeholder="Pesquisar ou selecionar aluno..."
-                                                value={alunoPrincipal?.nome_aluno ?? buscaAluno}
-                                                onFocus={() => { if (!alunoId) setListaAberta(true); }}
-                                                onClick={() => { if (!alunoId) setListaAberta(true); }}
-                                                onChange={(e) => { selecionarAluno(0); setBuscaAluno(e.target.value); }}
-                                                onKeyDown={(e) => {
-                                                    if (e.key === 'Escape') setListaAberta(false);
-                                                    if (!alunoId && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-                                                        e.preventDefault();
-                                                        setListaAberta(true);
-                                                        const indice = Math.max(0, Math.min(alunosFiltrados.length - 1,
-                                                            opcaoAtiva + (e.key === 'ArrowDown' ? 1 : -1)));
-                                                        setOpcaoAtiva(indice);
-                                                        document.getElementById(listaId + '-' + indice)?.scrollIntoView({ block: 'nearest' });
-                                                    }
-                                                    if (e.key === 'Enter' && listaAberta) {
-                                                        e.preventDefault();
-                                                        const aluno = alunosFiltrados[opcaoAtiva];
-                                                        if (aluno) selecionarAluno(aluno.id);
-                                                    }
-                                                }}
-                                                className={`w-full rounded-xl border py-2 pl-8 pr-9 text-xs ${clsInput}`} />
-                                            {alunoPrincipal && <button type="button" aria-label="Trocar aluno"
-                                                className="absolute right-1 top-0.5 rounded-lg p-2" onClick={(e) => {
-                                                    selecionarAluno(0);
-                                                    e.currentTarget.parentElement?.querySelector('input')?.focus();
-                                                }}><X className="h-3.5 w-3.5" /></button>}
-                                            {listaAberta && <ul id={listaId} role="listbox"
-                                                className={`absolute inset-x-0 top-full z-20 mt-1 max-h-48 overflow-auto rounded-xl border p-1 shadow-lg ${clsInput}`}>
-                                                {alunosFiltrados.length === 0 && <li className="px-3 py-2 text-xs">Nenhum aluno encontrado.</li>}
-                                                {alunosFiltrados.map((aluno, indice) => <li key={aluno.id} id={listaId + '-' + indice}
-                                                    role="option" aria-selected={indice === opcaoAtiva}
-                                                    className={`cursor-pointer rounded-lg px-3 py-2 text-xs hover:bg-sky-500/15 ${indice === opcaoAtiva ? 'bg-sky-500/15' : ''}`}
-                                                    onMouseDown={(e) => e.preventDefault()} onClick={() => selecionarAluno(aluno.id)}>
-                                                    {[aluno.nome_aluno, aluno.serie?.trim(), aluno.colegio_nome?.trim()].filter(Boolean).join(' — ')}
-                                                </li>)}
-                                            </ul>}
-                                        </div>
-                                        {colegas.length > 0 && <details className={`rounded-xl border p-3 text-xs ${clsInput}`}>
-                                            <summary className="cursor-pointer font-semibold">Adicionar alunos ao grupo ({alunosAdicionais.length + 1}/4)</summary>
-                                            <div className="mt-2 max-h-40 space-y-2 overflow-auto">
-                                                {colegas.map((aluno) => <label key={aluno.id} className="flex items-center gap-2">
-                                                    <input type="checkbox" checked={alunosAdicionais.includes(aluno.id)}
-                                                        disabled={alunosAdicionais.length >= 3 && !alunosAdicionais.includes(aluno.id)}
-                                                        onChange={(e) => setAlunosAdicionais(e.target.checked
-                                                            ? [...alunosAdicionais, aluno.id] : alunosAdicionais.filter((id) => id !== aluno.id))} />
-                                                    {aluno.nome_aluno}
-                                                </label>)}
-                                            </div>
-                                        </details>}
-                                        {alunoId > 0 && <section aria-live="polite" className={`rounded-xl border p-3 text-xs ${clsInput}`}>
-                                            <h3 className="mb-1 font-semibold">Últimas aulas do aluno</h3>
-                                            {historico?.alunoId !== alunoId ? 'Buscando histórico…' : historico.erro ? 'Histórico indisponível.' :
-                                                historico.aulas?.length ? <ul className="space-y-1">{historico.aulas.map((aula) =>
-                                                    <li key={aula.id}>{formatarDataBR(aula.data)} · {aula.materia} · {aula.professor || 'Professor indisponível'}</li>
-                                                )}</ul> : 'Nenhuma aula anterior encontrada.'}
-                                        </section>}
-
-                                    </div>
-                                ) : (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                        <input
-                                            type="text"
-                                            required
-                                            value={novoAlunoNome}
-                                            onChange={(e) => setNovoAlunoNome(e.target.value)}
-                                            placeholder={textoR4("Nome do aluno *")}
-                                            className={`border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                        />
-                                        <input
-                                            type="text"
-                                            required
-                                            value={novoTelefone}
-                                            onChange={(e) => setNovoTelefone(e.target.value)}
-                                            placeholder={textoR4("WhatsApp c/ DDD *")}
-                                            className={`border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                        />
-                                        <input
-                                            type="text"
-                                            value={novoRespNome}
-                                            onChange={(e) => setNovoRespNome(e.target.value)}
-                                            placeholder={textoR4("Nome do responsável")}
-                                            className={`border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                        />
-                                        <select required aria-label="Série" value={novoSerie}
-                                            onChange={(e) => setNovoSerie(e.target.value)}
-                                            className={`rounded-xl border px-3 py-2 text-xs ${clsInput}`}>
-                                            <option value="">Selecione a série</option>
-                                            {SERIES_ESCOLARES.map((serie) => <option key={serie}>{serie}</option>)}
-                                        </select>
-                                        <div className="flex flex-wrap gap-2 sm:col-span-2">
-                                            {criarColegio ? <input required minLength={2} maxLength={180} aria-label="Nome do novo colégio"
-                                                value={novoColegio} onChange={(e) => setNovoColegio(e.target.value)} placeholder="Nome do novo colégio"
-                                                className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs ${clsInput}`} /> :
-                                                <select required aria-label="Colégio" value={colegioId} onChange={(e) => setColegioId(e.target.value)}
-                                                    className={`min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs ${clsInput}`}>
-                                                    <option value="">Selecione o colégio</option>
-                                                    {colegios.map((colegio) => <option key={colegio.id} value={colegio.id}>{colegio.nome}</option>)}
-                                                </select>}
-                                            <button type="button" className="px-2 text-xs font-semibold text-[#1496A1]"
-                                                onClick={() => setCriarColegio(!criarColegio)}>
-                                                {criarColegio ? 'Usar colégio cadastrado' : '+ Novo colégio'}
-                                            </button>
-                                            {erroColegios && <p role="alert" className="w-full text-xs text-rose-500">Não foi possível carregar os colégios.</p>}
-                                        </div>
-                                    </div>
-                                )}
                             </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label className={`block text-[11px] mb-1 ${clsSubtexto}`}>{textoR4("Matéria")}</label>
-                                    <select
-                                        required
-                                        value={materia}
-                                        onChange={(e) => setMateria(e.target.value)}
-                                        className={`w-full border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                                    >
-                                        <option value="" disabled>Selecione a matéria</option>
-                                        {materiasBase(profSelecionado?.materias).map((m) => (
-                                            <option key={m} value={m}>
-                                                {m}
-                                            </option>
-                                        ))}
-                                    </select>
+                        ) : alunoId > 0 && <div className={css.detalhesAluno}>
+                            <section className={css.gaveta}>
+                                <button type="button" className={css.gatilho} aria-expanded={grupoAberto}
+                                    aria-controls={listaId + '-grupo'} onClick={() => setGrupoAberto((v) => !v)}>
+                                    Adicionar alunos ao grupo ({alunosAdicionais.length + 1}/4)
+                                    <ChevronDown size={15} aria-hidden="true" />
+                                </button>
+                                {alunosAdicionais.length > 0 && <ul className={css.chips} aria-label="Alunos adicionados">
+                                    {alunosAdicionais.map((id) => {
+                                        const nome = alunos.find((a) => a.id === id)?.nome_aluno || 'Aluno selecionado';
+                                        return <li key={id}><button type="button" title={nome} aria-label={'Remover ' + nome}
+                                            onClick={() => setAlunosAdicionais((anteriores) => anteriores.filter((aluno) => aluno !== id))}>
+                                            <span>{nome}</span><X size={12} aria-hidden="true" /></button></li>;
+                                    })}
+                                </ul>}
+                                <div id={listaId + '-grupo'} className={css.gavetaCorpo} hidden={!grupoAberto}>
+                                    {colegas.length > 0 ? <ul className={css.opcoesGrupo}>{colegas.map((aluno) => {
+                                        const selecionado = alunosAdicionais.includes(aluno.id);
+                                        return <li key={aluno.id}><button type="button" aria-pressed={selecionado}
+                                            disabled={!selecionado && alunosAdicionais.length >= 3} onClick={() => setAlunosAdicionais((anteriores) =>
+                                                anteriores.includes(aluno.id) ? anteriores.filter((id) => id !== aluno.id)
+                                                    : anteriores.length < 3 ? [...anteriores, aluno.id] : anteriores)}>
+                                            {selecionado ? <Check size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
+                                            {aluno.nome_aluno}
+                                        </button></li>;
+                                    })}</ul> : <p>Nenhum outro aluno da mesma série e colégio.</p>}
                                 </div>
-                                {cfg.acompanhamento && <label className="flex items-center gap-2 text-xs">
-                                    <input type="checkbox" checked={acompanhamento} onChange={(e) => setAcompanhamento(e.target.checked)} /> Acompanhamento sem cobrança
-                                </label>}
-                            </div>
-                    <div className={`border rounded-xl p-3.5 space-y-3 ${clsSubCard}`}>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-xs font-bold w-16 ${clsTitulo}`}>{textoR4("Início *")}</span>
-                            <input
-                                type="date"
-                                required
-                                value={data}
-                                onChange={(e) => setData(e.target.value)}
-                                className={`border rounded-xl px-3 py-2 text-xs ${clsInput}`}
-                            />
-                            <select
-                                value={hora}
-                                onChange={(e) => setHora(e.target.value)}
-                                className={`border rounded-xl px-2.5 py-2 text-xs font-semibold ${clsInput}`}
-                            >
-                                {HORAS_INICIO.map((h) => (
-                                    <option key={h} value={h}>
-                                        {h}
-                                    </option>
-                                ))}
+                            </section>
+                            <section className={css.gaveta}>
+                                <button type="button" className={css.gatilho} aria-expanded={historicoAberto}
+                                    aria-controls={listaId + '-historico'} onClick={() => setHistoricoAberto((v) => !v)}>
+                                    Últimas 5 aulas do aluno <ChevronDown size={15} aria-hidden="true" />
+                                </button>
+                                <div id={listaId + '-historico'} hidden={!historicoAberto} aria-live="polite" className={css.gavetaCorpo}>
+                                    {historico?.alunoId !== alunoId ? 'Buscando histórico…' : historico.erro ? 'Histórico indisponível.'
+                                        : historico.aulas?.length ? <ul>{historico.aulas.slice(0, 5).map((aula) =>
+                                            <li key={aula.id}>{formatarDataBR(aula.data)} · {aula.materia} · {aula.professor || 'Professor indisponível'}</li>
+                                        )}</ul> : 'Nenhuma aula anterior encontrada.'}
+                                </div>
+                            </section>
+                        </div>}
+
+                        <Linha tom="ambar" icone={<BookOpen size={17} />}>
+                            <select required aria-label="Matéria" className={css.campoLinha} value={materia} onChange={(e) => setMateria(e.target.value)}>
+                                <option value="" disabled>Selecione a matéria</option>
+                                {materia && !materias.includes(materia) && <option value={materia}>{materia} (indisponível)</option>}
+                                {materias.map((m) => <option key={m} value={m}>{m}</option>)}
                             </select>
-                            <span className={`font-bold ${clsSubtexto}`}>:</span>
-                            <select
-                                value={minuto}
-                                onChange={(e) => setMinuto(e.target.value)}
-                                className={`border rounded-xl px-2.5 py-2 text-xs font-semibold ${clsInput}`}
-                            >
-                                {MINUTOS_PASSO.map((m) => (
-                                    <option key={m} value={m}>
-                                        {m}
-                                    </option>
-                                ))}
+                        </Linha>
+                    </>}
+
+                    {!ehProfessor && <Linha tom="verde" icone={<Building2 size={17} />}>
+                        <select aria-label="Unidade" className={css.campoLinha} required={!bloqueio && cfg.unidadeObrigatoria}
+                            value={unidadeId || ''} onChange={(e) => trocarUnidade(Number(e.target.value))}>
+                            <option value="">{bloqueio ? 'Todas as unidades' : 'Selecione a unidade'}</option>
+                            {unidadeId > 0 && !unidades.some((u) => u.id === unidadeId) && <option value={unidadeId}>Unidade indisponível</option>}
+                            {unidades.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                        </select>
+                    </Linha>}
+
+                    {bloqueio ? <motion.div className={css.bloco} key="campos-bloqueio"
+                        initial={reduzirRecepcao ? false : { opacity: .65, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzirRecepcao ? 0 : .14 }}>
+                        <label>Título do bloqueio<input className={css.campo} required value={motivoBloqueio}
+                            onChange={(e) => setMotivoBloqueio(e.target.value)} /></label>
+                        <label>Descrição (opcional)<textarea className={css.campo} rows={2} value={descricaoBloqueio}
+                            onChange={(e) => setDescricaoBloqueio(e.target.value)} /></label>
+                    </motion.div> : cfg.acompanhamento && <label className={css.check}>
+                        <input type="checkbox" checked={acompanhamento} onChange={(e) => setAcompanhamento(e.target.checked)} /> Acompanhamento sem cobrança
+                    </label>}
+
+                    <div className={css.bloco}>
+                        <div className={css.horario}>
+                            <span>Início *</span>
+                            <input type="date" aria-label="Data de início" className={css.campo} required value={data}
+                                min={bloqueio && ehProfessor ? obterAgoraBahia().dataISO : undefined} onChange={(e) => setData(e.target.value)} />
+                            <select aria-label="Hora de início" className={css.campo} value={hora} onChange={(e) => setHora(e.target.value)}>
+                                {horasInicio.map((h) => <option key={h}>{h}</option>)}
+                            </select>
+                            <span aria-hidden="true">:</span>
+                            <select aria-label="Minuto de início" className={css.campo} value={minuto} onChange={(e) => setMinuto(e.target.value)}>
+                                {minutosInicio.map((m) => <option key={m}>{m}</option>)}
                             </select>
                         </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-xs font-bold w-16 ${clsTitulo}`}>{textoR4("Duração *")}</span>
-                            <select
-                                value={duracaoHoras}
-                                onChange={(e) => setDuracaoHoras(Number(e.target.value))}
-                                className={`border rounded-xl px-2.5 py-2 text-xs font-semibold ${clsInput}`}
-                            >
-                                {[0, 1, 2, 3, 4, 5].map((hr) => (
-                                    <option key={hr} value={hr}>
-                                        {hr}
-                                    </option>
-                                ))}
+                        <div className={css.duracao}>
+                            <span>Duração *</span>
+                            <select aria-label="Horas de duração" className={css.campo} value={bloqueio ? Math.floor(duracaoBloqueio / 60) : duracaoHoras}
+                                onChange={(e) => bloqueio ? setDuracaoBloqueio(Number(e.target.value) * 60 + duracaoBloqueio % 60) : setDuracaoHoras(Number(e.target.value))}>
+                                {Array.from({ length: bloqueio ? 15 : 6 }, (_, hr) => <option key={hr}>{hr}</option>)}
                             </select>
-                            <span className={`text-xs ${clsSubtexto}`}>{textoR4("hr")}</span>
-
-                            <select
-                                value={duracaoMinutos}
-                                onChange={(e) => setDuracaoMinutos(Number(e.target.value))}
-                                className={`border rounded-xl px-2.5 py-2 text-xs font-semibold ${clsInput}`}
-                            >
-                                {MINUTOS_PASSO.map((m) => (
-                                    <option key={m} value={Number(m)}>
-                                        {Number(m)}
-                                    </option>
-                                ))}
+                            <span aria-hidden="true">hr</span>
+                            <select aria-label="Minutos de duração" className={css.campo} value={bloqueio ? duracaoBloqueio % 60 : duracaoMinutos}
+                                onChange={(e) => bloqueio ? setDuracaoBloqueio(Math.floor(duracaoBloqueio / 60) * 60 + Number(e.target.value)) : setDuracaoMinutos(Number(e.target.value))}>
+                                {(bloqueio ? MINUTOS_BLOQUEIO : MINUTOS_PASSO).map((m) => <option key={m} value={Number(m)}>{Number(m)}</option>)}
                             </select>
-                            <span className={`text-xs ${clsSubtexto}`}>{textoR4("min")}</span>
-
-                            <span className="ml-auto px-3 py-1.5 rounded-lg bg-[#0E7C86]/20 border border-[#0E7C86]/40 text-xs font-bold text-[#25A4AF]">
-                                {formatarDuracaoLabel(totalMinutos)}
-                            </span>
+                            <span aria-hidden="true">min</span>
+                            <output>{bloqueio ? duracaoBloqueio : totalMinutos} min</output>
                         </div>
                     </div>
 
-                    <section className={`space-y-3 rounded-xl border p-3 ${clsSubCard}`}>
-                        <label className="flex items-center justify-between gap-3 text-sm">Recorrência
+                    {bloqueio ? <section className={css.bloco}>
+                        <label className={css.recorrencia}>Recorrência
+                            <select className={css.campo} value={semanasBloqueio} onChange={(e) => setSemanasBloqueio(Number(e.target.value))}>
+                                {[1, 2, 4, 8].map((n) => <option key={n} value={n}>{n === 1 ? 'Não se repete' : `Semanalmente por ${n} semanas`}</option>)}
+                            </select>
+                        </label>
+                    </section> : <>
+                    <section className={css.bloco}>
+                        <label className={css.recorrencia}>Recorrência
                             <select aria-label="Recorrência" value={modoRecorrencia} onChange={(e) => {
                                 setModoRecorrencia(e.target.value as RecorrenciaMapa['modo']);
                                 if (!ateRecorrencia || ateRecorrencia < data) setAteRecorrencia(adicionarDiasISO(data, 28));
                                 if (!diasRecorrencia.length) setDiasRecorrencia([new Date(data + 'T12:00:00Z').getUTCDay()]);
-                            }} className={`rounded-xl border p-2 transition-all duration-150 focus:ring-2 focus:ring-sky-500/30 ${clsInput}`}>
+                            }} className={css.campo}>
                                 <option value="unica">Não se repete</option>
                                 <option value="diaria">Todos os dias</option>
                                 <option value="semanal">Toda {data ? new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(new Date(data + 'T12:00:00Z')) : 'semana'}</option>
@@ -634,18 +666,15 @@ export default function ModalNovoAgendamentoR4({
                                 onChange={(e) => setAnoRecorrencia(e.target.checked)} /> Preencher as próximas 52 semanas</label>
                             {!anoRecorrencia && <label className="flex items-center justify-between gap-3 text-sm">Terminar em
                                 <input type="date" required min={data} max={adicionarDiasISO(data,364)} value={ateRecorrencia}
-                                    onChange={(e) => setAteRecorrencia(e.target.value)} className={`rounded-lg border p-2 ${clsInput}`} />
+                                    onChange={(e) => setAteRecorrencia(e.target.value)} className={css.campo} />
                             </label>}
                         </>}
                     </section>
-                    {!ehProfessor && modoRecorrencia === 'unica' && (
-                        <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)}
-                                className="transition-all duration-150 focus:ring-2 focus:ring-sky-500/30" />
+                        {!ehProfessor && modoRecorrencia === 'unica' && <label className={css.check}>
+                            <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)} />
                             Autorizar reserva sem cobertura se a aula for pré-paga
-                        </label>
-                    )}
-                    {revisaoAtual && <section className={`space-y-2 rounded-xl border p-3 ${clsSubCard}`} aria-label="Revisão da recorrência">
+                        </label>}
+                    {revisaoAtual && <section className={css.bloco} aria-label="Revisão da recorrência">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <strong>{revisaoAtual.livres.length} {revisaoAtual.livres.length === 1 ? 'data disponível' : 'datas disponíveis'}</strong>
                             <button type="button" disabled={salvando} className="text-xs underline transition-all duration-150 active:scale-[0.98]"
@@ -658,30 +687,30 @@ export default function ModalNovoAgendamentoR4({
                                 <li key={data + motivo}>{formatarDataBR(data)} · {motivo}</li>)}</ul>
                         </div>}
                     </section>}
-                    {erro && (
-                        <p className="text-xs text-rose-400 bg-[#BE1E23]/15 border border-[#BE1E23]/40 rounded-xl px-3.5 py-2.5">
-                            {erro}
-                        </p>
-                    )}
+                    </>}
+                </>}
+                {erro && <p className={css.aviso} role="alert">{erro}</p>}
+            </fieldset>
 
-                    <div className="grid grid-cols-2 gap-2 pt-2">
-                        <button
-                            type="button"
-                            onClick={onFecharAction}
-                            className={`px-4 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${clsSubCard}`}
-                        >{textoR4("Cancelar")}</button>
-                        <button
-                            type="submit"
-                            disabled={salvando || revisaoAtual?.livres.length === 0}
-                            className="r4-acao inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold shadow-md transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]"
-                        >
-                            <Check className="size-4" />
-                            {salvando ? textoR4("Salvando...") : modoRecorrencia === 'unica' ? textoR4("Criar Atendimento")
-                                : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
-                        </button>
+            <footer className={css.rodape}>
+                {revisaoBloqueio ? <>
+                    <motion.button ref={confirmacao} type="button" className={css.primario} disabled={salvando} whileTap={interacao}
+                        onClick={() => void confirmarBloqueio()}>{salvando ? 'Salvando…' : 'Confirmar bloqueio'}</motion.button>
+                    <button type="button" className={css.modo} disabled={salvando} onClick={() => { setRevisaoBloqueio(null); setErro(null); }}>Voltar</button>
+                </> : <>
+                    <motion.button type="submit" className={css.primario} whileTap={interacao}
+                        disabled={salvando || aguardandoPermissao || (!bloqueio && revisaoAtual?.livres.length === 0)}>
+                        {salvando ? 'Salvando…' : bloqueio ? 'Salvar bloqueio' : modoRecorrencia === 'unica'
+                            ? 'Criar atendimento' : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
+                    </motion.button>
+                    <div className={css.modos} role="group" aria-label="Tipo de marcação">
+                        <button type="button" className={css.modo} aria-pressed={!bloqueio}
+                            disabled={salvando || aguardandoPermissao || !podeAgendar} onClick={() => alternarModo('aula')}>Agendar aula</button>
+                        <button type="button" className={css.modo} aria-pressed={bloqueio}
+                            disabled={salvando || aguardandoPermissao} onClick={() => alternarModo('bloqueio')}>Bloqueio de agenda</button>
                     </div>
-                </form>
-            </motion.div>
-        </div>
-    );
+                </>}
+            </footer>
+        </motion.form>
+    </dialog>;
 }

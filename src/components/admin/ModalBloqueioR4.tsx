@@ -45,6 +45,28 @@ const tempos = [30, 60, 90, 120];
 const horas = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const minutos = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
+export function revisarHorarioBloqueio(data: string, hora: string, duracao: number | '') {
+    if (!duracao || duracao < 10 || duracao > 840 || horaParaMinutos(hora) + duracao >= 1440) {
+        throw new Error('Informe uma duração de 10 minutos a 14 horas, com término no mesmo dia.');
+    }
+    const inicio = new Date(data + 'T' + hora + ':00-03:00').getTime();
+    if (!Number.isFinite(inicio)) throw new Error('Informe uma data e um horário válidos.');
+    return inicio - Date.now() < 24 * 60 * 60 * 1000;
+}
+
+export async function gravarBloqueioR4({ id, professorId, motivo, descricao, data, hora, duracao, semanas }: {
+    id?: number; professorId: number; motivo: string; descricao: string; data: string; hora: string;
+    duracao: number | ''; semanas: number;
+}) {
+    const res = await fetch('/api/admin/bloqueios', {
+        method: id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, professor_id: professorId, motivo, descricao,
+            data, hora_inicio: hora, duracao_minutos: duracao, recorrencia_semanas: semanas, confirmado: true }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Não foi possível salvar o bloqueio.');
+}
+
 export default function ModalBloqueioR4({ escuro, professorIdInicial, professorNome, selecao, dataInicial,
     horaInicial = '08:00', bloqueio, gaveta, onAlternarParaAula, onFechar, onSalvo }: {
     escuro: boolean; professorIdInicial: number; professorNome?: string; selecao?: SelecaoProfessor;
@@ -80,14 +102,12 @@ export default function ModalBloqueioR4({ escuro, professorIdInicial, professorN
         e.preventDefault();
         setErro('');
         if (!professorId && !bloqueio) { setErro('Selecione o professor.'); return; }
-        if (!duracao || duracao < 10 || duracao > 840 || horaParaMinutos(hora) + duracao >= 1440) {
-            setErro('Informe uma duração de 10 minutos a 14 horas, com término no mesmo dia.');
-            return;
+        try {
+            setUrgente(revisarHorarioBloqueio(data, hora, duracao));
+            setConfirmando(true);
+        } catch (falha) {
+            setErro(falha instanceof Error ? falha.message : 'Confira os dados do bloqueio.');
         }
-        const inicio = new Date(data + 'T' + hora + ':00-03:00').getTime();
-        if (!Number.isFinite(inicio)) { setErro('Informe uma data e um horário válidos.'); return; }
-        setUrgente(inicio - Date.now() < 24 * 60 * 60 * 1000);
-        setConfirmando(true);
     }
 
     async function salvar() {
@@ -96,13 +116,7 @@ export default function ModalBloqueioR4({ escuro, professorIdInicial, professorN
         setSalvando(true);
         setErro('');
         try {
-            const res = await fetch('/api/admin/bloqueios', {
-                method: bloqueio ? 'PATCH' : 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: bloqueio?.id, professor_id: professorId, motivo, descricao,
-                    data, hora_inicio: hora, duracao_minutos: duracao, recorrencia_semanas: semanas, confirmado: true }),
-            });
-            if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Não foi possível salvar o bloqueio.');
+            await gravarBloqueioR4({ id: bloqueio?.id, professorId, motivo, descricao, data, hora, duracao, semanas });
         } catch (falha) {
             setErro(falha instanceof Error ? falha.message : 'Falha ao salvar o bloqueio.');
             envio.current = false;

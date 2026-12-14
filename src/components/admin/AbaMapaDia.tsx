@@ -1553,7 +1553,8 @@ export default function AbaMapaDia({
                 escuro={escuro}
                 roleUsuario={roleUsuario}
                 professorTravadoId={professorTravadoId}
-                unidadeInicialId={professores.find((prof) => prof.id === modalProfInicial)?.unidade_id || unidadeIdAtiva || 0}
+                unidadeInicialId={distribuicoesPorGrupo[modalDataInicial]?.[modalProfInicial] ??
+                    (professores.find((prof) => prof.id === modalProfInicial)?.unidade_id || unidadeIdAtiva || 0)}
                 professorInicialId={modalProfInicial}
                 dataInicial={modalDataInicial}
                 horaInicial={modalHoraInicial}
