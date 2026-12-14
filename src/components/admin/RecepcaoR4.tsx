@@ -4,7 +4,7 @@ import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './Edit
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { Acordeao, MenuRecepcao, DialogoLote, mola } from './ControlesRecepcaoR4';
@@ -18,6 +18,7 @@ import { useOperacaoR4 } from './OperacaoPainelR4';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
 import FiltroPessoaRecepcaoR4 from './FiltroPessoaRecepcaoR4';
+import ToastClinCareR4, { type NotificacaoClinCare } from './ToastClinCareR4';
 import css from './RecepcaoR4.module.css';
 
 type Aula = {
@@ -92,6 +93,20 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const [valor, setValor] = useState('');
     const [ocupado, setOcupado] = useState(false);
     const [mensagem, setMensagem] = useState('');
+    const [notificacaoToast, setNotificacaoToast] = useState<NotificacaoClinCare | null>(null);
+
+    const dispararNotificacaoClinCare = useCallback((subtitulo: string) => {
+        setNotificacaoToast({
+            id: Date.now() + Math.random(),
+            titulo: 'Alteração realizada!',
+            subtitulo,
+        });
+    }, []);
+
+    const fecharNotificacaoClinCare = useCallback(() => {
+        setNotificacaoToast(null);
+    }, []);
+
     const escopo = new URLSearchParams({ ...filtros, painel: 'recepcao', excluidas: showDeleted ? '1' : '0', revisao: String(revisao) }).toString();
     const consulta = escopo + '&offset=' + offset;
     const previaAtual = previa?.chave === escopo ? previa : null;
@@ -460,7 +475,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 <form className={css.ferramentas} onSubmit={registrar}>
                     {['entrada', 'saida'].includes(campo)
                         ? <select required aria-label="Status do lançamento" value={valor} onChange={(e) => setValor(e.target.value)}>
-                            <option value="">Escolha o status</option>{opcoesFinanceiras.map(([v, rotulo]) => <option key={v} value={v}>{rotulo}</option>)}</select>
+                            <option value="">Escolha o status</option>{opcoesFinanceiras.map(([v, rotulo]) => <option key={v} value={v}>{rotulo}</option>)}
+                        </select>
                         : <input aria-label="Classificação" value={valor} maxLength={100} placeholder="Deixe vazio para limpar" onChange={(e) => setValor(e.target.value)} />}
                     <button type="submit" disabled={ocupado} className="r4-acao">Aplicar</button>
                 </form>
@@ -617,12 +633,21 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             </dl>)}</div>
         </motion.aside>}</AnimatePresence>
 
-        <ModalDetalhesAulaR4 aula={editor} iniciarNoHistorico={Boolean(editor?.excluido_em)} roleUsuario={perfil} unidades={unidades} professores={professores} alunos={alunos}
-            escuro={escuro} onFecharAction={() => setEditor(null)} onAtualizadoAction={atualizar} />
+        <ModalDetalhesAulaR4
+            aula={editor}
+            roleUsuario={perfil}
+            unidades={unidades}
+            professores={professores}
+            alunos={alunos}
+            escuro={escuro}
+            onFecharAction={() => setEditor(null)}
+            onAtualizadoAction={atualizar}
+            onNotificarAlteracaoAction={dispararNotificacaoClinCare}
+        />
         {novo && <ModalNovoAgendamentoR4 naRecepcao aberto escuro={escuro} modoInicial="aula" roleUsuario={perfil} professorTravadoId={null}
             unidadeInicialId={Number(filtros.unidade) || unidades[0]?.id || 0} professorInicialId={0}
             dataInicial={filtros.de || obterAgoraBahia().dataISO} horaInicial="08:00" professores={professores} alunos={alunos}
             unidades={unidades} classes={classes} onFecharAction={() => setNovo(false)} onSucessoAction={atualizar} />}
+        <ToastClinCareR4 notificacao={notificacaoToast} onFechar={fecharNotificacaoClinCare} />
     </div>;
 }
-

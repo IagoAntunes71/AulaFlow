@@ -9,22 +9,19 @@ import LogoR4 from '@/components/LogoR4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
-
 import { materiaBase, materiasBase } from '@/lib/materia-aula';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { CORES_STATUS_R4, podeOperacao } from '@/lib/operacao-r4';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { enderecoMapa } from '@/lib/admin-navegacao';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    AlignLeft,
     ArrowRightLeft,
     Ban,
     Building2,
     Calendar,
     CalendarPlus,
-    CalendarX,
     BookOpen,
     ChevronLeft,
     ChevronRight,
@@ -57,6 +54,7 @@ import styles from './MapaDia.module.css';
 import ModalDetalhesAulaR4 from './ModalDetalhesAulaR4';
 import ModalNovoAgendamentoR4 from './ModalNovoAgendamentoR4';
 import ModalBloqueioR4 from './ModalBloqueioR4';
+import ToastClinCareR4, { type NotificacaoClinCare } from './ToastClinCareR4';
 import {
     AgendamentoAdmin,
     AlunoAdmin,
@@ -80,8 +78,6 @@ function escurecerCorSolida(cor: string) {
 function obterHojeISO() {
     return relogioBahia().data;
 }
-
-
 
 function datasComVizinhos(datasVisiveis: readonly string[], periodo: readonly string[]) {
     const dias = new Set(datasVisiveis);
@@ -235,7 +231,7 @@ export default function AbaMapaDia({
     onRecarregarDadosAction: () => Promise<void>;
 }) {
     const textoR4 = useTextoR4();
-    const { clsCard, clsSubCard, clsInput, clsTitulo, clsSubtexto } = classes;
+    const { clsCard, clsSubCard, clsTitulo, clsSubtexto } = classes;
     const { cfg } = useOperacaoR4();
     const inicioMapa = 8 * 60;
     const fimMapa = Math.max(21, cfg.ultimaHora + 1) * 60;
@@ -279,6 +275,19 @@ export default function AbaMapaDia({
 
     const [erroBloqueio, setErroBloqueio] = useState('');
     const [erroTransferencia, setErroTransferencia] = useState('');
+    const [notificacaoToast, setNotificacaoToast] = useState<NotificacaoClinCare | null>(null);
+
+    const dispararNotificacaoClinCare = useCallback((subtitulo: string) => {
+        setNotificacaoToast({
+            id: Date.now() + Math.random(),
+            titulo: 'Alteração realizada!',
+            subtitulo,
+        });
+    }, []);
+
+    const fecharNotificacaoClinCare = useCallback(() => {
+        setNotificacaoToast(null);
+    }, []);
 
     const [modalNovoAberto, setModalNovoAberto] = useState<boolean>(false);
     const [modalNovoModo, setModalNovoModo] = useState<'aula' | 'bloqueio'>('aula');
@@ -297,7 +306,7 @@ export default function AbaMapaDia({
     const [servicoEscolhidoId, setServicoEscolhidoId] = useState<string>('');
     const [salvandoTransferencia, setSalvandoTransferencia] = useState<boolean>(false);
 
-    // Modais de visualização/exclusão e edição de bloqueio (Prints 3 e 4)
+    // Modais de visualização/exclusão e edição de bloqueio
     const [bloqueioSelecionado, setBloqueioSelecionado] = useState<{
         bloqueio: BloqueioAdmin;
         professorNome: string;
@@ -387,7 +396,6 @@ export default function AbaMapaDia({
                 if (!blob) throw new Error('Imagem indisponível.');
                 return blob;
             });
-            // Entrega a promessa diretamente para manter a autorização do clique no navegador.
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': imagem })]);
             setMensagemCopia('Imagem copiada. Cole no aplicativo em que deseja enviar.');
         } catch {
@@ -518,7 +526,6 @@ export default function AbaMapaDia({
                 if (!ehProfessor && unidadeIdAtiva && !distribuicoesPorGrupo[data]?.[prof.id]) {
                     const unidadeAula = unidades.find((unidade) => unidade.id === aula.unidade_id);
                     if ((unidadeAula?.unidade_presencial_id ?? aula.unidade_id) !== unidadeIdAtiva) return [];
-
                 }
                 const intervalo = recortarIntervalo(intervaloAula(aula));
                 return intervalo ? [{ ...intervalo, aula }] : [];
@@ -807,8 +814,13 @@ export default function AbaMapaDia({
                 }),
             });
             if (res.ok) {
+                const transferiuProfessor = professorDestino.id !== aula.professor_id;
+                const subtituloToast = transferiuProfessor
+                    ? `Transferido para ${professorDestino.nome}.`
+                    : 'Agendamento atualizado.';
                 setTransferenciaPendente(null);
                 setServicoEscolhidoId('');
+                dispararNotificacaoClinCare(subtituloToast);
                 await onRecarregarDadosAction();
             } else {
                 const resposta = await res.json().catch(() => null);
@@ -1110,7 +1122,7 @@ export default function AbaMapaDia({
                                                 const fundo = cor || FUNDOS_SOLIDOS_MAPA[meta.valor] || CORES_STATUS_R4[meta.valor] || '#DADEE5';
                                                 const fundoModalidade = escurecerCorSolida(fundo);
                                                 const alunoCompleto = [aula.nome_aluno, aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ');
-                                                    const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];
+                                                const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];
                                                 const serieResumida = aula.serie_aluno?.replace(/\s*[-–—·]?\s*\bEnsino\s+(?:Médio|Fundamental)\b/gi, '').trim();
                                                 const alunoResumido = [primeiroNome, aula.colegio_aluno, serieResumida].filter(Boolean).join(' · ');
                                                 const modalidade = modalidadeExibida(aula);
@@ -1121,7 +1133,7 @@ export default function AbaMapaDia({
                                                 const horarioCompacto = horarioCompleto.split(' – ').map((hora) => hora.slice(0, 5)).join('–');
                                                 const nomeCurto = primeiroNome || aula.nome_aluno;
                                                 const alunoDupla = [nomeCurto, serieResumida || aula.colegio_aluno].filter(Boolean).join(' · ');
-                                                    return (
+                                                return (
                                                     <button type="button" key={aula.id} className={styles.aula + ' antialiased tabular-nums'}
                                                         data-compacta={semana || prof.id === semanaExpandida} data-nome-resumido={!nomeCompleto} data-curta={fim - inicio < 60}
                                                         data-status={meta.valor} data-densidade={densidade} data-arrastando={aulaArrastando?.id === aula.id}
@@ -1156,7 +1168,6 @@ export default function AbaMapaDia({
                                                     </button>
                                                 );
                                             })}
-                                    
                                             </div>
                                         </div>
                                     ))}
@@ -1220,7 +1231,7 @@ export default function AbaMapaDia({
                     setManuais(rascunhoManual);
                     setOcultos([]);
                     setSomenteComAula(false);
-                                setDatasPorProfessor({});
+                    setDatasPorProfessor({});
                     setModoVisualizacao('dia');
                     atualizarEndereco(dataGlobal, unidadeManual);
                     dialogoManual.current?.close();
@@ -1328,7 +1339,7 @@ export default function AbaMapaDia({
                 </div>
             )}
 
-            {/* Modal de Transferência / Selecione o serviço (Print 2) */}
+            {/* Modal de Transferência / Selecione o serviço */}
             {transferenciaPendente && (
                 <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
                     <div
@@ -1446,7 +1457,7 @@ export default function AbaMapaDia({
                 </div>
             )}
 
-            {/* Modal de Visualização de Bloqueio (Print 3: Excluir / Editar bloqueio) */}
+            {/* Modal de Visualização de Bloqueio */}
             {bloqueioSelecionado && (
                 <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
                     <div
@@ -1534,7 +1545,7 @@ export default function AbaMapaDia({
                 </div>
             )}
 
-            {/* Modal de Edição de Bloqueio (Print 4: SALVAR BLOQUEIO) */}
+            {/* Modal de Edição de Bloqueio */}
             {bloqueioEditando && <ModalBloqueioR4 escuro={escuro}
                 bloqueio={bloqueioEditando.bloqueio} professorNome={bloqueioEditando.professorNome}
                 professorIdInicial={bloqueioEditando.bloqueio.professor_id ?? 0}
@@ -1578,14 +1589,19 @@ export default function AbaMapaDia({
 
             <ModalDetalhesAulaR4
                 aula={aulaSelecionada}
-                iniciarNoHistorico={Boolean(aulaSelecionada?.excluido_em)}
                 onFecharAction={() => setAulaSelecionada(null)}
                 roleUsuario={roleUsuario}
                 onAtualizadoAction={onRecarregarDadosAction}
+                onNotificarAlteracaoAction={dispararNotificacaoClinCare}
                 unidades={unidades}
                 professores={professores}
                 alunos={alunos}
                 escuro={escuro}
+            />
+
+            <ToastClinCareR4
+                notificacao={notificacaoToast}
+                onFechar={fecharNotificacaoClinCare}
             />
         </section>
     );

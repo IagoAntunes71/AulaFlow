@@ -5,7 +5,6 @@ import { useOperacaoR4 } from './OperacaoPainelR4';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
-
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, Bell, BookOpen, Building2, Calendar, ChevronRight, Clock3, GraduationCap, History, MessageSquare, Send, Paperclip, Pencil, Trash2, User, Wallet, X } from 'lucide-react';
 import type { RoleSistema } from '@/lib/admin-auth';
@@ -35,6 +34,7 @@ type Props = {
     iniciarNoFeedback?: boolean;
     onFecharAction: () => void;
     onAtualizadoAction: () => Promise<void>;
+    onNotificarAlteracaoAction?: (subtitulo: string) => void;
 };
 
 const titulos: Record<Tela, string> = {
@@ -94,11 +94,26 @@ interface LembreteAula {
     ultimo?: { estado: string; erro?: string | null };
 }
 
-function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos, escuro, origemControle = false, iniciarNoHistorico, iniciarNoFeedback, onFecharAction, onAtualizadoAction }: Props & { inicial: AgendamentoAdmin }) {
+function Detalhes({
+    inicial,
+    gaveta,
+    roleUsuario,
+    unidades,
+    professores,
+    alunos,
+    escuro,
+    origemControle = false,
+    iniciarNoHistorico,
+    iniciarNoFeedback,
+    onFecharAction,
+    onAtualizadoAction,
+    onNotificarAlteracaoAction,
+}: Props & { inicial: AgendamentoAdmin }) {
+    void iniciarNoHistorico;
     const textoR4 = useTextoR4();
     const [aula, setAula] = useState(inicial);
     const [tela, setTela] = useState<Tela>(
-        iniciarNoFeedback ? 'feedback' : iniciarNoHistorico && roleUsuario !== 'professor' ? 'historico' : 'detalhes'
+        iniciarNoFeedback ? 'feedback' : 'detalhes'
     );
     const [form, setForm] = useState(() => montarFormulario(inicial));
     const [observacoes, setObservacoes] = useState(inicial.observacoes || '');
@@ -214,7 +229,13 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
         setTela(destinoTela);
     }
 
-    async function alterar(opcoes: RequestInit, mensagem: string, proxima?: Tela, caminho = url) {
+    async function alterar(
+        opcoes: RequestInit,
+        mensagem: string,
+        proxima?: Tela,
+        caminho = url,
+        subtituloToast?: string
+    ) {
         setOcupado(true);
         setErro('');
         setAviso('');
@@ -225,6 +246,9 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
             if (resultado.status) setAula((anterior) => ({ ...anterior, status: resultado.status }));
             if (proxima) setTela(proxima);
             setAviso(resultado.aviso || mensagem);
+            if (subtituloToast) {
+                onNotificarAlteracaoAction?.(subtituloToast);
+            }
             const [atualizacao] = await Promise.allSettled([
                 fetch(url, { cache: 'no-store' }).then(async (res) => {
                     if (!res.ok) throw new Error();
@@ -246,11 +270,11 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
         }
     }
 
-    function salvar(campos: object, mensagem: string, proxima?: Tela) {
+    function salvar(campos: object, mensagem: string, proxima?: Tela, subtituloToast?: string) {
         return alterar({
             method: 'PATCH', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: aula.id, ...campos }),
-        }, mensagem, proxima);
+        }, mensagem, proxima, url, subtituloToast);
     }
 
     function salvarAgenda(e: FormEvent) {
@@ -259,8 +283,33 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
             setErro('A duração precisa ficar entre 10 e 300 minutos.');
             return;
         }
+        const transferiuProfessor = form.professor_id !== aula.professor_id;
+        const novoProfessor = transferiuProfessor
+            ? professores.find((p) => p.id === form.professor_id)
+            : undefined;
+        const subtituloToast = transferiuProfessor
+            ? `Transferido para ${novoProfessor?.nome || 'novo professor'}.`
+            : 'Agendamento atualizado.';
         const campos = { ...form, aluno_id: form.aluno_id && form.aluno_id !== aula.aluno_id ? form.aluno_id : undefined };
-        void salvar(campos, 'Agendamento atualizado.', 'detalhes');
+        void salvar(campos, subtituloToast, 'detalhes', subtituloToast);
+    }
+
+    async function confirmarExclusaoAula() {
+        if (ocupado) return;
+        setOcupado(true);
+        setErro('');
+        setAviso('');
+        try {
+            const resposta = await fetch(url, { method: 'DELETE' });
+            const resultado = await resposta.json().catch(() => ({}));
+            if (!resposta.ok) throw new Error(resultado.error || 'Não foi possível excluir o agendamento.');
+            onNotificarAlteracaoAction?.('Agendamento excluído.');
+            onFecharAction();
+            await onAtualizadoAction();
+        } catch (e) {
+            setErro(e instanceof Error ? e.message : 'Falha na conexão.');
+            setOcupado(false);
+        }
     }
 
     function adicionarArquivo(arquivo: File | undefined) {
@@ -274,7 +323,8 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
         void alterar({ method: 'PUT', body: dados }, 'Anexo adicionado.');
     }
 
-    const volta = tela === 'detalhes' || iniciarNoHistorico || (iniciarNoFeedback && tela === 'feedback') ? onFecharAction :
+    const noHistorico = tela === 'historico';
+    const volta = tela === 'detalhes' || (iniciarNoFeedback && tela === 'feedback') ? onFecharAction :
         () => abrir(!professor && (['agenda', 'observacoes', 'excluir', 'feedback', 'financeiro'].includes(tela) ||
             (tela === 'anexos' && podeEditar)) ? 'editar' : 'detalhes');
     const desabilitado = ocupado || carregando;
@@ -301,20 +351,45 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
     }
 
     return (
-        <dialog ref={dialogo} className={css.dialogo + (gaveta ? ' ' + classeGavetaProfessor : '') + ' transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'} data-tema={escuro ? 'escuro' : 'claro'}
-            data-lateral={!gaveta && tela === 'historico'} aria-labelledby="r4-detalhes-titulo"
-            onCancel={(e) => { e.preventDefault(); if (!ocupado && !confirmacao) volta(); }}>
+        <dialog
+            ref={dialogo}
+            className={css.dialogo + (gaveta ? ' ' + classeGavetaProfessor : '') + ' transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}
+            data-tema={escuro ? 'escuro' : 'claro'}
+            data-lateral={!gaveta && noHistorico}
+            aria-labelledby="r4-detalhes-titulo"
+            onClick={(e) => {
+                if (e.target === e.currentTarget && (noHistorico || !ocupado) && !confirmacao) {
+                    onFecharAction();
+                }
+            }}
+            onCancel={(e) => {
+                e.preventDefault();
+                if (noHistorico) {
+                    onFecharAction();
+                    return;
+                }
+                if (!ocupado && !confirmacao) volta();
+            }}
+        >
             {gaveta && <AlcaGavetaProfessor fechar={onFecharAction} ocupado={ocupado || !!confirmacao} />}
             <div className={css.interno}>
                 <header className={css.cabecalho}>
                     <span className={css.avatar}>{tela === 'detalhes' ? obterIniciais(aula.nome_aluno || 'R4') :
-                        tela === 'historico' ? <History /> : <Pencil />}</span>
+                        noHistorico ? <History /> : <Pencil />}</span>
                     <div>
                         {tela === 'detalhes' && <small>{textoR4("R4 ·") + ' '}{textoR4(titulos[tela])}</small>}
                         <h2 id="r4-detalhes-titulo">{tela === 'detalhes' ? aula.nome_aluno : textoR4(titulos[tela])}</h2>
                         <p className={tela === 'detalhes' ? css.escola : undefined}>{(tela === 'detalhes' ? [aula.serie_aluno, aula.colegio_aluno] : [aula.nome_aluno, rotuloMateriaAula(aula.materia, duracaoReal(aula))]).filter(Boolean).join(' · ')}</p>
                     </div>
-                    <button type="button" className={css.fechar} aria-label={textoR4("Fechar agendamento")} onClick={onFecharAction} disabled={ocupado}><X /></button>
+                    <button
+                        type="button"
+                        className={css.fechar}
+                        aria-label={textoR4("Fechar agendamento")}
+                        onClick={onFecharAction}
+                        disabled={!noHistorico && ocupado}
+                    >
+                        <X />
+                    </button>
                 </header>
 
                 <div ref={corpo} className={css.corpo}>
@@ -414,6 +489,9 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
                             <Linha titulo={textoR4("Feedback da aula")}
                                 descricao={textoR4(podeEditarFeedback ? 'Registrar o feedback' : 'Consultar o feedback do professor')}
                                 icone={<MessageSquare />} onClick={() => abrir('feedback')} />
+                            {!professor && <Linha titulo={textoR4("Histórico do atendimento")}
+                                descricao={textoR4("Log de alterações, status e transferências")}
+                                icone={<History />} onClick={() => abrir('historico')} />}
                         </div>
                         {podeEditar && !professor && <div className={css.lista}>
                             <Linha titulo={textoR4("Excluir agendamento")} descricao={textoR4("Remover a aula da grade")} icone={<Trash2 />} perigo onClick={() => abrir('excluir')} />
@@ -547,7 +625,8 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
                     </form>}
 
                     {tela === 'observacoes' && <form className={css.form} onSubmit={(e) => {
-                        e.preventDefault(); void salvar({ observacoes }, 'Observações salvas.', 'editar');
+                        e.preventDefault();
+                        void salvar({ observacoes }, 'Observações salvas.', 'editar', 'Agendamento atualizado.');
                     }}>
                         <label>{textoR4("Assuntos e anotações")}<textarea value={observacoes} rows={6} maxLength={10000}
                             onChange={(e) => setObservacoes(e.target.value)} /></label>
@@ -573,7 +652,7 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
                         </div>)}
                     </>}
 
-                    {!professor && tela === 'historico' && <>
+                    {!professor && noHistorico && <>
                         <p className={css.filtroHistorico}><Calendar /> {aula.nome_aluno} · {formatarDataBR(aula.data)}</p>
                         {!historico.length && !erro && <p className={css.mudo}>{carregando ? textoR4("Carregando histórico…") : textoR4("Nenhuma ação registrada.")}</p>}
                         <ol className={css.historico}>
@@ -593,7 +672,7 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
                     {tela === 'excluir' && <div className={css.form}>
                         <p>{textoR4("Confirma a exclusão da aula de") + ' '}<strong>{aula.nome_aluno}</strong>{textoR4("? Ela será retirada da agenda e a exclusão ficará registrada no histórico.")}</p>
                         <button className={css.perigo} type="button" disabled={desabilitado}
-                            onClick={() => void alterar({ method: 'DELETE' }, 'Agendamento excluído.', 'historico')}>{textoR4("Confirmar exclusão")}</button>
+                            onClick={() => void confirmarExclusaoAula()}>{textoR4("Confirmar exclusão")}</button>
                     </div>}
                 </div>
 
@@ -607,7 +686,9 @@ function Detalhes({ inicial, gaveta, roleUsuario, unidades, professores, alunos,
                                 <Send /> {enviandoWhatsApp === 'enviarConfirmacao' ? 'Enviando…' : textoR4("Enviar confirmação")}
                             </button>
                         )}
-                    </> : <button type="button" className={css.secundario} disabled={ocupado}
+                    </> : noHistorico ? <button type="button" className={css.secundario}
+                        onClick={onFecharAction}><ArrowLeft /> {textoR4("Fechar")}</button>
+                    : <button type="button" className={css.secundario} disabled={ocupado}
                         onClick={aula.excluido_em ? onFecharAction : volta}><ArrowLeft /> {aula.excluido_em ? textoR4("Fechar") : textoR4("Voltar")}</button>}
                 </footer>}
             </div>
