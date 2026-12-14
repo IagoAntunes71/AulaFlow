@@ -164,8 +164,10 @@ export default function ModalNovoAgendamentoR4({
     const [revisaoBloqueio, setRevisaoBloqueio] = useState<{ urgente: boolean } | null>(null);
     const [grupoAberto, setGrupoAberto] = useState(false);
     const [historicoAberto, setHistoricoAberto] = useState(false);
-    const [reservaSemCobertura, setReservaSemCobertura] = useState('');
-    const [consultaPacote, setConsultaPacote] = useState<{ chave: string; saldo?: SaldoPacoteAluno }>();
+    const [modalidadePagamento, setModalidadePagamento] = useState<'prepago_sem_cobertura' | 'pospago_boleto'>();
+    const [saldoRecorrenciaInsuficiente, setSaldoRecorrenciaInsuficiente] = useState('');
+    const [mesesSemCobertura, setMesesSemCobertura] = useState<{ chave: string; meses: { mes: string; minutos: number }[] }>();
+    const [consultaPacote, setConsultaPacote] = useState<{ chave: string; saldos?: SaldoPacoteAluno[] }>();
     const [revisaoPacote, setRevisaoPacote] = useState(0);
     useEffect(() => {
         const atualizarPacote = () => setRevisaoPacote(valor => valor + 1);
@@ -266,7 +268,9 @@ export default function ModalNovoAgendamentoR4({
         setDescricaoBloqueio('');
         setRevisaoBloqueio(null);
         setAcompanhamento(false);
-        setReservaSemCobertura('');
+        setModalidadePagamento(undefined);
+        setSaldoRecorrenciaInsuficiente('');
+        setMesesSemCobertura(undefined);
         setConsultaPacote(undefined);
         setModoRecorrencia('unica');
         setDiasRecorrencia([]);
@@ -311,16 +315,20 @@ export default function ModalNovoAgendamentoR4({
 
     const competenciaPacote = data.slice(0, 7);
     const chavePacote = aberto && !bloqueio && !cadastroRapido && alunoId && competenciaPacote.length === 7
-        ? alunoId + ':' + competenciaPacote : '';
+        ? [alunoId, ...alunosAdicionais].join(',') + ':' + competenciaPacote : '';
     useEffect(() => {
         if (!chavePacote) return;
         const pedido = new AbortController();
-        const query = new URLSearchParams({ pacoteAluno: String(alunoId), mes: competenciaPacote });
-        fetch('/api/admin/agendamentos?' + query, { signal: pedido.signal, cache: 'no-store' })
-            .then(async resposta => {
-                if (!resposta.ok) throw new Error('Saldo indisponível');
-                const saldo: SaldoPacoteAluno = await resposta.json();
-                if (!pedido.signal.aborted) setConsultaPacote({ chave: chavePacote, saldo });
+        const ids = chavePacote.split(':')[0].split(',');
+        const consultas = ids.map(async (id) => {
+            const query = new URLSearchParams({ pacoteAluno: id, mes: competenciaPacote });
+            const resposta = await fetch('/api/admin/agendamentos?' + query, { signal: pedido.signal, cache: 'no-store' });
+            if (!resposta.ok) throw new Error('Saldo indisponível');
+            return await resposta.json() as SaldoPacoteAluno;
+        });
+        Promise.all(consultas)
+            .then(saldos => {
+                if (!pedido.signal.aborted) setConsultaPacote({ chave: chavePacote, saldos });
             }).catch(() => {
                 if (!pedido.signal.aborted) setConsultaPacote({ chave: chavePacote });
             });
@@ -367,7 +375,9 @@ export default function ModalNovoAgendamentoR4({
 
     function selecionarAluno(id: number) {
         setAlunoId(id);
-        setReservaSemCobertura('');
+        setModalidadePagamento(undefined);
+        setSaldoRecorrenciaInsuficiente('');
+        setMesesSemCobertura(undefined);
         setAlunosAdicionais([]);
         setBuscaAluno('');
         setOpcaoAtiva(0);
@@ -379,12 +389,20 @@ export default function ModalNovoAgendamentoR4({
     const dataValida = /^20\d{2}-\d{2}-\d{2}$/.test(data);
     const dataMaxRecorrencia = dataValida ? adicionarDiasISO(data, 364) : '';
     const consultaAtual = chavePacote && consultaPacote?.chave === chavePacote ? consultaPacote : undefined;
-    const saldoPacote = consultaAtual?.saldo;
+    const saldoPacote = consultaAtual?.saldos?.[0];
     const minutosRestantes = Math.round((saldoPacote?.aulasRestantes ?? 0) * MINUTOS_POR_CREDITO_AULA);
     const saldoParcial = minutosRestantes > 0 && minutosRestantes < totalMinutos;
-    const chaveAutorizacao = chavePacote + ':' + totalMinutos + ':' + minutosRestantes;
-    const semCobertura = saldoParcial || saldoPacote?.statusSaldo === 'esgotado'
-        || (saldoPacote?.statusSaldo === 'sem_pacote' && saldoPacote.modeloCobranca === 'pre_pago');
+    const semCobertura = saldoParcial || saldoPacote?.statusSaldo === 'esgotado' || saldoPacote?.statusSaldo === 'sem_pacote';
+    const chaveFinanceira = [chavePacote, data, professorId, unidadeId, hora, minuto, totalMinutos, modoRecorrencia, ateRecorrencia, diasRecorrencia.join(','), anoRecorrencia].join(':');
+    const grupoSemCobertura = consultaAtual?.saldos?.slice(1).some(saldo =>
+        Math.round(saldo.aulasRestantes * MINUTOS_POR_CREDITO_AULA) < totalMinutos);
+    const revisaoSemCobertura = mesesSemCobertura?.chave === chaveFinanceira &&
+        mesesSemCobertura.meses.some(({ mes, minutos }) =>
+            (revisaoDatas?.selecionadas ?? []).filter(dia => dia.startsWith(mes)).length * totalMinutos > minutos);
+    const exigeAutorizacao = !bloqueio && !ehProfessor && !acompanhamento &&
+        (cadastroRapido || semCobertura || grupoSemCobertura || revisaoSemCobertura || saldoRecorrenciaInsuficiente === chaveFinanceira);
+    const financeiroIncompleto = !bloqueio && !ehProfessor && !acompanhamento &&
+        ((chavePacote && !consultaAtual?.saldos) || (exigeAutorizacao && !modalidadePagamento));
 
     const parametrosAula = {
         unidade_id: unidadeId,
@@ -408,14 +426,14 @@ export default function ModalNovoAgendamentoR4({
         status: 'agendado',
         acompanhamento,
         usarPacoteMapa: true,
-        reservaSemCobertura: !ehProfessor && !acompanhamento && semCobertura && reservaSemCobertura === chaveAutorizacao,
+        modalidade_pagamento: !ehProfessor && !acompanhamento ? (exigeAutorizacao ? modalidadePagamento : 'pacote') : undefined,
         recorrencia: {
             modo: modoRecorrencia,
             dias: diasRecorrencia,
             ate: anoRecorrencia ? dataMaxRecorrencia : ateRecorrencia,
         },
     };
-    const chaveAula = JSON.stringify(parametrosAula);
+    const chaveAula = JSON.stringify({ ...parametrosAula, modalidade_pagamento: undefined });
     const revisaoAtual = revisaoDatas?.chave === chaveAula ? revisaoDatas : null;
     const datasPrevistasRecorrencia = modoRecorrencia !== 'unica' && dataValida
         ? datasRecorrenciaMapa(data, parametrosAula.recorrencia)
@@ -451,7 +469,7 @@ export default function ModalNovoAgendamentoR4({
 
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
-        if (envio.current || aguardandoPermissao) return;
+        if (envio.current || aguardandoPermissao || financeiroIncompleto) return;
         setErro(null);
 
         if (!professorId) {
@@ -512,11 +530,15 @@ export default function ModalNovoAgendamentoR4({
                     livres: livresFiltradas,
                     selecionadas: selecionadasBase,
                 });
+                if (Array.isArray(json.mesesSemCobertura)) setMesesSemCobertura({ chave: chaveFinanceira, meses: json.mesesSemCobertura });
                 if (json.error) setErro(json.error);
                 return;
             }
             if (!res.ok) {
-                if (json.revisarSaldoPacote) setRevisaoPacote(valor => valor + 1);
+                if (json.revisarSaldoPacote) {
+                    setSaldoRecorrenciaInsuficiente(chaveFinanceira);
+                    setRevisaoPacote(valor => valor + 1);
+                }
                 setErro(json.error || 'Erro ao agendar aula.');
                 return;
             }
@@ -964,23 +986,16 @@ export default function ModalNovoAgendamentoR4({
                         aria-live="polite">
                         {!saldoPacote ? <p className={'rounded-xl border px-3.5 py-2 text-xs ' + tonsSaldoPacote.sem_pacote}>
                             {consultaAtual ? 'Saldo do pacote indisponível.' : 'Consultando saldo do pacote…'}
+                            {consultaAtual && <button type="button" className="ml-2 font-bold underline"
+                                onClick={() => setRevisaoPacote(valor => valor + 1)}>Consultar novamente</button>}
                         </p> : semCobertura ? <div className={'grid gap-2 rounded-xl border px-3.5 py-2.5 ' + (saldoParcial ? tonsSaldoPacote.acabando : tonsSaldoPacote.esgotado)}>
                             <p className="flex items-center gap-2 text-xs font-semibold">
                                 <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
                                 {saldoParcial
                                     ? 'Saldo parcial: resta ' + formatarCreditosAula(saldoPacote.aulasRestantes) + ' aula (' + minutosRestantes + ' min) no pacote'
-                                    : saldoPacote.totalPacote > 0 ? 'Pacote esgotado (0/' + saldoPacote.totalPacote + ' aulas restantes)' : 'Aluno pré-pago sem pacote ativo'}
+                                    : saldoPacote.totalPacote > 0 ? 'Pacote esgotado (0/' + saldoPacote.totalPacote + ' aulas restantes)' : 'Sem pacote ativo'}
                             </p>
-                            {!ehProfessor && <label className={css.check}>
-                                <input type="checkbox" checked={reservaSemCobertura === chaveAutorizacao}
-                                    onChange={e => setReservaSemCobertura(e.target.checked ? chaveAutorizacao : '')} />
-                                {saldoParcial
-                                    ? 'Autorizar reserva sem cobertura para o restante (' + formatarCreditosAula((totalMinutos - minutosRestantes) / MINUTOS_POR_CREDITO_AULA) + ' aula)'
-                                    : 'Autorizar reserva sem cobertura se a aula for pré-paga'}
-                            </label>}
-                        </div> : saldoPacote.statusSaldo === 'sem_pacote' ? <p className={'rounded-xl border px-3.5 py-2 text-xs ' + tonsSaldoPacote.sem_pacote}>
-                            Sem pacote ativo · Cobrança avulsa / fechamento mensal
-                        </p> : <div className={'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ' + tonsSaldoPacote[saldoPacote.statusSaldo]}>
+                        </div> : <div className={'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ' + tonsSaldoPacote[saldoPacote.statusSaldo]}>
                             <div className="flex min-w-0 items-center gap-2">
                                 <PackageCheck size={18} className="shrink-0" aria-hidden="true" />
                                 <div><p className="text-sm font-bold">Pacote {saldoPacote.totalPacote} {saldoPacote.totalPacote === 1 ? 'Aula' : 'Aulas'}</p>
@@ -992,6 +1007,29 @@ export default function ModalNovoAgendamentoR4({
                             </span>
                         </div>}
                     </motion.div>}
+
+                    {exigeAutorizacao && <motion.fieldset
+                        initial={reduzirRecepcao ? false : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="grid gap-2 rounded-xl border border-sky-500/40 p-3">
+                        <legend className="px-2 text-sm font-bold">Autorização financeira</legend>
+                        {grupoSemCobertura && <p className="text-xs">Há alunos do grupo sem saldo suficiente.</p>}
+                        {(revisaoSemCobertura || saldoRecorrenciaInsuficiente === chaveFinanceira) &&
+                            <p className="text-xs">Há ocorrências sem cobertura suficiente nas datas selecionadas.</p>}
+                        {([
+                            ['prepago_sem_cobertura', 'Autorizar reserva sem cobertura (Pré-pago)', 'Para aulas pagas antecipadamente aguardando compra/renovação de pacote.'],
+                            ['pospago_boleto', 'Autorizar agendamento pós-pago (Boleto)', 'Será cobrado no mês posterior via boleto bancário.'],
+                        ] as const).map(([valor, titulo, descricao]) => (
+                            <motion.label key={valor} whileTap={interacao}
+                                className={'flex cursor-pointer items-start gap-3 rounded-xl border p-3 motion-safe:transition-colors ' +
+                                    (modalidadePagamento === valor ? 'border-sky-500 bg-sky-500/10' : 'border-slate-400/40 hover:border-sky-500/70')}>
+                                <input type="radio" name="modalidade_pagamento" value={valor}
+                                    className="mt-1 accent-sky-600" checked={modalidadePagamento === valor}
+                                    onChange={() => setModalidadePagamento(valor)} />
+                                <span><strong className="block text-sm">{titulo}</strong><span className="text-xs">{descricao}</span></span>
+                            </motion.label>
+                        ))}
+                    </motion.fieldset>}
 
                     <AnimatePresence initial={false}>
                         {revisaoAtual && (
@@ -1206,7 +1244,7 @@ export default function ModalNovoAgendamentoR4({
                     <button type="button" className={css.modo} disabled={salvando} onClick={() => { setRevisaoBloqueio(null); setErro(null); }}>Voltar</button>
                 </> : <>
                     <motion.button type="submit" className={css.primario} whileTap={interacao}
-                        disabled={salvando || aguardandoPermissao || (!bloqueio && revisaoAtual?.selecionadas.length === 0)}>
+                        disabled={salvando || aguardandoPermissao || Boolean(financeiroIncompleto) || (!bloqueio && revisaoAtual?.selecionadas.length === 0)}>
                         {salvando ? 'Salvando…' : bloqueio ? 'Salvar bloqueio' : modoRecorrencia === 'unica'
                             ? 'Criar atendimento' : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
                     </motion.button>

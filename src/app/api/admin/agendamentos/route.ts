@@ -58,6 +58,13 @@ export async function POST(req: NextRequest) {
                 ? NextResponse.json({ error: resultado.erro }, { status: 409 })
                 : NextResponse.json(resultado);
         }
+        const modalidade = body?.modalidade_pagamento === undefined
+            ? (body?.usarPacoteMapa === true && sessao.role !== 'professor' ? 'pacote' : undefined)
+            : body.modalidade_pagamento;
+        if (modalidade !== undefined && (!['pacote', 'prepago_sem_cobertura', 'pospago_boleto'].includes(modalidade) ||
+            body.usarPacoteMapa !== true || sessao.role === 'professor')) {
+            return erro('Modalidade de pagamento inválida para este agendamento.', 400);
+        }
         const acompanhamento = body?.acompanhamento === true;
         if (acompanhamento && !cfg.acompanhamento) return erro('Aulas de acompanhamento estão desativadas.', 403);
 
@@ -119,7 +126,20 @@ export async function POST(req: NextRequest) {
         const verificarProfessor = recorrenciaRevisada || !podeOperacao(cfg, sessao.role, 'simultaneos');
         const conflitos = await listarConflitosAgenda(professorId, ids, candidatas, horaInicio, horaFim, verificarProfessor);
         const livres = candidatas.filter((dia) => !conflitos.some((item) => item.data === dia));
-        if (body.acao === 'preverRecorrencia') return NextResponse.json({ livres, conflitos });
+        if (body.acao === 'preverRecorrencia') {
+            const descobertas = !acompanhamento && modalidade !== undefined && ids.length && livres.length
+                ? await sql`WITH demanda AS (
+                    SELECT date_trunc('month',dia)::date AS mes, count(*)::int * ${duracaoMinutos}::int AS minutos
+                    FROM unnest(${livres}::date[]) AS dia GROUP BY 1
+                )
+                SELECT to_char(d.mes,'YYYY-MM') AS mes,
+                    min(greatest(0,s.total::bigint * 100 - s.minutos_realizados - s.minutos_agendados))::int AS minutos
+                FROM demanda d CROSS JOIN unnest(${ids}::int[]) AS aluno
+                CROSS JOIN LATERAL r4_saldo_pacote_minutos(aluno,d.mes) s
+                GROUP BY d.mes,d.minutos HAVING min(s.total::bigint * 100 - s.minutos_realizados - s.minutos_agendados) < d.minutos`
+                : [];
+            return NextResponse.json({ livres, conflitos, mesesSemCobertura: descobertas });
+        }
         let datas = candidatas;
         if (recorrenciaRevisada) {
             const escolhidas: unknown = body.datas_confirmadas;
@@ -140,6 +160,12 @@ export async function POST(req: NextRequest) {
         let serieAluno = '';
 
         if (body?.novo_aluno && body.novo_aluno.nome_aluno) {
+            if (!acompanhamento && modalidade === 'pacote') {
+                return NextResponse.json({
+                    error: 'Autorize a modalidade de pagamento para o aluno sem pacote.',
+                    revisarSaldoPacote: true,
+                }, { status: 409 });
+            }
             if (!podeOperacao(cfg, sessao.role, 'editarAlunos') || (sessao.role === 'atendimento' && !cfg.recepcaoCadastra)) {
                 return erro('Seu perfil não pode cadastrar alunos.', 403);
             }
@@ -236,6 +262,8 @@ export async function POST(req: NextRequest) {
                 ${datas}::date[],${horaInicio}::time,${horaFim}::time,${verificarProfessor})`,
             ator(sessao),
             sql`SELECT set_config('r4.usar_pacote_mapa', ${body.usarPacoteMapa === true ? 'true' : 'false'}, true),
+                set_config('r4.escolha_financeira_mapa', ${modalidade !== undefined ? 'true' : 'false'}, true),
+                set_config('r4.modalidade_pagamento', ${modalidade ?? ''}, true),
                 set_config('r4.aluno_reserva_mapa', ${String(principal)}, true),
                 set_config('r4.reserva_sem_cobertura', ${sessao.role !== 'professor' &&
                 (body.reservaSemCobertura === true || (body.usarPacoteMapa !== true && candidatas.length > 1))
@@ -293,7 +321,7 @@ export async function POST(req: NextRequest) {
             const data = (error as Error & { detail?: string }).detail;
             const dia = data && dataISOValida(data) ? ' em ' + data.split('-').reverse().join('/') : '';
             return NextResponse.json({
-                error: 'Aluno pré-pago ou com pacote sem aulas disponíveis' + dia + '. Revise a cobertura antes de agendar.',
+                error: 'O saldo do pacote é insuficiente' + dia + '. Escolha a modalidade para as aulas sem cobertura.',
                 revisarSaldoPacote: true,
             }, { status: 409 });
         }

@@ -276,7 +276,15 @@ export async function PUT(req: Request) {
     try {
         const corpo = await req.json();
         const anterior = await lerOperacaoR4();
-        const entrada = corpo.escopo === 'portal'
+        if (corpo.escopo === 'fluxo-caixa' && (typeof corpo.atendimento !== 'boolean' || typeof corpo.professor !== 'boolean')) {
+            return erro('Confira as permissões do Fluxo de Caixa.', 400);
+        }
+        const entrada = corpo.escopo === 'fluxo-caixa'
+            ? { ...anterior, permissoes: {
+                atendimento: { ...anterior.permissoes.atendimento, fluxoCaixa: corpo.atendimento },
+                professor: { ...anterior.permissoes.professor, fluxoCaixa: corpo.professor },
+            } }
+            : corpo.escopo === 'portal'
             ? { ...anterior, antecedencia: corpo.cfg?.antecedencia }
             : corpo.escopo === 'agenda'
                 ? { ...corpo.cfg, antecedencia: anterior.antecedencia }

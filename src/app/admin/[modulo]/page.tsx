@@ -1,6 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { MODULOS_ADMIN, moduloAdminRetirado, podeAcessarModulo } from '@/lib/admin-navegacao';
+import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
+import { podeOperacao } from '@/lib/operacao-r4';
 import PainelAdmin from '@/components/admin/PainelAdmin';
 
 import { rotulosAbasAdmin, tituloAbaR4 } from '@/lib/titulos-abas-r4';
@@ -20,6 +22,8 @@ export default async function PaginaModulo({ params }: { params: Promise<{ modul
     const pagina = MODULOS_ADMIN.find((item) => item === modulo);
     if (!pagina) notFound();
     const sessao = await lerSessaoAdmin();
-    if (!sessao || !podeAcessarModulo(sessao.role, pagina)) redirect('/admin');
+    if (!sessao) redirect('/admin');
+    const fluxoCaixa = pagina === 'fluxo-caixa' && podeOperacao(await lerOperacaoR4(), sessao.role, 'fluxoCaixa');
+    if (!podeAcessarModulo(sessao.role, pagina, fluxoCaixa)) redirect('/admin');
     return <PainelAdmin sessaoInicial={sessao} pagina={pagina} />;
 }

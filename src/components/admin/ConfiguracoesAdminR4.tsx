@@ -35,6 +35,7 @@ const descricoesPermissoes: Record<PermissaoR4, string> = {
     outrasAgendas: 'Mostra as agendas de outros professores.',
     condutas: 'Autoriza o registro de orientações pedagógicas na ficha do aluno.',
     anexos: 'Permite incluir arquivos nas aulas.',
+    fluxoCaixa: 'Libera a consulta e a edição de lançamentos e faturas.',
     feedbackRealiza: 'Marca a aula como realizada quando o professor registra o feedback.',
 };
 const horas = Array.from({ length: 24 }, (_, hora) => hora);

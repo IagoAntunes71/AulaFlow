@@ -80,6 +80,7 @@ import AbaProfessores from './AbaProfessores';
 import { ConfiguracoesOperacaoR4, RelatorioOperacaoR4, useOperacaoR4 } from './OperacaoPainelR4';
 import PixFechamentoAdminR4 from './PixFechamentoAdminR4';
 import { Wallet } from 'lucide-react';
+import FluxoCaixaR4 from './FluxoCaixaR4';
 import RecepcaoR4 from './RecepcaoR4';
 import EditorCoresInterface from './EditorCoresInterface';
 import { useCoresR4, variaveisCoresR4 } from '@/components/CoresInterfaceR4';
@@ -126,7 +127,7 @@ export default function PainelAdmin({
 }) {
     const textoR4 = useTextoR4();
     const { paleta } = useCoresR4();
-    const { cfg: operacao } = useOperacaoR4();
+    const { cfg: operacao, carregado: operacaoCarregada } = useOperacaoR4();
     const router = useRouter();
     const [autenticado, setAutenticado] = useState(Boolean(sessaoInicial));
     const [emailLogin, setEmailLogin] = useState('');
@@ -161,7 +162,7 @@ export default function PainelAdmin({
         professor_id: null,
         ...sessaoInicial,
     });
-    const aba = podeAcessarModulo(perfilAtual.role, pagina) ? pagina : 'inicio';
+    const aba = podeAcessarModulo(perfilAtual.role, pagina, (!operacaoCarregada && pagina === 'fluxo-caixa') || (perfilAtual.role !== 'admin' && operacao.permissoes[perfilAtual.role].fluxoCaixa)) ? pagina : 'inicio';
     const inicio = aba === 'inicio';
     useTituloAbaR4(inicio ? (autenticado ? 'Painel' : 'Acesso da Equipe') : undefined);
     const mapa = aba === 'mapa';
@@ -691,6 +692,7 @@ export default function PainelAdmin({
         { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <ChartNoAxesCombined className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
         { id: 'pix-fechamento', rotulo: 'Pix e Fechamento', subtitulo: 'Conferência Pix, pacotes e fechamento', icone: <Wallet size={16} strokeWidth={1.5} /> },
+        { id: 'fluxo-caixa', rotulo: 'Fluxo de Caixa', subtitulo: 'Entradas, saídas e faturas', icone: <Wallet size={16} /> },
         { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <MessageSquareCheck className="w-4 h-4" /> },
         {
             id: 'mapa',
@@ -733,10 +735,10 @@ export default function PainelAdmin({
         },
     ];
 
-    const itensVisiveis = itensMenuLateral.filter((item) => podeAcessarModulo(perfilAtual.role, item.id));
+    const itensVisiveis = itensMenuLateral.filter((item) => podeAcessarModulo(perfilAtual.role, item.id, perfilAtual.role !== 'admin' && operacao.permissoes[perfilAtual.role].fluxoCaixa));
 
     const itensPortal = itensVisiveis.filter((item) => MODULOS_PORTAL.includes(item.id));
-    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'pix-fechamento', 'alunos', 'professores', 'portal'];
+    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'pix-fechamento', 'fluxo-caixa', 'alunos', 'professores', 'portal'];
     const itensPrincipais = ordemPrincipal.flatMap((id) => itensVisiveis.filter((item) => item.id === id));
     const itensGestao = itensVisiveis.filter((item) =>
         item.id !== 'unidades' && MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
@@ -751,6 +753,7 @@ export default function PainelAdmin({
         'controle-alunos': { titulo: 'Controle dos Alunos' },
         'pix-fechamento': { titulo: 'Pix & Fechamento' },
         recepcao: { titulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção' },
+        'fluxo-caixa': { titulo: 'Fluxo de Caixa' },
         metas: { titulo: 'Metas de feedback' },
         inicio: { titulo: 'Visão geral' },
         agendamentos: { titulo: 'Agendamentos & Operação' },
@@ -1210,6 +1213,7 @@ export default function PainelAdmin({
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
                     {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
+                    {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}

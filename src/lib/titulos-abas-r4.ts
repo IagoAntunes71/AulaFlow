@@ -14,6 +14,7 @@ export const rotulosAbasAdmin: Record<PaginaAdmin, string> = {
     'controle-alunos': 'Controle de Alunos',
     recepcao: 'Recepção',
     'pix-fechamento': 'Pix & Fechamento',
+    'fluxo-caixa': 'Fluxo de Caixa',
     metas: 'Metas',
     portal: 'Configuração do Portal do Aluno',
     'portal-textos': 'Textos do Portal do Aluno',

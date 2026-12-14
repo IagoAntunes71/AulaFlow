@@ -5,6 +5,7 @@ import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 import { useEffect, useState } from 'react';
 import { Camera, Eye, EyeOff, Plus, Save, Trash2, UserPlus, X } from 'lucide-react';
+import PermissaoCaixaR4 from './PermissaoCaixaR4';
 import { RoleSistema } from '@/lib/admin-auth';
 import {
     PerfilAdmin,
@@ -315,6 +316,7 @@ export default function ModalPerfilAdmin({
                     </form>
                 ) : (
                     <div className="space-y-5">
+                        <PermissaoCaixaR4 classe={clsSubCard} />
                         <details className="rounded-xl border border-slate-500/20 p-2">
                             <summary className="cursor-pointer rounded-lg p-2 text-sm font-semibold">Cadastrar Novo Perfil de Acesso</summary>
                         <form

@@ -8,17 +8,18 @@ export const PERMISSOES_R4 = {
     outrasAgendas: 'Visualizar agendas de outros professores',
     condutas: 'Cadastrar orientações pedagógicas',
     anexos: 'Anexar arquivos aos agendamentos',
+    fluxoCaixa: 'Acessar o Fluxo de Caixa',
     feedbackRealiza: 'Feedback marca a aula como realizada',
 } as const;
 export type PermissaoR4 = keyof typeof PERMISSOES_R4;
 
 const atendimento = {
     simultaneos: true, agenda: true, editarAlunos: true, todosAlunos: true,
-    outrasAgendas: true, condutas: false, anexos: true, feedbackRealiza: false,
+    outrasAgendas: true, condutas: false, anexos: true, feedbackRealiza: false, fluxoCaixa: false,
 };
 const professor = {
     simultaneos: false, agenda: false, editarAlunos: false, todosAlunos: false,
-    outrasAgendas: false, condutas: false, anexos: false, feedbackRealiza: false,
+    outrasAgendas: false, condutas: false, anexos: false, feedbackRealiza: false, fluxoCaixa: false,
 };
 
 export const CORES_STATUS_R4: Record<string, string> = {
@@ -64,6 +65,7 @@ export function validarOperacao(input: unknown): OperacaoR4 | null {
     }
     for (const perfil of ['atendimento', 'professor'] as const) {
         for (const chave of Object.keys(PERMISSOES_R4) as PermissaoR4[]) {
+            if (chave === 'fluxoCaixa' && v.permissoes?.[perfil]?.[chave] === undefined) continue;
             if (typeof v.permissoes?.[perfil]?.[chave] !== 'boolean') return null;
             cfg.permissoes[perfil][chave] = v.permissoes[perfil][chave];
         }
