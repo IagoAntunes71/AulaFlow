@@ -1,4 +1,7 @@
 'use client';
+
+import { eventoPacotesR4 } from '@/lib/pacotesSaldo';
+import { PilulaSaldoPacote } from './SaldoPacoteR4';
 import { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { materiaAposentada } from '@/lib/materia-aula';
@@ -710,6 +713,11 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
     const secao = secoes.find((item) => item.id === params.get('secao'))?.id;
     const [revisao, setRevisao] = useState(0);
     const [modo, setModo] = useState('alunos');
+    useEffect(() => {
+        const atualizarSaldo = () => setRevisao(valor => valor + 1);
+        window.addEventListener(eventoPacotesR4, atualizarSaldo);
+        return () => window.removeEventListener(eventoPacotesR4, atualizarSaldo);
+    }, []);
     const base = useConsulta<Base>('/api/admin/ficha-aluno', revisao);
     const entradaAlunos = useModuleEntryLoading(!base && !id);
     const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: EventoFicha[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
@@ -740,6 +748,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
                     </>}
                     {aluno.colegio_nome && <p><Building2 size={13} aria-hidden="true" />{aluno.colegio_nome}</p>}
                     {aluno.serie && <p><GraduationCap size={13} aria-hidden="true" />{aluno.serie}</p>}
+                    <PilulaSaldoPacote saldo={aluno.saldoPacote} />
                     </div>
                     <div className={css.contato}><small>Responsável principal</small><strong>{aluno.responsavel_nome || 'Sem responsável'}</strong><p><Phone size={12} aria-hidden="true" />{formatarTelefone(aluno.telefone) || "Telefone não cadastrado"}</p><p><Mail size={12} aria-hidden="true" />{aluno.email || "E-mail não cadastrado"}</p><small>{aluno.responsavel_id && aluno.tem_pin ? 'Portal ativo' : 'Sem acesso ao portal'}</small></div>
                 </header>

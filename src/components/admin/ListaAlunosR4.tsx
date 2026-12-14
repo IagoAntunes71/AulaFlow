@@ -1,6 +1,8 @@
 'use client';
 
 import ModuleLoadingState, { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
+import type { SaldoPacote } from '@/lib/pacotesSaldo';
+import { PilulaSaldoPacote } from './SaldoPacoteR4';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
@@ -22,6 +24,7 @@ export const hojeLocal = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Ame
 export type Aluno = {
     id: number; nome_aluno: string; colegio_nome: string; serie: string; ativo: boolean; 
     responsavel_id: number | null; responsavel_nome: string; telefone: string; tem_pin: boolean; nascimento: string | null;
+    saldoPacote?: SaldoPacote;
     email?: string | null; cor_agenda?: string | null; unidade_nome?: string | null; tem_foto?: boolean;
 };
 
@@ -90,6 +93,7 @@ function CartaoAluno({ aluno, foto }: { aluno: Aluno; foto?: string }) {
         <ul className={css.dados}>
             {aluno.colegio_nome && <Dado icone={<Building2 />} texto={aluno.colegio_nome} />}
             {aluno.serie && <Dado icone={<GraduationCap />} texto={aluno.serie} />}
+            {aluno.saldoPacote && aluno.saldoPacote.totalPacote > 0 && <li><PilulaSaldoPacote saldo={aluno.saldoPacote} /></li>}
             <Dado icone={<Phone />} texto={formatarTelefone(aluno.telefone) || 'Telefone não cadastrado'} ausente={!aluno.telefone} />
             <Dado icone={<UserRound />} texto={aluno.responsavel_nome || 'Responsável não cadastrado'} ausente={!aluno.responsavel_nome} />
             <Dado icone={<Cake />} texto={nascimento} ausente={!aluno.nascimento} />

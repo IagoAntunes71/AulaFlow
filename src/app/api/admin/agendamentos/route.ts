@@ -1,4 +1,5 @@
 import { despacharPushAluno } from '@/lib/push-aluno-fila';
+import { buscarSaldosPacotes } from '@/lib/pacotesSaldoDb';
 import { datasRecorrenciaMapa, type ConflitoMapa } from '@/lib/recorrencia-mapa';
 import { randomUUID } from 'node:crypto';
 import { dadosEvolucao, enviarEvolucao } from '@/lib/evolucao-whatsapp';
@@ -234,8 +235,11 @@ export async function POST(req: NextRequest) {
             sql`SELECT r4_validar_datas_mapa(${professorId},${participantes.map((aluno) => aluno.id).filter(Boolean)}::int[],
                 ${datas}::date[],${horaInicio}::time,${horaFim}::time,${verificarProfessor})`,
             ator(sessao),
-            sql`SELECT set_config('r4.reserva_sem_cobertura', ${sessao.role !== 'professor' &&
-                (candidatas.length > 1 || body.reservaSemCobertura === true) ? 'true' : 'false'}, true)`,
+            sql`SELECT set_config('r4.usar_pacote_mapa', ${body.usarPacoteMapa === true ? 'true' : 'false'}, true),
+                set_config('r4.aluno_reserva_mapa', ${String(principal)}, true),
+                set_config('r4.reserva_sem_cobertura', ${sessao.role !== 'professor' &&
+                (body.reservaSemCobertura === true || (body.usarPacoteMapa !== true && candidatas.length > 1))
+                ? 'true' : 'false'}, true)`,
             ...datas.flatMap((dataSemana) => participantes.map((aluno) => sql`
                 INSERT INTO agendamentos (
                     unidade_id,
@@ -284,6 +288,14 @@ export async function POST(req: NextRequest) {
             const detalhe = (error as Error & { detail?: string }).detail;
             const conflitos: ConflitoMapa[] = detalhe ? JSON.parse(detalhe) : [];
             return NextResponse.json({ error: 'A disponibilidade mudou. Revise as datas novamente.', conflitos }, { status: 409 });
+        }
+        if (error instanceof Error && error.message === 'R4_SALDO_PACOTE_INSUFICIENTE') {
+            const data = (error as Error & { detail?: string }).detail;
+            const dia = data && dataISOValida(data) ? ' em ' + data.split('-').reverse().join('/') : '';
+            return NextResponse.json({
+                error: 'Aluno pré-pago ou com pacote sem aulas disponíveis' + dia + '. Revise a cobertura antes de agendar.',
+                revisarSaldoPacote: true,
+            }, { status: 409 });
         }
         const financeiro = erroFinanceiro(error);
         if (financeiro) return financeiro;
@@ -383,6 +395,24 @@ function ator(sessao: SessaoAdmin) {
 export async function GET(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return erro('Não autorizado.', 401);
+    const pacoteAluno = req.nextUrl.searchParams.get('pacoteAluno');
+    if (pacoteAluno !== null) {
+        const id = Number(pacoteAluno);
+        const mes = req.nextUrl.searchParams.get('mes');
+        if (!idValido(id) || !mes || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(mes)) return erro('Aluno ou competência inválidos.', 400);
+        try {
+            const cfg = await lerOperacaoR4();
+            if (!podeOperacao(cfg, sessao.role, 'agenda') ||
+                (!podeOperacao(cfg, sessao.role, 'todosAlunos') && !await alunoAtendidoPor(sessao, id))) {
+                return erro('Aluno fora do seu acesso.', 403);
+            }
+            const saldo = (await buscarSaldosPacotes([id], mes + '-01')).get(id);
+            if (!saldo) return erro('Aluno não encontrado.', 404);
+            return NextResponse.json(saldo, { headers: { 'Cache-Control': 'private, no-store' } });
+        } catch {
+            return erro('Não foi possível consultar o saldo do pacote.', 503);
+        }
+    }
     const historicoAluno = req.nextUrl.searchParams.get('historicoAluno');
     if (historicoAluno !== null) {
         const id = Number(historicoAluno);

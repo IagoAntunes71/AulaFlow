@@ -1,4 +1,5 @@
 import { sql } from '@/lib/db';
+import { buscarSaldosPacotes } from '@/lib/pacotesSaldoDb';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { lerSessaoCliente, buscarFamiliaPorTelefone } from '@/lib/cliente-auth';
 import { prepararOperacaoR4, lerOperacaoR4 } from '@/lib/operacao-r4-db';
@@ -70,6 +71,7 @@ export async function GET(req: Request) {
     const parametros = new URL(req.url).searchParams;
     if (parametros.has('aula')) return financeiroDaAula(Number(parametros.get('aula')));
     const familia = parametros.get('familia') === '1';
+    const incluirPacotes = !familia && parametros.get('pacotes') === '1';
     const aluno = Number(parametros.get('aluno'));
     if (!familia && !idValido(aluno) && aluno !== 0) return erro('Selecione o aluno.', 400);
     const sessao = familia ? await lerSessaoCliente() : null;
@@ -89,7 +91,8 @@ export async function GET(req: Request) {
             const recentes = await sql`SELECT v.id, v.aluno_id, a.nome_aluno, v.mensagem
                 FROM r4_creditos_avisos v JOIN alunos a ON a.id=v.aluno_id
                 WHERE v.lido_em IS NULL ORDER BY v.id DESC LIMIT 15`;
-            return Response.json({ alunos, avisos: avisos.total, recentes });
+            const saldos = incluirPacotes ? await buscarSaldosPacotes(alunos.map(a => Number(a.id)), mes) : null;
+            return Response.json({ alunos: alunos.map(a => ({ ...a, saldoPacote: saldos?.get(Number(a.id)) })), avisos: avisos.total, recentes });
         }
         const [[carteira], aulas, cobrancas, movimentos, avisos, reposicoes, [preco]] = await Promise.all([
             familia ? sql`SELECT r4_saldo_familia(${conta},${mes}::date) AS saldo,
@@ -140,7 +143,8 @@ export async function GET(req: Request) {
         ]);
         if (!carteira) return erro('Aluno não encontrado.', 404);
         const [cadastro] = familia ? [] : await sql`SELECT nome_aluno, serie, colegio_nome FROM alunos WHERE id = ${aluno}`;
-        return Response.json({ cadastro, carteira, pacoteAvulso: Number(preco.avulso), aulas, cobrancas, movimentos, avisos, reposicoes, admin: permissao.admin,
+        const saldoPacote = incluirPacotes ? (await buscarSaldosPacotes([aluno], mes)).get(aluno) : undefined;
+        return Response.json({ cadastro, saldoPacote, carteira, pacoteAvulso: Number(preco.avulso), aulas, cobrancas, movimentos, avisos, reposicoes, admin: permissao.admin,
             chavePix: familia && cobrancas.some((c) => c.modelo === 'pre_pago' && c.estado === 'pendente')
                 ? process.env.R4_PIX_CHAVE?.trim() || null : null }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch {

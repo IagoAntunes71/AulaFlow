@@ -1,5 +1,8 @@
 'use client';
 
+import { eventoPacotesR4, type SaldoPacote } from '@/lib/pacotesSaldo';
+import { ProgressoSaldoPacote } from './admin/SaldoPacoteR4';
+
 import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useEffect, useState, type FormEvent } from 'react';
@@ -16,13 +19,13 @@ import ResumoCarteira from './portal/ResumoCarteira';
 import { DetalhesCarteira, PendenciasCarteira } from './portal/ModalCarteira';
 import PacotesPixPortal from './portal/PacotesPixPortal';
 
-type Aluno = { id: number; nome_aluno: string; serie?: string; colegio_nome?: string };
+type Aluno = { id: number; nome_aluno: string; serie?: string; colegio_nome?: string; saldoPacote?: SaldoPacote };
 type Aula = { quitada?: boolean; inicio?: string; fim?: string; pendente_centavos?: number | null; id: number; aluno_id: number; aluno_nome?: string; data: string; materia: string; status: string; modelo_cobranca: string;
     cobertura: 'reservado' | 'consumido' | 'revisao' | null; valor: number | null; avulso: number; em_cobranca: boolean };
 type Cobranca = { id: string; modelo: string; estado: string; vencimento: string; total: number; valor_atual: number };
 type Movimento = { id: string; tipo: string; valor: number; aula_id: number | null; criado_em: string; operador?: string; nota?: string };
 type Aviso = { id: string; aula_id: number; mensagem: string; aluno_id?: number; nome_aluno?: string };
-type Painel = { cadastro?: Omit<Aluno, 'id'>; pacoteAvulso: number; carteira: { modelo_cobranca: string; saldo: number; comprometido: number; consumido: number };
+type Painel = { cadastro?: Omit<Aluno, 'id'>; saldoPacote?: SaldoPacote; pacoteAvulso: number; carteira: { modelo_cobranca: string; saldo: number; comprometido: number; consumido: number };
     aulas: Aula[]; cobrancas: Cobranca[]; movimentos: Movimento[]; avisos: Aviso[]; reposicoes: { id: string; valor: number; aula_id: number }[]; admin: boolean; chavePix?: string };
 
 const reais = (centavos: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100);
@@ -51,7 +54,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const entradaPix = useModuleEntryLoading(buscandoPix);
     const [resumoFila, setResumoFila] = useState<{ quantidade: number; total: number } | null>(null);
     const [aluno, setAluno] = useState(alunoInicial);
-    const [lancar, setLancar] = useState(false);
+    const [lancar, setLancar] = useState<number | null>(null);
     const reduzido = useReducedMotion();
     const direcaoMes = useRef(1);
     const toqueCarteira = reduzido ? undefined : { scale: 0.97 };
@@ -69,8 +72,16 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const [salvando, setSalvando] = useState(false);
 
     useEffect(() => {
+        if (!pagina) return;
+        const atualizarSaldo = () => setRevisao(valor => valor + 1);
+        window.addEventListener(eventoPacotesR4, atualizarSaldo);
+        return () => window.removeEventListener(eventoPacotesR4, atualizarSaldo);
+    }, [pagina]);
+
+    useEffect(() => {
         const controle = new AbortController();
         const query = new URLSearchParams({ aluno: String(aluno), mes, familia: familia ? '1' : '0', busca });
+        if (pagina && abaFinanceira === 'fechamento') query.set('pacotes', '1');
         const timer = setTimeout(async () => {
             try {
                 const res = await fetch('/api/financeiro-r4?' + query, { cache: 'no-store', signal: controle.signal });
@@ -85,7 +96,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
             }
         }, familia || aluno ? 0 : 200);
         return () => { clearTimeout(timer); controle.abort(); };
-    }, [aluno, mes, familia, busca, revisao]);
+    }, [aluno, mes, familia, busca, revisao, pagina, abaFinanceira]);
 
     useEffect(() => {
         if (!pagina) return;
@@ -202,9 +213,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 {erro && (!pagina || !operacao) && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/15 p-2 text-sm">{aviso}</p>}
                 {!familia && !pagina && <>
-                    <button type="button" className={acao} onClick={() => setLancar(true)}>Lançar Pacote de Aulas</button>
+                    <button type="button" className={acao} onClick={() => setLancar(0)}>Lançar Pacote de Aulas</button>
                     <ConferenciaPixR4 />
-                    {lancar && <LaunchPackageModal mes={hoje().slice(0, 7)} escuro={escuro} fechar={() => setLancar(false)}
+                    {lancar !== null && <LaunchPackageModal mes={hoje().slice(0, 7)} escuro={escuro} fechar={() => setLancar(null)}
                         atualizar={() => setRevisao((v) => v + 1)} />}
                 </>}
                 {!aluno && !familia && <>
@@ -223,6 +234,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                             {pagina && <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-500/15">{item.nome_aluno.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase()}</span>}
                             <span className="min-w-0 break-words">{item.nome_aluno}{pagina && <small className="block font-normal opacity-75">{[item.serie, item.colegio_nome].filter(Boolean).join(' · ')}</small>}</span>
                         </motion.button>
+                        {pagina && item.saldoPacote && item.saldoPacote.totalPacote > 0 && <div className="px-3 pb-2 pt-1.5">
+                            <ProgressoSaldoPacote saldo={item.saldoPacote} renovar={() => setLancar(item.id)} />
+                        </div>}
                     </li>)}</ul>
                 </>}
                 {(familia || aluno > 0) && <>
@@ -256,7 +270,10 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     </> : <div className="flex flex-wrap items-end gap-2">
                         {pagina && dados?.cadastro && <div className="mr-auto flex items-center gap-3">
                             <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-sky-500/15 font-bold">{dados.cadastro.nome_aluno.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase()}</span>
-                            <div><strong className="block">{dados.cadastro.nome_aluno}</strong><small className="opacity-75">{[dados.cadastro.serie, dados.cadastro.colegio_nome].filter(Boolean).join(' · ')}</small></div>
+                            <div className="grid gap-1"><strong>{dados.cadastro.nome_aluno}</strong>
+                                <small className="opacity-75">{[dados.cadastro.serie, dados.cadastro.colegio_nome].filter(Boolean).join(' · ')}</small>
+                                <ProgressoSaldoPacote saldo={dados.saldoPacote} renovar={() => setLancar(aluno)} />
+                            </div>
                         </div>}
                         {!familia && <button type="button" className={acao} disabled={salvando} onClick={() => selecionarAluno(0)}>Trocar aluno</button>}
                         {pagina ? <SeletorCompetenciaR4 valor={mes} alterar={mudarCompetencia} escuro={escuro} disabled={salvando} /> :
@@ -412,7 +429,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
         const card = superficie + ' min-w-0 rounded-2xl border border-[var(--r4-borda)] p-5';
         const periodo = formatarMesCompetencia(mes);
         const abrirPacote = <motion.button type="button" whileTap={toqueCarteira}
-            className={acao + ' inline-flex items-center gap-2 rounded-full! bg-sky-700 text-white'} onClick={() => setLancar(true)}>
+            className={acao + ' inline-flex items-center gap-2 rounded-full! bg-sky-700 text-white'} onClick={() => setLancar(0)}>
             <Plus size={16} aria-hidden="true" /> Lançar Pacote de Aulas
         </motion.button>;
         return <motion.section initial={reduzido ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -461,12 +478,12 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     {formularioOperacao}
                 </ModalFinanceiroAdminR4>}
             </AnimatePresence>
-            <AnimatePresence>{lancar && <LaunchPackageModal mes={mes} escuro={escuro} fechar={() => setLancar(false)}
-                atualizar={() => setRevisao(v => v + 1)} onFechamento={(id, competencia) => {
+            <AnimatePresence>{lancar !== null && <LaunchPackageModal alunoInicial={lancar} mes={mes} escuro={escuro} fechar={() => setLancar(null)}
+                onFechamento={(id, competencia) => {
                     selecionarAluno(id);
                     mudarCompetencia(competencia);
                     setAbaFinanceira('fechamento');
-                    setLancar(false);
+                    setLancar(null);
                 }} />}</AnimatePresence>
         </motion.section>;
     }

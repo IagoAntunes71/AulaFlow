@@ -70,3 +70,5 @@ pnpm-debug.log*
 
 /revisao-*.json
 /pendencias-*.json
+
+AGENTS.md

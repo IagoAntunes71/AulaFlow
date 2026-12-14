@@ -1,3 +1,5 @@
+import { buscarSaldosPacotes } from '@/lib/pacotesSaldoDb';
+import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { NextRequest, NextResponse } from 'next/server';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { garantirHistoricoAgendamento } from "@/lib/agendamento-historico";
@@ -88,7 +90,8 @@ export async function GET(req: NextRequest) {
             const podeEditar = podeOperacao(cfg, sessao.role, 'editarAlunos');
             const podeCriar = podeEditar && (sessao.role === 'admin' || cfg.recepcaoCadastra);
             const colegios = podeCriar ? await sql`SELECT nome FROM colegios WHERE aprovado ORDER BY nome, id` : [];
-            return NextResponse.json({ alunos, podeEditar, podeCriar, colegios: colegios.map(c => String(c.nome)),
+            const saldos = await buscarSaldosPacotes(alunos.map(a => Number(a.id)), obterAgoraBahia().dataISO);
+            return NextResponse.json({ alunos: alunos.map(a => ({ ...a, saldoPacote: saldos.get(Number(a.id)) })), podeEditar, podeCriar, colegios: colegios.map(c => String(c.nome)),
                 podeAdministrar: sessao.role === 'admin' });
         }
         if (!idValido(id)) return erro('Aluno inválido.', 400);
@@ -143,7 +146,8 @@ export async function GET(req: NextRequest) {
             ) eventos ORDER BY criado_em DESC, id DESC, categoria`;
         }
         const unidades = inicio && fim ? [] : await sql`SELECT id, nome FROM unidades ORDER BY nome`;
-        return NextResponse.json({ aluno, aulas, contatos, historico, unidades, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
+        const saldoPacote = inicio || fim ? undefined : (await buscarSaldosPacotes([id], obterAgoraBahia().dataISO)).get(id);
+        return NextResponse.json({ aluno: { ...aluno, saldoPacote }, aulas, contatos, historico, unidades, podeEditarControle: podeOperacao(cfg, sessao.role, 'condutas') });
     } catch (e) {
         console.error('Ficha do aluno:', e);
         return erro('Não foi possível carregar os alunos.', 500);

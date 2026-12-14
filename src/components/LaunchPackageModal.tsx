@@ -1,5 +1,6 @@
 'use client';
 
+import { eventoPacotesR4 } from '@/lib/pacotesSaldo';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { CircleCheck, CreditCard, Landmark, QrCode, Wallet } from 'lucide-react';
@@ -10,12 +11,13 @@ import { ModalCarteira } from './portal/ModalCarteira';
 
 type Familia = { id: number; nome: string; telefone: string; alunos: string[]; alunos_ids?: number[] };
 
-export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inline = false, onFechamento }: {
-    onFechamento?: (id: number, mes: string) => void; inline?: boolean; mes: string; escuro: boolean; fechar: () => void; atualizar: () => void;
+export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inline = false, onFechamento, alunoInicial = 0 }: {
+    alunoInicial?: number; onFechamento?: (id: number, mes: string) => void; inline?: boolean; mes: string; escuro: boolean; fechar: () => void; atualizar?: () => void;
 }) {
     const reduzir = useReducedMotion();
     const [etapa, setEtapa] = useState(1);
-    const [alunoEscolhido, setAlunoEscolhido] = useState(0);
+    const [alunoEscolhido, setAlunoEscolhido] = useState(alunoInicial);
+    const [buscandoInicial, setBuscandoInicial] = useState(alunoInicial > 0);
     const [competencia, setCompetencia] = useState(mes);
     const [quantidade, setQuantidade] = useState('1');
     const [valorDigitado, setValorDigitado] = useState('');
@@ -46,6 +48,27 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
     const referencia = useRef<{ dados: string; id: string } | null>(null);
     const campo = 'rounded-lg border border-slate-500/40 bg-transparent p-2 transition-all duration-150 focus:ring-2 focus:ring-sky-500/30';
     useEffect(() => {
+        if (!alunoInicial) return;
+        const controle = new AbortController();
+        fetch('/api/financeiro-r4/lancamentos?aluno=' + alunoInicial, { signal: controle.signal, cache: 'no-store' })
+            .then(async resposta => {
+                const resultado = await resposta.json();
+                if (!resposta.ok) throw new Error(resultado.error);
+                const familiaInicial: Familia | undefined = resultado.familias?.[0];
+                if (!familiaInicial) throw new Error('Não foi possível vincular o aluno a uma carteira ativa.');
+                if (!controle.signal.aborted) escolher(familiaInicial);
+            }).catch((falha: Error) => {
+                if (!controle.signal.aborted) {
+                    setAlunoEscolhido(0);
+                    avisar(falha.message || 'Não foi possível buscar o aluno.');
+                }
+            }).finally(() => {
+                if (!controle.signal.aborted) setBuscandoInicial(false);
+            });
+        return () => controle.abort();
+    }, [alunoInicial]);
+
+    useEffect(() => {
         if (familia || busca.trim().length < 2) return;
         const controle = new AbortController();
         const timer = setTimeout(async () => {
@@ -61,14 +84,14 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
 
     async function enviar(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        if (!familia || envio.current || concluido) return;
+        if (!familia || (etapaFinanceira && !alunoEscolhido) || envio.current || concluido) return;
         const valores = new FormData(e.currentTarget);
         const valor = String(valores.get('valor') ?? '').trim().replace(',', '.');
         if (pacote === 'personalizado' && !/^\d+(\.\d{1,2})?$/.test(valor)) {
             avisar('Informe o valor pago em reais.'); return;
         }
         const dados = {
-            conta: Number(familia.id), pacote, aulas: Number(valores.get('aulas')), pago: Math.round(Number(valor) * 100),
+            conta: Number(familia.id), aluno: alunoEscolhido || null, pacote, aulas: Number(valores.get('aulas')), pago: Math.round(Number(valor) * 100),
             mes: valores.get('mes'), forma: valores.get('forma'), observacao: valores.get('observacao'),
         };
         const chave = JSON.stringify(dados);
@@ -83,7 +106,8 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
             if (!resposta.ok) throw new Error(resultado.error);
             if (Number.isSafeInteger(resultado.pagoCentavos)) setValorConfirmado(resultado.pagoCentavos);
             concluir(true);
-            atualizar();
+            window.dispatchEvent(new Event(eventoPacotesR4));
+            atualizar?.();
         } catch (falha) { avisar(falha instanceof Error ? falha.message : 'Não foi possível lançar o pacote.'); }
         finally { envio.current = false; salvar(false); }
     }
@@ -93,18 +117,27 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
         {concluido ? <div className="space-y-3">
             <p role="status">Pacote creditado na carteira da família.</p>
             {inline && <button type="button" className="rounded-lg border border-slate-500/30 px-3 py-2 text-sm transition-colors hover:bg-sky-500/10"
-                onClick={() => { concluir(false); escolher(null); buscar(''); listar([]); selecionar('1'); referencia.current = null; }}>Lançar outro pacote</button>}
+                onClick={() => { concluir(false); escolher(null); setAlunoEscolhido(0); buscar(''); listar([]); selecionar('1'); referencia.current = null; }}>Lançar outro pacote</button>}
         </div> : !familia ? <>
             <label className="grid gap-1 text-sm">Nome do responsável, aluno ou WhatsApp
                 <input value={busca} className={campo} onChange={(e) => { buscar(e.target.value); listar([]); avisar(''); }} />
             </label>
             <ul className="grid gap-2">{familias.map((item) => <li key={item.id}>
-                <button type="button" onClick={() => escolher(item)} className="w-full rounded-xl border border-slate-500/30 p-3 text-left transition-all duration-150 hover:border-sky-500/50 active:scale-[0.98]">
+                <button type="button" onClick={() => {
+                    escolher(item);
+                    setAlunoEscolhido(item.alunos_ids?.length === 1 ? Number(item.alunos_ids[0]) : 0);
+                }} className="w-full rounded-xl border border-slate-500/30 p-3 text-left transition-all duration-150 hover:border-sky-500/50 active:scale-[0.98]">
                     <strong>{item.nome} · {item.telefone}</strong><p className="text-xs">{item.alunos.join(' · ')}</p>
                 </button>
             </li>)}</ul>
         </> : <form onSubmit={(e) => void enviar(e)} className="grid gap-3 text-sm">
-            <p><strong>Carteira unificada</strong> · {familia.nome} <button type="button" className="underline" disabled={ocupado} onClick={() => escolher(null)}>Trocar</button></p>
+            <p><strong>Carteira unificada</strong> · {familia.nome} <button type="button" className="underline" disabled={ocupado}
+                onClick={() => { escolher(null); setAlunoEscolhido(0); }}>Trocar</button></p>
+            {pacote !== '1' && <label className="grid gap-1">Aluno<select className={campo} required value={alunoEscolhido || ''} disabled={ocupado}
+                onChange={e => setAlunoEscolhido(Number(e.target.value))}>
+                <option value="">Selecione</option>
+                {familia.alunos_ids?.map((id, indice) => <option key={id} value={id}>{familia.alunos[indice]}</option>)}
+            </select></label>}
             <label className="grid gap-1">Pacote<select className={campo} value={pacote} disabled={ocupado} onChange={(e) => selecionar(e.target.value)}>
                 <option value="1">Aula Avulsa</option><option value="4">Pacote 4 Aulas</option><option value="8">Pacote 8 Aulas</option>
                 <option value="12">Pacote 12 Aulas</option><option value="personalizado">Personalizado</option>
@@ -163,7 +196,8 @@ export default function LaunchPackageModal({ mes, escuro, fechar, atualizar, inl
                         </div> : etapa === 1 ? <form className="grid gap-3 text-sm" onSubmit={e => { e.preventDefault(); if (familia && alunoEscolhido) { avisar(''); setEtapa(2); } }}>
                             {!familia ? <>
                                 <label className="grid gap-1">Buscar aluno ou responsável
-                                    <input value={busca} className={campo} onChange={e => { buscar(e.target.value); listar([]); avisar(''); }} />
+                                    <input value={busca} className={campo} disabled={buscandoInicial} onChange={e => { buscar(e.target.value); listar([]); avisar(''); }} />
+                                    {buscandoInicial && <span role="status" className="text-xs">Carregando aluno…</span>}
                                 </label>
                                 <ul className="grid max-h-40 gap-2 overflow-auto">{familias.map(item => <li key={item.id}>
                                     <button type="button" className={botao + ' w-full text-left'} onClick={() => {

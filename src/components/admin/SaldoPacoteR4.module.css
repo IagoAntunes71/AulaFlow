@@ -1,0 +1,53 @@
+.saudavel {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.acabando {
+    border-color: #fde68a;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.esgotado {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+}
+
+.semPacote {
+    border-color: #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+}
+
+.trilha { background: #e2e8f0; }
+.renovar { color: #0284c7; }
+
+:global([data-tema='escuro']) .saudavel {
+    border-color: #065f46;
+    background: #092b26;
+    color: #a7f3d0;
+}
+
+:global([data-tema='escuro']) .acabando {
+    border-color: #854d0e;
+    background: #29230d;
+    color: #fde68a;
+}
+
+:global([data-tema='escuro']) .esgotado {
+    border-color: #9f1239;
+    background: #311722;
+    color: #fecdd3;
+}
+
+:global([data-tema='escuro']) .semPacote {
+    border-color: #1e293b;
+    background: #0b0f19;
+    color: #cbd5e1;
+}
+
+:global([data-tema='escuro']) .trilha { background: #1e293b; }
+:global([data-tema='escuro']) .renovar { color: #38bdf8; }
