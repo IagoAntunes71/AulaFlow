@@ -34,6 +34,20 @@ function Linha({ icone, tom, children }: { icone: ReactNode; tom: 'azul' | 'indi
     return <div className={css.linha}><span className={css.iconeCampo} data-tom={tom} aria-hidden="true">{icone}</span>{children}</div>;
 }
 
+function SeletorNumerico({ rotulo, valor, onChange, children }: {
+    rotulo: string;
+    valor: string | number;
+    onChange: (valor: string) => void;
+    children: ReactNode;
+}) {
+    return <span className={css.seletorNumerico}>
+        <select aria-label={rotulo} className={css.campo} value={valor} onChange={(e) => onChange(e.target.value)}>
+            {children}
+        </select>
+        <ChevronDown size={14} aria-hidden="true" />
+    </span>;
+}
+
 export default function ModalNovoAgendamentoR4({
                                                    aberto, naRecepcao = false,
                                                    onFecharAction,
@@ -401,6 +415,7 @@ export default function ModalNovoAgendamentoR4({
     const interacao = reduzirRecepcao ? undefined : { scale: 0.97 };
 
     return <dialog ref={dialogo} className={css.dialogo} data-tema={escuro ? 'escuro' : 'claro'} data-recepcao={naRecepcao}
+        data-modo={bloqueio ? 'bloqueio' : 'aula'}
         aria-labelledby={tituloId} onCancel={(e) => { e.preventDefault(); if (!envio.current) onFecharAction(); }}>
         <motion.form className={css.formulario} onSubmit={(e) => void handleSalvar(e)}
             initial={reduzirRecepcao ? false : { opacity: 0, scale: 0.97, y: 6 }}
@@ -605,31 +620,35 @@ export default function ModalNovoAgendamentoR4({
                     </label>}
 
                     <div className={css.bloco}>
-                        <div className={css.horario}>
+                        <div className={css.linhaTempo}>
                             <span>Início *</span>
-                            <input type="date" aria-label="Data de início" className={css.campo} required value={data}
-                                min={bloqueio && ehProfessor ? obterAgoraBahia().dataISO : undefined} onChange={(e) => setData(e.target.value)} />
-                            <select aria-label="Hora de início" className={css.campo} value={hora} onChange={(e) => setHora(e.target.value)}>
-                                {horasInicio.map((h) => <option key={h}>{h}</option>)}
-                            </select>
-                            <span aria-hidden="true">:</span>
-                            <select aria-label="Minuto de início" className={css.campo} value={minuto} onChange={(e) => setMinuto(e.target.value)}>
-                                {minutosInicio.map((m) => <option key={m}>{m}</option>)}
-                            </select>
+                            <div className={css.horario}>
+                                <input type="date" aria-label="Data de início" className={css.campo} required value={data}
+                                    min={bloqueio && ehProfessor ? obterAgoraBahia().dataISO : undefined} onChange={(e) => setData(e.target.value)} />
+                                <SeletorNumerico rotulo="Hora de início" valor={hora} onChange={setHora}>
+                                    {horasInicio.map((h) => <option key={h}>{h}</option>)}
+                                </SeletorNumerico>
+                                <span aria-hidden="true">:</span>
+                                <SeletorNumerico rotulo="Minuto de início" valor={minuto} onChange={setMinuto}>
+                                    {minutosInicio.map((m) => <option key={m}>{m}</option>)}
+                                </SeletorNumerico>
+                            </div>
                         </div>
-                        <div className={css.duracao}>
+                        <div className={css.linhaTempo}>
                             <span>Duração *</span>
-                            <select aria-label="Horas de duração" className={css.campo} value={bloqueio ? Math.floor(duracaoBloqueio / 60) : duracaoHoras}
-                                onChange={(e) => bloqueio ? setDuracaoBloqueio(Number(e.target.value) * 60 + duracaoBloqueio % 60) : setDuracaoHoras(Number(e.target.value))}>
-                                {Array.from({ length: bloqueio ? 15 : 6 }, (_, hr) => <option key={hr}>{hr}</option>)}
-                            </select>
-                            <span aria-hidden="true">hr</span>
-                            <select aria-label="Minutos de duração" className={css.campo} value={bloqueio ? duracaoBloqueio % 60 : duracaoMinutos}
-                                onChange={(e) => bloqueio ? setDuracaoBloqueio(Math.floor(duracaoBloqueio / 60) * 60 + Number(e.target.value)) : setDuracaoMinutos(Number(e.target.value))}>
-                                {(bloqueio ? MINUTOS_BLOQUEIO : MINUTOS_PASSO).map((m) => <option key={m} value={Number(m)}>{Number(m)}</option>)}
-                            </select>
-                            <span aria-hidden="true">min</span>
-                            <output>{bloqueio ? duracaoBloqueio : totalMinutos} min</output>
+                            <div className={css.duracao}>
+                                <SeletorNumerico rotulo="Horas de duração" valor={bloqueio ? Math.floor(duracaoBloqueio / 60) : duracaoHoras}
+                                    onChange={(valor) => bloqueio ? setDuracaoBloqueio(Number(valor) * 60 + duracaoBloqueio % 60) : setDuracaoHoras(Number(valor))}>
+                                    {Array.from({ length: bloqueio ? 15 : 6 }, (_, hr) => <option key={hr}>{hr}</option>)}
+                                </SeletorNumerico>
+                                <span aria-hidden="true">hr</span>
+                                <SeletorNumerico rotulo="Minutos de duração" valor={bloqueio ? duracaoBloqueio % 60 : duracaoMinutos}
+                                    onChange={(valor) => bloqueio ? setDuracaoBloqueio(Math.floor(duracaoBloqueio / 60) * 60 + Number(valor)) : setDuracaoMinutos(Number(valor))}>
+                                    {(bloqueio ? MINUTOS_BLOQUEIO : MINUTOS_PASSO).map((m) => <option key={m} value={Number(m)}>{Number(m)}</option>)}
+                                </SeletorNumerico>
+                                <span aria-hidden="true">min</span>
+                                <output>{bloqueio ? duracaoBloqueio : totalMinutos} min</output>
+                            </div>
                         </div>
                     </div>
 
@@ -706,7 +725,7 @@ export default function ModalNovoAgendamentoR4({
                     <div className={css.modos} role="group" aria-label="Tipo de marcação">
                         <button type="button" className={css.modo} aria-pressed={!bloqueio}
                             disabled={salvando || aguardandoPermissao || !podeAgendar} onClick={() => alternarModo('aula')}>Agendar aula</button>
-                        <button type="button" className={css.modo} aria-pressed={bloqueio}
+                        <button type="button" className={css.modo} data-modo="bloqueio" aria-pressed={bloqueio}
                             disabled={salvando || aguardandoPermissao} onClick={() => alternarModo('bloqueio')}>Bloqueio de agenda</button>
                     </div>
                 </>}
