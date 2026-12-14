@@ -1,6 +1,6 @@
 'use client';
 
-import { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
+import { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -134,7 +134,6 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], professores
         return () => { clearTimeout(timer); pedido.abort(); };
     }, [consulta]);
     const atual = dados?.chave === consulta ? dados : null;
-    const entradaMetas = useModuleEntryLoading(painel === 'metas' && !compacto && !atual);
     const reduzirFeedback = useReducedMotion();
     if (painel === 'metas' && compacto) {
         const totais = atual?.metas?.reduce((acc, meta) => ({
@@ -182,7 +181,7 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], professores
     }
     if (painel === 'metas') return <MetaFeedbackDashboardR4 mes={mes} aoAlterarMes={setMes}
         unidades={unidades} professores={professores} metas={atual?.metas} podeDetalhar={perfil === 'admin'}
-        erro={atual?.erro} aoTentarNovamente={() => setAtualizar((v) => v + 1)} carregamentoInicial={entradaMetas} />;
+        erro={atual?.erro} aoTentarNovamente={() => setAtualizar((v) => v + 1)} />;
     return <div className="flex flex-col gap-3">
         <div {...editorLayout?.item("relatorio_filtros", "relatorio", "Filtros")} className={`${caixa} flex gap-2 flex-wrap items-end`}>
             <label className="grid gap-1 text-sm">Mês<input type="month" className={campo} value={mes} onChange={(e) => { setMes(e.target.value); setOffset(0); }} /></label>

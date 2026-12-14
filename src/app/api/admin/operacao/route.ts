@@ -36,6 +36,9 @@ export async function GET(req: NextRequest) {
                     SELECT a.id, to_char(a.data, 'YYYY-MM-DD') AS data,
                         coalesce(nullif(a.aluno_nome,''), a.nome_aluno, 'Aluno') AS aluno,
                         a.materia, nullif(trim(a.feedback_professor), '') AS feedback,
+                        to_char(coalesce(a.hora_inicio, a.horario), 'HH24:MI') AS inicio,
+                        to_char(a.hora_fim, 'HH24:MI') AS fim,
+                        coalesce(nullif(extract(epoch FROM (a.hora_fim - coalesce(a.hora_inicio, a.horario))) / 60, 0), a.duracao_minutos, 100)::int AS duracao,
                         (${cfg.prazoFeedback}::int IS NOT NULL AND ${hoje}::date > a.data + ${cfg.prazoFeedback}::int) AS vencido
                     FROM agendamentos a JOIN professores p ON p.id = a.professor_id
                     WHERE a.excluido_em IS NULL AND a.status IN ('realizado','concluido')

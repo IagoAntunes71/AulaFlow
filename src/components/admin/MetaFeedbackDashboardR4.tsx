@@ -3,14 +3,16 @@
 import ModuleLoadingState, { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, LayoutGrid, List, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, LayoutGrid, List, Search, X } from 'lucide-react';
+import { RegistroFeedback } from '../portal/RegistroFeedback';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { marcosFeedback, obterProgressoFeedback } from './MetaFeedbackR4';
 import { formatarDataBR, obterIniciais, type ProfessorAdmin, type UnidadeAdmin } from './types';
 import css from './MetaFeedbackDashboardR4.module.css';
 
 export type Meta = { chave: string; professor: string; total: number; feitos: number; vencidos: number };
-type Aula = { id: number; data: string; aluno: string; materia: string; feedback: string | null; vencido: boolean };
+type Aula = { id: number; data: string; aluno: string; materia: string; feedback: string | null; vencido: boolean;
+    inicio: string | null; fim: string | null; duracao: number };
 type Visualizacao = 'grade' | 'lista';
 
 const ordemNome = new Intl.Collator('pt-BR', { sensitivity: 'base' });
@@ -19,37 +21,105 @@ const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, 
 const faltantes = (meta: Meta) => Math.max(0, meta.total - meta.feitos);
 const campo = 'r4-painel min-w-0 w-full rounded-lg border px-2 py-1.5 text-sm';
 const rotuloCampo = 'grid min-w-0 gap-1 text-xs font-medium';
+const formatoMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function Busca({ rotulo, valor, aoAlterar }: { rotulo: string; valor: string; aoAlterar: (valor: string) => void }) {
+    const input = useRef<HTMLInputElement>(null);
+    return <div className={css.buscaCampo}>
+        <Search size={15} aria-hidden="true" />
+        <input ref={input} className={campo} aria-label={rotulo} placeholder={rotulo + '...'} value={valor}
+            onChange={(e) => aoAlterar(e.target.value)} />
+        {valor && <button type="button" aria-label={'Limpar busca: ' + rotulo.toLowerCase()}
+            onClick={() => { aoAlterar(''); input.current?.focus(); }}><X size={15} aria-hidden="true" /></button>}
+    </div>;
+}
+
+function FiltroMultiplo({ rotulo, todos, contagem, opcoes, selecionados, aoSelecionar, busca }: {
+    rotulo: string; todos: string; contagem: string;
+    opcoes: { valor: string; nome: string }[]; selecionados: string[];
+    aoSelecionar: (valores: string[]) => void; busca?: string;
+}) {
+    const id = useId();
+    const filtro = useRef<HTMLDivElement>(null);
+    const botao = useRef<HTMLButtonElement>(null);
+    const [aberto, setAberto] = useState(false);
+    const [termo, setTermo] = useState('');
+    const reduzir = useReducedMotion();
+    const resumo = selecionados.length === 1
+        ? opcoes.find(({ valor }) => valor === selecionados[0])?.nome ?? '1 selecionado'
+        : selecionados.length ? contagem : todos;
+    const filtradas = opcoes.filter(({ nome }) => normalizar(nome).includes(normalizar(termo.trim())));
+    useEffect(() => {
+        if (!aberto) return;
+        function fecharFora(e: PointerEvent) {
+            if (e.target instanceof Node && !filtro.current?.contains(e.target)) setAberto(false);
+        }
+        document.addEventListener('pointerdown', fecharFora);
+        return () => document.removeEventListener('pointerdown', fecharFora);
+    }, [aberto]);
+    return <div ref={filtro} className={rotuloCampo + ' ' + css.filtroMultiplo}
+        onBlur={(e) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setAberto(false); }}
+        onKeyDown={(e) => {
+            if (e.key === 'Escape' && aberto) { e.stopPropagation(); setAberto(false); botao.current?.focus(); }
+        }}>
+        <span id={id + '-rotulo'}>{rotulo}</span>
+        <div className={css.controleMultiplo}>
+            <button type="button" ref={botao} className={campo} aria-expanded={aberto} aria-controls={aberto ? id : undefined}
+                aria-labelledby={id + '-rotulo ' + id + '-resumo'} onClick={() => setAberto(!aberto)}>
+                <span id={id + '-resumo'} className="truncate" title={resumo}>{resumo}</span><ChevronDown size={14} aria-hidden="true" />
+            </button>
+            {!!selecionados.length && <button type="button" className={css.limparFiltro} aria-label={'Limpar seleção de ' + rotulo.toLowerCase()}
+                onClick={() => { botao.current?.focus(); aoSelecionar([]); }}><X size={14} aria-hidden="true" /></button>}
+        </div>
+        {aberto && <motion.div id={id} className={css.opcoesFiltro} role="group" aria-labelledby={id + '-rotulo'}
+            initial={reduzir ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzir ? 0 : 0.15 }}>
+            {busca && <Busca rotulo={busca} valor={termo} aoAlterar={setTermo} />}
+            <div className={css.listaOpcoes}>
+                {filtradas.map(({ valor, nome }) => <label key={valor}>
+                    <input type="checkbox" checked={selecionados.includes(valor)} onChange={(e) => aoSelecionar(e.target.checked
+                        ? [...selecionados, valor] : selecionados.filter((item) => item !== valor))} />
+                    {nome}
+                </label>)}
+                {!filtradas.length && <p className="px-1 py-2">Nenhuma opção encontrada.</p>}
+            </div>
+            <button type="button" className={css.limparSelecao} disabled={!selecionados.length}
+                onClick={() => { botao.current?.focus(); aoSelecionar([]); }}>Limpar seleção</button>
+        </motion.div>}
+    </div>;
+}
 
 export default function MetaFeedbackDashboardR4({
-    mes, aoAlterarMes, unidades, professores, metas, podeDetalhar, erro, aoTentarNovamente, carregamentoInicial,
+    mes, aoAlterarMes, unidades, professores, metas, podeDetalhar, erro, aoTentarNovamente,
 }: {
     mes: string; aoAlterarMes: (mes: string) => void; unidades: UnidadeAdmin[]; professores: ProfessorAdmin[];
-    metas?: Meta[]; podeDetalhar: boolean; erro?: string; aoTentarNovamente: () => void; carregamentoInicial: boolean;
+    metas?: Meta[]; podeDetalhar: boolean; erro?: string; aoTentarNovamente: () => void;
 }) {
     const layout = useLayoutR4();
     const reduzir = useReducedMotion();
     const indicador = useId();
-    const [unidade, setUnidade] = useState('');
-    const [busca, setBusca] = useState('');
+    const [unidadesSelecionadas, setUnidadesSelecionadas] = useState<string[]>([]);
+    const [professoresSelecionados, setProfessoresSelecionados] = useState<string[]>([]);
     const [situacao, setSituacao] = useState('');
     const [ordem, setOrdem] = useState('');
     const [visualizacao, setVisualizacao] = useState<Visualizacao>('grade');
     const [selecionada, setSelecionada] = useState<Meta | null>(null);
-    const buscaInput = useRef<HTMLInputElement>(null);
     const botaoDetalhes = useRef<HTMLButtonElement>(null);
 
-    const unidadeId = Number(unidade);
+    const idsSelecionados = new Set(unidadesSelecionadas.map(Number));
     const unidadesRelacionadas = new Set(unidades
-        .filter((item) => item.id === unidadeId || item.unidade_presencial_id === unidadeId)
+        .filter((item) => idsSelecionados.has(item.id) || (item.unidade_presencial_id != null && idsSelecionados.has(item.unidade_presencial_id)))
         .map((item) => item.id));
-    const chavesDaUnidade = unidade ? new Set(professores
+    const chavesDaUnidade = unidadesSelecionadas.length ? new Set(professores
         .filter((professor) => unidadesRelacionadas.has(professor.unidade_id))
         .map((professor) => professor.grupo_professor || 'r4-' + professor.id)) : null;
-    const termo = normalizar(busca.trim());
+    const opcoesProfessores = new Map(professores.map((professor) => [professor.grupo_professor || 'r4-' + professor.id, professor.nome]));
+    metas?.forEach((meta) => opcoesProfessores.set(meta.chave, meta.professor));
+    const rotuloMes = formatoMes.format(new Date(mes + '-01T00:00:00Z')).replace(/^./u, (letra) => letra.toLocaleUpperCase('pt-BR'));
     const visiveis = (metas ?? [])
         .map((meta) => ({ ...meta, ...obterProgressoFeedback(meta.feitos, meta.total) }))
         .filter((meta) => {
-            if (!normalizar(meta.professor).includes(termo) || (chavesDaUnidade && !chavesDaUnidade.has(meta.chave))) return false;
+            if (professoresSelecionados.length && !professoresSelecionados.includes(meta.chave)) return false;
+            if (chavesDaUnidade && !chavesDaUnidade.has(meta.chave)) return false;
             switch (situacao) {
                 case 'faltantes': return faltantes(meta) > 0;
                 case 'vencidos': return meta.vencidos > 0;
@@ -70,29 +140,22 @@ export default function MetaFeedbackDashboardR4({
     const media = obterProgressoFeedback(resumo.feitos, resumo.total).exibicao;
 
     return <div className="grid min-w-0 gap-3">
-        <div {...layout?.item('relatorio_filtros', 'relatorio', 'Filtros')} className={css.barra}>
+        <div><div {...layout?.item('relatorio_filtros', 'relatorio', 'Filtros')} className={css.barra}>
             <label className={rotuloCampo}>Mês
-                <input type="month" className={campo} value={mes} onChange={(e) => {
-                    if (e.target.value) { setSelecionada(null); aoAlterarMes(e.target.value); }
-                }} />
-            </label>
-            <div className={rotuloCampo}>
-                <label htmlFor={indicador + '-unidade'}>Unidade</label>
-                <select id={indicador + '-unidade'} className={campo} value={unidade} onChange={(e) => setUnidade(e.target.value)}>
-                    <option value="">Todas as unidades</option>
-                    {unidades.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
-                </select>
-            </div>
-            <div className={rotuloCampo + ' ' + css.busca}>
-                <label htmlFor={indicador + '-busca'}>Buscar professor</label>
-                <span className="relative">
-                    <Search size={14} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 opacity-70" />
-                    <input ref={buscaInput} id={indicador + '-busca'} className={campo + ' pl-7 pr-8'} value={busca}
-                        onChange={(e) => setBusca(e.target.value)} placeholder="Nome do professor" />
-                    {busca && <button type="button" aria-label="Limpar busca" className="absolute inset-y-0 right-0 grid w-8 place-items-center"
-                        onClick={() => { setBusca(''); buscaInput.current?.focus(); }}><X size={15} aria-hidden="true" /></button>}
+                <span className={campo + ' ' + css.mes}>
+                    <span aria-hidden="true">{rotuloMes}</span><CalendarDays size={14} aria-hidden="true" />
+                    <input type="month" value={mes} min="2000-01" max="2099-12"
+                        onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => {
+                            if (e.target.validity.valid && e.target.value) { setSelecionada(null); aoAlterarMes(e.target.value); }
+                        }} />
                 </span>
-            </div>
+            </label>
+            <FiltroMultiplo rotulo="Unidade" todos="Todas as unidades" contagem={unidadesSelecionadas.length + ' unidades selecionadas'}
+                opcoes={unidades.map((item) => ({ valor: String(item.id), nome: item.nome }))}
+                selecionados={unidadesSelecionadas} aoSelecionar={setUnidadesSelecionadas} />
+            <FiltroMultiplo rotulo="Professores" todos="Todos os professores" contagem={professoresSelecionados.length + ' professores selecionados'}
+                opcoes={Array.from(opcoesProfessores, ([valor, nome]) => ({ valor, nome })).sort((a, b) => ordemNome.compare(a.nome, b.nome))}
+                selecionados={professoresSelecionados} aoSelecionar={setProfessoresSelecionados} busca="Procurar professor" />
             <div className={rotuloCampo}>
                 <label htmlFor={indicador + '-situacao'}>Situação / Desempenho</label>
                 <select id={indicador + '-situacao'} className={campo} value={situacao} onChange={(e) => setSituacao(e.target.value)}>
@@ -122,10 +185,9 @@ export default function MetaFeedbackDashboardR4({
                         <span><Icone size={14} aria-hidden="true" />{nome}</span>
                     </motion.button>)}
             </div>
-        </div>
+        </div></div>
         {erro ? <p role="alert">{erro} <button type="button" className="underline" onClick={aoTentarNovamente}>Tentar novamente</button></p>
-            : !metas ? (carregamentoInicial ? <ModuleLoadingState title="Carregando metas de feedback…" />
-                : <InlineLoadingState title="Carregando metas de feedback…" />)
+            : !metas ? <ModuleLoadingState title="Carregando metas de feedback…" />
             : <>
                 <dl className={css.resumo} aria-label="Resumo consolidado do período">
                     <div><dt>Professores</dt><dd>{visiveis.length}</dd></div>
@@ -152,7 +214,7 @@ export default function MetaFeedbackDashboardR4({
                 </div>}
             </>}
         <AnimatePresence onExitComplete={() => botaoDetalhes.current?.focus()}>
-            {selecionada && <DrawerFeedback key={selecionada.chave} meta={selecionada} mes={mes} fechar={() => setSelecionada(null)} />}
+            {selecionada && <ModalFeedback key={selecionada.chave} meta={selecionada} mes={mes} fechar={() => setSelecionada(null)} />}
         </AnimatePresence>
     </div>;
 }
@@ -190,7 +252,7 @@ function ProfessorMeta({ meta, visualizacao, reduzir, atraso, aoAbrir }: {
     </article>;
 }
 
-function DrawerFeedback({ meta, mes, fechar }: { meta: Meta; mes: string; fechar: () => void }) {
+function ModalFeedback({ meta, mes, fechar }: { meta: Meta; mes: string; fechar: () => void }) {
     const id = useId();
     const dialogo = useRef<HTMLDialogElement>(null);
     const reduzir = useReducedMotion();
@@ -200,13 +262,14 @@ function DrawerFeedback({ meta, mes, fechar }: { meta: Meta; mes: string; fechar
         return () => elemento?.close();
     }, []);
 
-    return <dialog className={css.drawer} ref={dialogo} aria-labelledby={id}
+    return <dialog className={css.modal} ref={dialogo} aria-labelledby={id}
         onCancel={(e) => { e.preventDefault(); fechar(); }}>
-        <motion.div className={css.fundoDrawer} aria-hidden="true" onClick={fechar}
+        <motion.div className={css.fundoModal} aria-hidden="true" onClick={fechar}
             initial={reduzir ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduzir ? 0 : 0.2 }} />
-        <motion.section className={css.painelDrawer} initial={reduzir ? false : { x: '100%' }}
-            animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: reduzir ? 0 : 0.26, ease: 'easeOut' }}>
+        <motion.section className={css.painelModal} initial={reduzir ? false : { opacity: 0, scale: 0.97, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }}
+            transition={{ duration: reduzir ? 0 : 0.26, ease: 'easeOut' }}>
             <header>
                 <div className="min-w-0"><h2 id={id} className="font-bold">Feedbacks</h2><p className="break-words text-sm">{meta.professor}</p></div>
                 <button type="button" autoFocus aria-label="Fechar feedbacks" onClick={fechar}
@@ -219,6 +282,11 @@ function DrawerFeedback({ meta, mes, fechar }: { meta: Meta; mes: string; fechar
 
 function DetalhesFeedback({ chave, mes, feitos, total }: { chave: string; mes: string; feitos: number; total: number }) {
     const [filtro, setFiltro] = useState<'faltantes' | 'feitos'>('faltantes');
+    const [busca, setBusca] = useState('');
+    const [selecionada, setSelecionada] = useState<Aula | null>(null);
+    const abrirAula = useRef<number | null>(null);
+    const lista = useRef<HTMLUListElement>(null);
+    const voltar = useRef<HTMLButtonElement>(null);
     const [revisao, setRevisao] = useState(0);
     const [resultado, setResultado] = useState<{ consulta: string; aulas?: Aula[]; erro?: string }>();
     const consulta = mes + '/' + chave + '/' + revisao;
@@ -238,19 +306,52 @@ function DetalhesFeedback({ chave, mes, feitos, total }: { chave: string; mes: s
         return () => pedido.abort();
     }, [dados, chave, mes, consulta]);
 
-    const aulas = dados?.aulas?.filter((aula) => Boolean(aula.feedback) === (filtro === 'feitos'));
+    useEffect(() => {
+        if (selecionada) voltar.current?.focus();
+        else if (abrirAula.current !== null) lista.current?.querySelector<HTMLButtonElement>(
+            '[data-aula="' + abrirAula.current + '"]',
+        )?.focus();
+    }, [selecionada]);
+
+    const termo = normalizar(busca.trim());
+    const aulas = dados?.aulas?.filter((aula) => Boolean(aula.feedback) === (filtro === 'feitos')
+        && normalizar(aula.aluno).includes(termo));
+
+    if (selecionada) return <div className={css.detalhes + ' ' + css.rolagemModal}>
+        <button ref={voltar} type="button" className={css.voltar} onClick={() => setSelecionada(null)}>
+            <ArrowLeft size={15} aria-hidden="true" /> Voltar para a lista de aulas
+        </button>
+        <div className={css.cabecalhoAula}><ResumoAula aula={selecionada} /></div>
+        {selecionada.feedback ? <RegistroFeedback texto={selecionada.feedback.replace(/\*{1,3}([^*\r\n]+)\*{1,3}/g, '$1')} />
+            : <p>O feedback desta aula ainda está pendente. {selecionada.vencido ? 'Prazo vencido.' : 'Dentro do prazo.'}</p>}
+    </div>;
+
     return <div className={css.detalhes}>
         <div className={css.filtros} role="group" aria-label="Filtrar feedbacks">
             <button type="button" aria-pressed={filtro === 'faltantes'} onClick={() => setFiltro('faltantes')}>Faltantes ({Math.max(0, total - feitos)})</button>
             <button type="button" aria-pressed={filtro === 'feitos'} onClick={() => setFiltro('feitos')}>Feitos ({feitos})</button>
         </div>
+        <Busca rotulo="Procurar aluno" valor={busca} aoAlterar={setBusca} />
         {!dados && <InlineLoadingState title="Carregando feedbacks…" />}
         {dados?.erro && <p role="alert">{dados.erro} <button type="button" className="underline" onClick={() => setRevisao(revisao + 1)}>Tentar de novo</button></p>}
-        {aulas?.length === 0 && <p>Nenhum feedback nesta lista.</p>}
-        {!!aulas?.length && <ul>{aulas.map((aula) => <li key={aula.id}>
-            <strong>{aula.aluno}</strong><small>{formatarDataBR(aula.data)} · {aula.materia}</small>
-            {aula.feedback ? <p>{aula.feedback}</p> : <small>{aula.vencido ? 'Vencido' : 'No prazo'}</small>}
+        {aulas?.length === 0 && <p role="status">{termo ? 'Nenhuma aula para este aluno.' : 'Nenhum feedback nesta lista.'}</p>}
+        {!!aulas?.length && <ul ref={lista} className={css.listaAulas + ' ' + css.rolagemModal}>{aulas.map((aula) => <li key={aula.id}>
+            <button type="button" className={css.cardAula} data-aula={aula.id}
+                onClick={() => { abrirAula.current = aula.id; setSelecionada(aula); }}>
+                <ResumoAula aula={aula} />
+                <ArrowRight size={15} className={css.setaAula} aria-hidden="true" />
+            </button>
         </li>)}</ul>}
     </div>;
+}
+
+function ResumoAula({ aula }: { aula: Aula }) {
+    const horario = [aula.inicio, aula.fim].filter(Boolean).join('–');
+    return <span className={css.resumoAula}>
+        <span className={css.dataAula}>{formatarDataBR(aula.data)}{horario && ' · ' + horario}</span>
+        <strong>{aula.aluno}</strong>
+        <span className={css.materiaAula}>{aula.materia}{aula.duracao > 0 && ' · ' + aula.duracao + ' min'}</span>
+        <span className={css.statusAula} data-feito={Boolean(aula.feedback)}>{aula.feedback ? 'Feito' : 'Faltante'}</span>
+    </span>;
 }
 
