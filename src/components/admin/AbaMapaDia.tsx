@@ -10,13 +10,14 @@ import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
-import { materiaBase, materiasBase, rotuloMateriaAula } from '@/lib/materia-aula';
+import { materiaBase, materiasBase } from '@/lib/materia-aula';
 import { useOperacaoR4 } from './OperacaoPainelR4';
 import { CORES_STATUS_R4, podeOperacao } from '@/lib/operacao-r4';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { enderecoMapa } from '@/lib/admin-navegacao';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     AlignLeft,
     ArrowRightLeft,
@@ -28,7 +29,6 @@ import {
     BookOpen,
     ChevronLeft,
     ChevronRight,
-    GraduationCap,
     Lock,
     Pencil,
     RotateCcw,
@@ -67,6 +67,8 @@ import {
     formatarDataBR,
     obterIniciais,
 } from './types';
+
+const LARGURA_COLUNA_MAPA = 272;
 
 function obterHojeISO() {
     return relogioBahia().data;
@@ -143,6 +145,12 @@ function duracaoDaAula(aula: AgendamentoAdmin) {
     return intervalo.fim - intervalo.inicio;
 }
 
+function modalidadeExibida(aula: AgendamentoAdmin) {
+    const modalidade = aula.modalidade_repasse;
+    if (modalidade === '50' || modalidade === '100' || modalidade === '50 X' || modalidade === '100 X') return modalidade;
+    return duracaoDaAula(aula) >= 100 ? '100' : '50';
+}
+
 function formatarIntervaloCard(aula: AgendamentoAdmin): string {
     const ini = aula.hora_inicio || (aula.horario || '').slice(0, 5);
     if (!ini) return '';
@@ -184,8 +192,7 @@ interface TransferenciaPendente {
 
 interface HoverCardEstado {
     aula: AgendamentoAdmin;
-    x: number;
-    y: number;
+    ancora: HTMLButtonElement;
 }
 
 export default function AbaMapaDia({
@@ -228,6 +235,7 @@ export default function AbaMapaDia({
     const [somenteComAula, setSomenteComAula] = useState(false);
     const [nomeCompleto, setNomeCompleto] = useState(false);
     const [corAluno, setCorAluno] = useState(false);
+    const [ocultarCanceladas, setOcultarCanceladas] = useState(false);
     const [copiando, setCopiando] = useState(false);
     const [mensagemCopia, setMensagemCopia] = useState('');
     const [manuais, setManuais] = useState<number[] | null>(null);
@@ -291,6 +299,31 @@ export default function AbaMapaDia({
 
     // Hover Card flutuante
     const [hoverCard, setHoverCard] = useState<HoverCardEstado | null>(null);
+    const tooltipRef = useRef<HTMLDivElement>(null);
+    const tooltipId = useId();
+    useLayoutEffect(() => {
+        const card = tooltipRef.current;
+        const ancora = hoverCard?.ancora;
+        if (!card || !ancora) return;
+
+        const posicionar = () => {
+            const rect = ancora.getBoundingClientRect();
+            const margem = 12;
+            const largura = card.offsetWidth;
+            const altura = card.offsetHeight;
+            const direita = rect.right + 8;
+            const esquerda = rect.left - largura - 8;
+            const x = direita + largura <= window.innerWidth - margem ? direita
+                : esquerda >= margem ? esquerda : window.innerWidth - largura - margem;
+            const y = Math.min(rect.top, window.innerHeight - altura - margem);
+            card.style.left = Math.max(margem, x) + 'px';
+            card.style.top = Math.max(margem, y) + 'px';
+        };
+
+        posicionar();
+        window.addEventListener('resize', posicionar);
+        return () => window.removeEventListener('resize', posicionar);
+    }, [hoverCard]);
 
     const scrollGradeRef = useRef<HTMLDivElement | null>(null);
     const [rolagem, setRolagem] = useState({ anterior: false, proximo: false });
@@ -507,6 +540,9 @@ export default function AbaMapaDia({
                 const intervalo = recortarIntervalo(intervaloAula(aula));
                 return intervalo ? [{ ...intervalo, aula }] : [];
             }) : [];
+            const aulasVisiveis = ocultarCanceladas
+                ? aulas.filter(({ aula }) => obterMetaStatusR4(aula.status).valor !== 'cancelado')
+                : aulas;
             const bloqueiosVisiveis = diaPronto ? bloqueios.flatMap((bloqueio) => {
                 if (!perfis.some((p) => ehProfessor ? correspondeProfessor(bloqueio, p) :
                     bloqueio.professor_id != null ? bloqueio.professor_id === p.id : correspondeProfessor(bloqueio, p))) return [];
@@ -520,13 +556,13 @@ export default function AbaMapaDia({
                 chave: prof.id + '-' + data,
                 aulas,
                 bloqueiosOriginais: bloqueiosVisiveis,
-                bloqueios: distribuirSobreposicoes(consolidarBloqueiosMapa(bloqueiosVisiveis, aulas)),
-                aulasExibidas: distribuirSobreposicoes(aulas),
+                bloqueios: distribuirSobreposicoes(consolidarBloqueiosMapa(bloqueiosVisiveis, aulasVisiveis)),
+                aulasExibidas: distribuirSobreposicoes(aulasVisiveis),
             };
         });
     }, [agendamentos, bloqueios, unidades, unidadeIdAtiva, dataGlobal, datasPorProfessor, ehProfessor, faixaDiasSemana,
         datasAgenda, datasDistribuicao, distribuicoesPorGrupo, gruposProfessores, professorSemana, professores, professoresVisiveis,
-        semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa]);
+        semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa, ocultarCanceladas]);
 
     const layout = useLayoutR4();
     const professoresComAula = new Set(colunasCalculadas.filter(({ aulas }) =>
@@ -543,11 +579,9 @@ export default function AbaMapaDia({
     }, []).filter(({ id }) => !layout?.layout[id]?.oculto)
         .sort((a, b) => (layout?.layout[a.id]?.order ?? 1000) - (layout?.layout[b.id]?.order ?? 1000));
     const colunas = gruposColunas.flatMap(({ dias }) => dias);
-    const larguraDia = (dia: typeof colunas[number]) =>
-        Math.max(270, 48 + 164 * Math.max(1, ...dia.aulasExibidas.map(({ totalFaixas }) => totalFaixas)));
     const podeAdicionarProfissional = !semana && (!ehProfessor || podeVerOutrasAgendas);
     const larguraColunas = [
-        ...gruposColunas.map(({ dias }) => `minmax(${dias.reduce((total, dia) => total + larguraDia(dia), 0)}px, 1fr)`),
+        ...gruposColunas.map(({ dias }) => `${dias.length * LARGURA_COLUNA_MAPA}px`),
         ...(podeAdicionarProfissional ? ['210px'] : []),
     ].join(' ');
 
@@ -804,23 +838,8 @@ export default function AbaMapaDia({
         }
     }
 
-    function abrirHoverCard(e: React.MouseEvent<HTMLButtonElement>, aula: AgendamentoAdmin) {
-        if (aulaArrastando) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        const cardWidth = 300;
-        const cardHeight = 195;
-
-        let x = rect.right + 10;
-        if (x + cardWidth > window.innerWidth - 16) {
-            x = Math.max(16, rect.left - cardWidth - 10);
-        }
-
-        let y = rect.top - 8;
-        if (y + cardHeight > window.innerHeight - 16) {
-            y = Math.max(16, window.innerHeight - cardHeight - 16);
-        }
-
-        setHoverCard({ aula, x, y });
+    function abrirHoverCard(ancora: HTMLButtonElement, aula: AgendamentoAdmin) {
+        if (!apresentacao && !aulaArrastando) setHoverCard({ aula, ancora });
     }
 
     function moverGrade(direcao: number) {
@@ -1031,7 +1050,7 @@ export default function AbaMapaDia({
                                     )}
                                     </div>
                                     <div className={styles.diasGrade} style={{
-                                        gridTemplateColumns: dias.map(dia => `minmax(${larguraDia(dia)}px, 1fr)`).join(' '),
+                                        gridTemplateColumns: `repeat(${dias.length}, minmax(0, 1fr))`,
                                     }}>
                                     {dias.map(({ chave, prof, data, aulas, bloqueios, bloqueiosOriginais, aulasExibidas }, indice) => (
                                         <div className={styles.diaGrade} key={chave}>
@@ -1095,30 +1114,38 @@ export default function AbaMapaDia({
                                                     const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];
                                                 const serieResumida = aula.serie_aluno?.replace(/\s*[-–—·]?\s*\bEnsino\s+(?:Médio|Fundamental)\b/gi, '').trim();
                                                 const alunoResumido = [primeiroNome, aula.colegio_aluno, serieResumida].filter(Boolean).join(' · ');
-                                                const materiaCompleta = rotuloMateriaAula(aula.materia, duracaoDaAula(aula)) +
-                                                        (aula.modalidade_repasse?.endsWith(' X') ? ' X' : '');
+                                                const modalidade = modalidadeExibida(aula);
+                                                const disciplina = materiaBase(aula.materia);
+                                                const materiaCompleta = [disciplina, modalidade].filter(Boolean).join(' ');
+                                                const dividida = totalFaixas > 1;
+                                                const [horaInicial, horaFinal] = formatarIntervaloCard(aula).split(' – ');
                                                     return (
                                                     <button type="button" key={aula.id} className={styles.aula}
-                                                        title={[formatarIntervaloCard(aula), alunoCompleto, materiaCompleta, aula.unidade_nome, textoR4(meta.rotulo)].filter(Boolean).join(' · ')}
                                                         data-compacta={semana || prof.id === semanaExpandida} data-nome-resumido={!nomeCompleto} data-curta={fim - inicio < 60}
-                                                        data-status={meta.valor} data-dividida={totalFaixas > 1} data-arrastando={aulaArrastando?.id === aula.id}
-                                                        aria-label={`${aula.nome_aluno}, ${aula.materia}, ${formatarIntervaloCard(aula)}, ${textoR4(meta.rotulo)}`}
+                                                        data-status={meta.valor} data-dividida={dividida} data-arrastando={aulaArrastando?.id === aula.id}
+                                                        aria-label={[alunoCompleto, materiaCompleta, formatarIntervaloCard(aula), aula.unidade_nome, textoR4(meta.rotulo)].filter(Boolean).join(' · ')}
+                                                        aria-describedby={hoverCard?.aula.id === aula.id ? tooltipId : undefined}
                                                         style={{ top: posicao(inicio), height: alturaEvento(inicio, fim),
                                                             '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
                                                             '--card-fundo': fundo,
                                                             '--card-texto': textoSobreCorMapa(fundo),
-                                                            left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` } as CSSProperties}
+                                                            left: `calc(${faixa / totalFaixas * 100}% + 2px)`, width: `calc(${100 / totalFaixas}% - 4px)` } as CSSProperties}
                                                         draggable={!ehProfessor && podeAgendar && meta.ocupaHorario}
                                                         onDragStart={(e) => iniciarArrasteAula(e, aula)}
                                                         onDragEnd={() => { setAulaArrastando(null); setAlvoDrop(null); }}
-                                                        onMouseEnter={(e) => { if (!apresentacao) abrirHoverCard(e, aula); }}
-                                                        onMouseLeave={() => setHoverCard(null)}
+                                                        onMouseEnter={(e) => abrirHoverCard(e.currentTarget, aula)}
+                                                        onMouseLeave={(e) => { if (!e.currentTarget.matches(':focus-visible')) setHoverCard(null); }}
+                                                        onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) abrirHoverCard(e.currentTarget, aula); }}
+                                                        onBlur={() => setHoverCard(null)}
+                                                        onKeyDown={(e) => { if (e.key === 'Escape') setHoverCard(null); }}
                                                         onClick={() => { setHoverCard(null); setAulaSelecionada(aula); }}>
                                                         <span className={styles.aulaHora}>
-                                                            {formatarIntervaloCard(aula)}
+                                                            {dividida ? <><span>{horaInicial.slice(0, 5)}</span><span className={styles.separadorHorario}>–</span><span>{horaFinal?.slice(0, 5)}</span></>
+                                                                : formatarIntervaloCard(aula)}
                                                         </span>
-                                                        <strong><User aria-hidden="true" /><span>{nomeCompleto ? alunoCompleto : alunoResumido}</span></strong>
-                                                        <small><BookOpen aria-hidden="true" /><span>{materiaCompleta}</span></small>
+                                                        <strong><User aria-hidden="true" /><span>{dividida ? primeiroNome || aula.nome_aluno : nomeCompleto ? alunoCompleto : alunoResumido}</span></strong>
+                                                        {dividida ? <small className={styles.materiaGrupo}><span>{disciplina}</span><b>{modalidade}</b></small>
+                                                            : <small><BookOpen aria-hidden="true" /><span>{materiaCompleta}</span></small>}
                                                         {aula.unidade_nome && <small className={styles.unidadeAula}><Building2 aria-hidden="true" /><span>{aula.unidade_nome}</span></small>}
                                                     </button>
                                                 );
@@ -1167,6 +1194,10 @@ export default function AbaMapaDia({
                     </> : <>
                         <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => filtrarProfessores(false))}>Todos professores</button>
                         <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => filtrarProfessores(true))}>Professores com aula</button>
+                        <button className="motion-safe:transition-colors duration-150" type="button" aria-pressed={ocultarCanceladas}
+                            onClick={() => aplicarOpcao(() => { setHoverCard(null); setOcultarCanceladas((valor) => !valor); })}>
+                            {ocultarCanceladas ? 'Exibir aulas canceladas' : 'Ocultar aulas canceladas'}
+                        </button>
                         {(!ehProfessor || podeVerOutrasAgendas) && <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => {
                             setUnidadeManual(unidadeEndereco || 'todas');
                             setRascunhoManual(manuais ?? professoresVisiveis.filter((p) => !ocultos.includes(p.id)).map((p) => p.id));
@@ -1218,77 +1249,24 @@ export default function AbaMapaDia({
                 </form>
             </dialog>
 
-            {/* Hover Card Flutuante ao Passar o Mouse na Aula */}
-            {hoverCard && (
-                <div
-                    style={{ left: `${hoverCard.x}px`, top: `${hoverCard.y}px` }}
-                    className={`fixed z-50 w-[300px] pointer-events-none border rounded-2xl p-4 shadow-2xl space-y-2.5 transition-opacity ${
-                        escuro
-                            ? 'bg-[#151E32] border-[#334155] text-slate-100'
-                            : 'bg-white border-slate-200 text-slate-900'
-                    }`}
-                >
+            {hoverCard && createPortal(
+                <div ref={tooltipRef} id={tooltipId} role="tooltip" data-tema={escuro ? 'escuro' : 'claro'} className={styles.tooltipAula}>
+                    <header>
+                        <p>{formatarDataExtensoPT(hoverCard.aula.data)}</p>
+                        <strong>{formatarIntervaloCard(hoverCard.aula)}</strong>
+                    </header>
                     <div>
-                        <p className="text-xs font-bold text-[#0E7C86] dark:text-[#25A4AF]">
-                            {formatarDataExtensoPT(hoverCard.aula.data)}
-                        </p>
-                        <p className={`text-sm font-extrabold font-mono ${clsTitulo}`}>
-                            {formatarIntervaloCard(hoverCard.aula)}
-                        </p>
+                        <p><strong>{hoverCard.aula.nome_aluno}</strong></p>
+                        <p>{[hoverCard.aula.serie_aluno, hoverCard.aula.colegio_aluno].filter(Boolean).join(' · ')}</p>
                     </div>
-
-                    <div className="flex items-start gap-2">
-                        <User className="w-4 h-4 text-[#0E7C86] shrink-0 mt-0.5" />
-                        <div className="min-w-0">
-                            <p className={`text-xs font-bold leading-snug ${clsTitulo}`}>
-                                {hoverCard.aula.nome_aluno}
-                                {hoverCard.aula.serie_aluno
-                                    ? ` - ${hoverCard.aula.serie_aluno}`
-                                    : ''}
-                                {hoverCard.aula.colegio_aluno
-                                    ? ` - ${hoverCard.aula.colegio_aluno}`
-                                    : ''}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="inline-flex items-center gap-1.5 font-semibold">
-                            <GraduationCap className="w-3.5 h-3.5 text-[#0E7C86]" />
-                            {rotuloMateriaAula(hoverCard.aula.materia, duracaoDaAula(hoverCard.aula))}{hoverCard.aula.modalidade_repasse?.endsWith(' X') ? ' X' : ''}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-bold uppercase text-[11px]">
-                            <Building2 className="w-3.5 h-3.5 text-[#0E7C86]" />
-                            {hoverCard.aula.unidade_nome}
-                        </span>
-                    </div>
-
-                    {hoverCard.aula.observacoes && (
-                        <p
-                            className={`text-[11px] line-clamp-2 rounded-lg px-2.5 py-1.5 ${
-                                escuro
-                                    ? 'bg-[#0B0F19] text-slate-300'
-                                    : 'bg-slate-100 text-slate-700'
-                            }`}
-                        >
-                            {hoverCard.aula.observacoes}
-                        </p>
-                    )}
-
-                    <div className="pt-0.5">
-                        {(() => {
-                            const meta = obterMetaStatusR4(hoverCard.aula.status);
-                            return (
-                                <span
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${meta.clsBadge}`}
-                                >
-                                    <span className={`w-2 h-2 rounded-full ${meta.corPonto}`} />
-                                    {textoR4(meta.rotulo)}
-                                </span>
-                            );
-                        })()}
-                    </div>
-                </div>
+                    <dl>
+                        <div><dt>Matéria</dt><dd>{[materiaBase(hoverCard.aula.materia), modalidadeExibida(hoverCard.aula)].filter(Boolean).join(' · ')}</dd></div>
+                        <div><dt>Unidade</dt><dd>{hoverCard.aula.unidade_nome || '—'}</dd></div>
+                        <div><dt>Status</dt><dd>{textoR4(obterMetaStatusR4(hoverCard.aula.status).rotulo)}</dd></div>
+                    </dl>
+                    {hoverCard.aula.observacoes && <small>{hoverCard.aula.observacoes}</small>}
+                </div>,
+                document.body,
             )}
 
             {/* Modal de Transferência / Selecione o serviço (Print 2) */}

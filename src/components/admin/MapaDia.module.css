@@ -739,3 +739,106 @@
 .mapa .diaGrade .aula[data-nome-resumido='true'] strong { font-size: 13px; }
 .mapa .diaGrade .aula[data-nome-resumido='true'] small { font-size: 12px; }
 .mapa .diaGrade .aula[data-nome-resumido='true'][data-curta='true'] .unidadeAula { display: none; }
+
+/* Os trilhos fixos limitam a largura externa, independentemente do conteúdo. */
+.mapa .grade {
+    width: max-content;
+    min-width: 100%;
+    justify-content: start;
+}
+.mapa .cartaoProfessor,
+.mapa .diasGrade,
+.mapa .diaGrade {
+    min-width: 0;
+    max-width: 100%;
+}
+.mapa .diaGrade .coluna {
+    min-width: 0;
+    overflow: hidden;
+}
+.mapa .diaGrade .aula {
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden;
+}
+.mapa .diaGrade .aula::before {
+    inset-inline: 0;
+}
+.mapa .diaGrade .aula[data-dividida='true'] {
+    container-type: inline-size;
+    gap: 1px;
+    padding: 4px 6px;
+}
+.mapa .diaGrade .aula[data-dividida='true']::before { border-inline-start-width: 3px; }
+.mapa .diaGrade .aula[data-dividida='true'] > :is(strong, small, .aulaHora) {
+    display: flex;
+    gap: 2px;
+    margin: 0;
+    font-size: 10px;
+    line-height: 11px;
+}
+.mapa .diaGrade .aula[data-dividida='true'] strong > span { -webkit-line-clamp: 1; }
+.mapa .diaGrade .aula[data-dividida='true'] :is(strong, small) > svg {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 9px;
+}
+.mapa .diaGrade .aula[data-dividida='true'] .materiaGrupo > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.materiaGrupo > b { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mapa .diaGrade .aula[data-dividida='true'][data-curta='true'] { padding-block: 1px; }
+.mapa .diaGrade .aula[data-dividida='true'][data-curta='true'] .unidadeAula { display: none; }
+@container (width < 59px) {
+    .mapa .diaGrade .aula[data-dividida='true'] > :is(strong, small, .aulaHora) {
+        font-size: 9px;
+        line-height: 9px;
+    }
+    .mapa .diaGrade .aula[data-dividida='true'] .aulaHora {
+        display: grid;
+        gap: 0;
+    }
+    .aula[data-dividida='true'] .separadorHorario,
+    .mapa .diaGrade .aula[data-dividida='true'] :is(.unidadeAula, strong > svg) { display: none; }
+    .mapa .diaGrade .aula[data-dividida='true'] .materiaGrupo { flex-wrap: wrap; gap: 0 3px; }
+    .mapa .diaGrade .aula[data-dividida='true'] .materiaGrupo > span { order: 1; }
+    .mapa .diaGrade .aula[data-dividida='true'][data-curta='true'] .materiaGrupo > span { display: none; }
+}
+
+.tooltipAula {
+    position: fixed;
+    z-index: 50;
+    top: 12px;
+    left: 12px;
+    display: grid;
+    gap: 8px;
+    width: min(19rem, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    padding: 12px;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    background: #0f172a;
+    color: #fff;
+    box-shadow: 0 12px 25px rgb(2 6 23 / .32);
+    pointer-events: none;
+    font-size: 12px;
+    line-height: 1.38;
+}
+.tooltipAula[data-tema='escuro'] { background: #151e32; }
+.tooltipAula header p { color: #bae6fd; }
+.tooltipAula header strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.tooltipAula dl { display: grid; gap: 3px; border-top: 1px solid #475569; padding-top: 7px; }
+.tooltipAula dl > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; }
+.tooltipAula dt { color: #cbd5e1; }
+.tooltipAula > small { color: #e2e8f0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+    .tooltipAula { animation: entradaTooltipAula 110ms ease-out both; }
+}
+@keyframes entradaTooltipAula {
+    from { opacity: .68; transform: translateY(2px); }
+}
