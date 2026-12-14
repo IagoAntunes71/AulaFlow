@@ -305,16 +305,6 @@
 .mapa[data-apresentacao='true'] .professor strong { font-size: 12px; }
 .mapa[data-apresentacao='true'] .aula strong { font-size: 11px; }
 .mapa[data-apresentacao='true'] :is(.aulaHora,.bloqueio span) { font-size: 10px; }
-.aula[data-dividida='true'] { padding-inline: 8px 4px; }
-.aula[data-dividida='true'] strong {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-size: 11px;
-}
-
 .mapa { gap: 8px; min-width: 0; }
 .scroll[data-expandido='true'] { max-height: max(300px, calc(100dvh - 220px)); }
 .grade { width: 100%; }
@@ -708,7 +698,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.mapa .diaGrade .aula[data-curta='true'] .unidadeAula { display: none; }
 .mapa .diaGrade .bloqueio {
     box-sizing: border-box;
     min-height: 0;
@@ -738,7 +727,6 @@
 .mapa .diaGrade .aula[data-nome-resumido='true'] .aulaHora { font-size: 12px; }
 .mapa .diaGrade .aula[data-nome-resumido='true'] strong { font-size: 13px; }
 .mapa .diaGrade .aula[data-nome-resumido='true'] small { font-size: 12px; }
-.mapa .diaGrade .aula[data-nome-resumido='true'][data-curta='true'] .unidadeAula { display: none; }
 
 /* Os trilhos fixos limitam a largura externa, independentemente do conteúdo. */
 .mapa .grade {
@@ -764,46 +752,133 @@
 .mapa .diaGrade .aula::before {
     inset-inline: 0;
 }
-.mapa .diaGrade .aula[data-dividida='true'] {
-    container-type: inline-size;
-    gap: 1px;
-    padding: 4px 6px;
+.mapa .diaGrade .aula {
+    --card-texto: #020617;
+    --contorno-aula: rgb(0 0 0 / .1);
+    --badge-aula: rgb(0 0 0 / .10);
+    --fundo-aula: color-mix(in srgb, var(--card-fundo) 45%, white);
 }
-.mapa .diaGrade .aula[data-dividida='true']::before { border-inline-start-width: 3px; }
-.mapa .diaGrade .aula[data-dividida='true'] > :is(strong, small, .aulaHora) {
+.mapa[data-tema='escuro'] .diaGrade .aula {
+    --card-texto: #f8fafc;
+    --contorno-aula: rgb(255 255 255 / .10);
+    --badge-aula: rgb(255 255 255 / .15);
+    --fundo-aula: color-mix(in srgb, var(--card-fundo) 20%, #151e32);
+}
+.mapa .diaGrade .aula[data-cor-personalizada='false'][data-status='confirmado'] {
+    --fundo-aula: #d1fae5;
+    --borda-evento: #059669;
+    --card-texto: #022c22;
+}
+.mapa[data-tema='escuro'] .diaGrade .aula[data-cor-personalizada='false'][data-status='confirmado'] {
+    --fundo-aula: #082e27;
+    --borda-evento: #34d399;
+    --card-texto: #ecfdf5;
+}
+.mapa .diaGrade .aula[data-cor-personalizada='false'][data-status='agendado'] {
+    --fundo-aula: #e0f2fe;
+    --borda-evento: #0284c7;
+}
+.mapa[data-tema='escuro'] .diaGrade .aula[data-cor-personalizada='false'][data-status='agendado'] {
+    --fundo-aula: #0b2b43;
+    --borda-evento: #38bdf8;
+    --card-texto: #f0f9ff;
+}
+.mapa .diaGrade .aula::before {
+    background: var(--fundo-aula);
+    border: 1px solid var(--contorno-aula);
+    border-inline-start: 3px solid var(--borda-evento);
+}
+.mapa .diaGrade .aula[data-densidade='dupla'] { padding: 6px 8px; gap: 2px; }
+.mapa .diaGrade .aula[data-densidade='grupo'] { container-type: inline-size; padding: 4px 6px; gap: 4px; }
+.mapa .diaGrade .aula:is([data-densidade='dupla'], [data-densidade='grupo']) > :is(.aulaHora, strong, small) {
     display: flex;
-    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+    gap: 3px;
     margin: 0;
-    font-size: 10px;
+}
+.mapa .diaGrade .aula:is([data-densidade='dupla'], [data-densidade='grupo']) .aulaHora {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: .84;
+    font-variant-numeric: tabular-nums;
+    font-weight: 650;
+    letter-spacing: -.04em;
+    font-size: 10.5px;
     line-height: 11px;
 }
-.mapa .diaGrade .aula[data-dividida='true'] strong > span { -webkit-line-clamp: 1; }
-.mapa .diaGrade .aula[data-dividida='true'] :is(strong, small) > svg {
-    width: 9px;
-    height: 9px;
-    flex: 0 0 9px;
+.mapa .diaGrade .aula[data-densidade='grupo'] .aulaHora {
+    font-size: 9.5px;
+    letter-spacing: -.045em;
+    line-height: 10px;
 }
-.mapa .diaGrade .aula[data-dividida='true'] .materiaGrupo > span {
+.mapa .diaGrade .aula:is([data-densidade='dupla'], [data-densidade='grupo']) strong {
+    font-size: 11.5px;
+    font-weight: 750;
+    line-height: 12px;
+}
+.mapa .diaGrade .aula[data-densidade='grupo'] strong { font-weight: 800; line-height: 11.5px; }
+.mapa .diaGrade .aula:is([data-densidade='dupla'], [data-densidade='grupo']) strong > span {
+    display: block;
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.materiaGrupo > b { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mapa .diaGrade .aula[data-dividida='true'][data-curta='true'] { padding-block: 1px; }
-.mapa .diaGrade .aula[data-dividida='true'][data-curta='true'] .unidadeAula { display: none; }
-@container (width < 59px) {
-    .mapa .diaGrade .aula[data-dividida='true'] > :is(strong, small, .aulaHora) {
-        font-size: 9px;
-        line-height: 9px;
+.mapa .diaGrade .aula[data-densidade='dupla'] .materiaGrupo { font-size: 10.5px; font-weight: 500; line-height: 11px; }
+.mapa .diaGrade .aula[data-densidade='grupo'] .materiaGrupo {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    font-weight: 500;
+    font-size: 10px;
+    line-height: 11px;
+}
+.mapa .diaGrade .aula .modalidadeAula {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    align-self: flex-start;
+    background: var(--badge-aula);
+    border-radius: 3px;
+    padding: 1px 4px;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -.025em;
+    white-space: nowrap;
+}
+.mapa .diaGrade .aula[data-densidade='grupo'] .modalidadeAula { padding-inline: 6px; }
+.mapa .diaGrade .aula[data-densidade='dupla'] .unidadeAula {
+    display: flex;
+    font-size: 9.5px;
+    line-height: 10px;
+    font-weight: 650;
+    letter-spacing: .06em;
+    opacity: .84;
+}
+
+/* Aulas de 50 minutos mantêm a altura proporcional e usam linhas mais enxutas. */
+.mapa .diaGrade .aula[data-densidade][data-curta='true'] { padding-block: 1px; gap: 0; }
+.mapa .diaGrade .aula[data-densidade][data-curta='true'] > :is(.aulaHora, strong, small) {
+    display: flex;
+    margin-block: 0;
+    font-size: 9.5px;
+    line-height: 9px;
+}
+.mapa .diaGrade .aula[data-densidade][data-curta='true'] > .aulaHora { display: block; }
+.mapa .diaGrade .aula[data-densidade][data-curta='true'] .materiaGrupo { gap: 0 3px; }
+.mapa .diaGrade .aula[data-densidade][data-curta='true'] .modalidadeAula { font-size: 9px; padding-block: 1px; }
+.mapa .diaGrade .aula[data-densidade][data-curta='true'] svg { width: 9px; height: 9px; flex: 0 0 9px; }
+
+@container (width < 50px) {
+    .mapa .diaGrade .aula[data-densidade='grupo'] .aulaHora,
+    .mapa .diaGrade .aula[data-densidade='grupo'][data-curta='true'] .aulaHora {
+        margin-inline: -2px;
+        max-width: none;
+        font-size: 8px;
+        letter-spacing: -.055em;
     }
-    .mapa .diaGrade .aula[data-dividida='true'] .aulaHora {
-        display: grid;
-        gap: 0;
-    }
-    .aula[data-dividida='true'] .separadorHorario,
-    .mapa .diaGrade .aula[data-dividida='true'] :is(.unidadeAula, strong > svg) { display: none; }
-    .mapa .diaGrade .aula[data-dividida='true'] .materiaGrupo { flex-wrap: wrap; gap: 0 3px; }
-    .mapa .diaGrade .aula[data-dividida='true'] .materiaGrupo > span { order: 1; }
-    .mapa .diaGrade .aula[data-dividida='true'][data-curta='true'] .materiaGrupo > span { display: none; }
 }
