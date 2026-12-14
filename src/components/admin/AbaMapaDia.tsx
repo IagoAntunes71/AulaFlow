@@ -39,7 +39,7 @@ import {
     User,
     X,
 } from 'lucide-react';
-import { CORES_MAPA_R4, FUNDOS_STATUS_MAPA_R4 } from '@/lib/visual-mapa';
+import { CORES_MAPA_R4, FUNDOS_STATUS_MAPA_R4, textoSobreCorMapa } from '@/lib/visual-mapa';
 import { RoleSistema } from '@/lib/admin-auth';
 import {
     obterMetaStatusR4,
@@ -69,6 +69,13 @@ import {
 } from './types';
 
 const LARGURA_COLUNA_MAPA = 272;
+const FUNDOS_SOLIDOS_MAPA: Record<string, string> = { ...FUNDOS_STATUS_MAPA_R4, confirmado: '#B2F29D', agendado: '#00E5FA' };
+
+function escurecerCorSolida(cor: string) {
+    const canais = [1, 3, 5].map((indice) =>
+        Math.round(Number.parseInt(cor.slice(indice, indice + 2), 16) * 0.85).toString(16).padStart(2, '0'));
+    return '#' + canais.join('');
+}
 
 function obterHojeISO() {
     return relogioBahia().data;
@@ -1100,7 +1107,8 @@ export default function AbaMapaDia({
                                             {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
                                                 const meta = obterMetaStatusR4(aula.status);
                                                 const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
-                                                const fundo = cor || FUNDOS_STATUS_MAPA_R4[meta.valor] || '#dadee5';
+                                                const fundo = cor || FUNDOS_SOLIDOS_MAPA[meta.valor] || CORES_STATUS_R4[meta.valor] || '#DADEE5';
+                                                const fundoModalidade = escurecerCorSolida(fundo);
                                                 const alunoCompleto = [aula.nome_aluno, aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ');
                                                     const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];
                                                 const serieResumida = aula.serie_aluno?.replace(/\s*[-–—·]?\s*\bEnsino\s+(?:Médio|Fundamental)\b/gi, '').trim();
@@ -1116,11 +1124,14 @@ export default function AbaMapaDia({
                                                     return (
                                                     <button type="button" key={aula.id} className={styles.aula + ' antialiased tabular-nums'}
                                                         data-compacta={semana || prof.id === semanaExpandida} data-nome-resumido={!nomeCompleto} data-curta={fim - inicio < 60}
-                                                        data-status={meta.valor} data-densidade={densidade} data-cor-personalizada={Boolean(cor)} data-arrastando={aulaArrastando?.id === aula.id}
+                                                        data-status={meta.valor} data-densidade={densidade} data-arrastando={aulaArrastando?.id === aula.id}
                                                         aria-label={[alunoCompleto, materiaCompleta, horarioCompleto, aula.unidade_nome, textoR4(meta.rotulo)].filter(Boolean).join(' · ')}
                                                         style={{ top: posicao(inicio), height: alturaEvento(inicio, fim),
                                                             '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
-                                                            '--card-fundo': fundo,
+                                                            backgroundColor: fundo,
+                                                            '--card-texto': textoSobreCorMapa(fundo) === '#fff' ? '#fff' : '#0F172A',
+                                                            '--badge-aula': fundoModalidade,
+                                                            '--texto-badge-aula': textoSobreCorMapa(fundoModalidade) === '#fff' ? '#fff' : '#0F172A',
                                                             left: `calc(${faixa / totalFaixas * 100}% + 2px)`, width: `calc(${100 / totalFaixas}% - 4px)` } as CSSProperties}
                                                         draggable={!ehProfessor && podeAgendar && meta.ocupaHorario}
                                                         onDragStart={(e) => iniciarArrasteAula(e, aula)}
@@ -1139,7 +1150,7 @@ export default function AbaMapaDia({
                                                                 <span>{disciplina}</span><b className={styles.modalidadeAula}>{modalidade}</b>
                                                             </small>
                                                         </>}
-                                                        {densidade !== 'grupo' && aula.unidade_nome && <small className={styles.unidadeAula}>
+                                                        {densidade !== 'grupo' && (densidade !== 'individual' || fim - inicio >= 60) && aula.unidade_nome && <small className={styles.unidadeAula}>
                                                             {densidade === 'individual' && <Building2 aria-hidden="true" />}<span>{aula.unidade_nome}</span>
                                                         </small>}
                                                     </button>
