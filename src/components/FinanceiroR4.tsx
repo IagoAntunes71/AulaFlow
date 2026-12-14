@@ -1,6 +1,6 @@
 'use client';
 
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronDown, ReceiptText, Clock3, RotateCcw, ChevronLeft, ChevronRight, Plus, QrCode, Wallet, X } from 'lucide-react';
@@ -47,6 +47,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     const [revisaoFila, setRevisaoFila] = useState(0);
     const [visaoPix, setVisaoPix] = useState<DadosPixR4 | null>(null);
     const [erroPix, setErroPix] = useState('');
+    const buscandoPix = pagina && abaFinanceira === 'pix' && !visaoPix && !erroPix;
+    const entradaPix = useModuleEntryLoading(buscandoPix);
     const [resumoFila, setResumoFila] = useState<{ quantidade: number; total: number } | null>(null);
     const [aluno, setAluno] = useState(alunoInicial);
     const [lancar, setLancar] = useState(false);
@@ -400,7 +402,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                 {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {valorVisivel(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
                             </p>)}
                         </details>}
-                    </> : !erro && <ModuleLoadingState title="Carregando financeiro…..." />}
+                    </> : !erro && <InlineLoadingState title="Carregando dados financeiros…" />}
                 </>}
                 {!pagina && formularioOperacao}
             </div>
@@ -434,7 +436,8 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </button>)}
             </div>
             {visaoPix && <IndicadoresPixR4 dados={visaoPix} fila={resumoFila} periodo={periodo} card={card} />}
-            {!visaoPix && !erroPix && abaFinanceira === 'pix' && <ModuleLoadingState title="Carregando visão financeira..." dark={escuro} />}
+            {buscandoPix && (entradaPix ? <ModuleLoadingState title="Carregando visão financeira..." dark={escuro} />
+                : <InlineLoadingState title="Atualizando visão financeira…" />)}
             {erroPix && <p role="alert" className={card}>{erroPix}</p>}
             <div hidden={abaFinanceira !== 'pix' || (!visaoPix && !erroPix)}>
                 <div className="space-y-4">

@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './EditarAgendaLoteR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -98,6 +98,7 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
     const consolidado = useMemo(() => previaAtual ? consolidarRecepcao(previaAtual.aulas) : [], [previaAtual]);
     const [resposta, setResposta] = useState<{ chave: string; dados: Resposta } | null>(null);
     const dados = resposta?.chave === consulta ? resposta.dados : null;
+    const entradaRecepcao = useModuleEntryLoading(!dados);
     const aulas = dados?.resultados || [];
     const filtrosAdicionais = filtros.categoria || filtros.convenio || filtros.evento ||
         filtros.professorAtivo !== 'sim' || filtros.alunoAtivo !== 'sim' || filtros.acompanhamento ||
@@ -465,7 +466,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
                 </form>
             </DialogoLote>}
             {mensagem && <p role="status" className={css.mensagem}>{mensagem}</p>}
-            {!dados && <ModuleLoadingState title="Carregando aulas…..." />}
+            {!dados && (entradaRecepcao ? <ModuleLoadingState title="Carregando aulas..." dark={escuro} />
+                : <InlineLoadingState title="Atualizando aulas…" />)}
             {dados?.erro && <p role="alert" className={css.mensagem}>{dados.erro} <button type="button" onClick={() => setRevisao((v) => v + 1)}>Tentar novamente</button></p>}
             {dados && !dados.erro && !aulas.length && <p className={css.mensagem}>{showDeleted ? 'Nenhuma aula excluída com esses filtros.' : 'Nenhuma aula com esses filtros.'}</p>}
             {previaAtual && <section id="recepcao-consolidado" aria-label="Prévia por aluno"

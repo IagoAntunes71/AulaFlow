@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 
@@ -90,6 +90,7 @@ export default function AdminWhatsApp() {
     });
     const [recentes, setRecentes] = useState<AgendamentoRecente[]>([]);
     const [carregando, setCarregando] = useState(true);
+    const entradaWhatsApp = useModuleEntryLoading(carregando);
     const [salvando, setSalvando] = useState(false);
     const [testando, setTestando] = useState(false);
     const [testandoGrupo, setTestandoGrupo] = useState(false);
@@ -685,7 +686,8 @@ export default function AdminWhatsApp() {
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">{textoR4("Últimos Agendamentos")}</h3>
 
                 {carregando ? (
-                    <ModuleLoadingState title="Carregando agendamentos..." compact />
+                    entradaWhatsApp ? <ModuleLoadingState title="Carregando agendamentos..." />
+                        : <InlineLoadingState title="Atualizando agendamentos…" />
                 ) : recentes.length === 0 ? (
                     <p className="text-xs text-slate-500">{textoR4("Nenhum agendamento registrado ainda.")}</p>
                 ) : (

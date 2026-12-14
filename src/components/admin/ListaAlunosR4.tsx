@@ -1,6 +1,6 @@
 'use client';
 
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
@@ -98,9 +98,9 @@ function CartaoAluno({ aluno, foto }: { aluno: Aluno; foto?: string }) {
     </article>;
 }
 
-export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carregando, revisao }: {
+export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carregando, carregamentoInicial, revisao }: {
     alunos: Aluno[]; modo: string; setModo: (modo: string) => void; podeCriar: boolean;
-    carregando: boolean; revisao: number;
+    carregando: boolean; carregamentoInicial: boolean; revisao: number;
 }) {
     const layout = useLayoutR4();
     const [busca, setBusca] = useState('');
@@ -188,7 +188,8 @@ export default function ListaAlunosR4({ alunos, modo, setModo, podeCriar, carreg
                 </button>}
             </div>
         </div>
-        {modo === 'alunos' && (carregando ? <div style={{ order: ferramentasLayout?.style.order }}><ModuleLoadingState title="Carregando alunos..." /></div> : <>
+        {modo === 'alunos' && (carregando ? <div style={{ order: ferramentasLayout?.style.order }}>{carregamentoInicial ? <ModuleLoadingState title="Carregando alunos..." />
+            : <InlineLoadingState title="Atualizando alunos…" />}</div> : <>
             <p className={css.contagem} aria-live="polite">{quantidade.format(resultado.length)} {resultado.length === 1 ? 'aluno' : 'alunos'}</p>
             {!resultado.length && <p className={css.vazio}>Nenhum aluno encontrado.</p>}
             <div {...layout?.item("lista_grade", "listagem", "Grade de alunos")}><div className={css.grade}>{visiveis.map((a) => <CartaoAluno key={a.id} aluno={a}

@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
@@ -641,7 +641,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
             </nav>
             <span className={css.secundario}><Calendar size={14} className="mr-2 inline" />{rotuloData.format(new Date())}</span>
         </div>
-        {carregando ? <ModuleLoadingState title="Carregando professor..." dark={escuro} /> : erroCarregamento ? <p role="alert">{erroCarregamento}</p> : !professor ? <p role="status">Professor indisponível.</p> : <>
+        {carregando ? <InlineLoadingState title="Carregando professor…" /> : erroCarregamento ? <p role="alert">{erroCarregamento}</p> : !professor ? <p role="status">Professor indisponível.</p> : <>
             <div>
                 <header className={superficie + ' flex flex-wrap items-center justify-between gap-5'}
                     {...layout?.item('professor_perfil', 'perfil', 'Cabeçalho do professor')}>
@@ -721,7 +721,7 @@ export default function AbaProfessores({ unidades, professores, agendamentos, es
                         </aside>
                     </div>}
                     {(secao === 'perfil' || secao === 'portal' || secao === 'valores') && !ficha && !consulta?.erro &&
-                        <ModuleLoadingState title="Carregando ficha…..." />}
+                        <InlineLoadingState title="Carregando ficha…" />}
                     {!somenteUnidades && secao === 'valores' && ficha && <section>
                         <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Valores por sessão</h2>
                             <Link href={perfil} className={css.botao}>Voltar</Link></div>

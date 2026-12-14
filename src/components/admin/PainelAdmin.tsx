@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import TopbarAdminR4 from './TopbarAdminR4';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
@@ -1503,7 +1503,7 @@ export default function PainelAdmin({
                     {aba === 'alunos' && (
                         <div className="space-y-4">
                             <FichaAlunosR4 atualizarPainel={carregarDados}
-                                contextoAgenda={{ roleUsuario: perfilAtual.role, unidades, professores, alunos, escuro }} contas={(contaId, atualizarFicha) => painelInicial ? <ModuleLoadingState title="Carregando contas do portal..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> :
+                                contextoAgenda={{ roleUsuario: perfilAtual.role, unidades, professores, alunos, escuro }} contas={(contaId, atualizarFicha) => painelInicial ? <InlineLoadingState title="Carregando contas do portal…" /> : erroPainel ? <p role="alert">{erroPainel}</p> :
                                 <AbaAlunos contaId={contaId} responsaveis={responsaveis} classes={classesCompartilhadas}
                                     onRecarregarDadosAction={async () => { await carregarDados(); atualizarFicha?.(); }} />
                             } />

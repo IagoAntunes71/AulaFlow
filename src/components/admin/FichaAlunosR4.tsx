@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { materiaAposentada } from '@/lib/materia-aula';
 
@@ -246,7 +246,7 @@ function Calendario({ id, controle, ficha, contextoAgenda, atualizarPainel }: {
             <button type="button" onClick={() => setData(hoje)}>Hoje</button>
             <span className="text-sm">{formatarDataBR(inicio)}{inicio !== fim && " – " + formatarDataBR(fim)}</span><select className="ml-auto" aria-label="Visualização" value={visao} onChange={(e) => setVisao(e.target.value)}><option value="dia">Calendário diário</option><option value="semana">Calendário semanal</option><option value="mes">Calendário mensal</option><option value="lista">Lista do mês</option></select>
         </div>}
-        {!inicio || !fim ? <p>Selecione o período.</p> : !retorno ? <ModuleLoadingState title="Carregando aulas…..." /> : retorno.erro ?
+        {!inicio || !fim ? <p>Selecione o período.</p> : !retorno ? <InlineLoadingState title="Carregando aulas…" /> : retorno.erro ?
             <p role="alert">{retorno.erro} <button type="button" onClick={() => setRevisao(revisao + 1)}>Atualizar</button></p> :
             controle ? <section aria-labelledby="historico-feedbacks" className="mt-2 grid gap-3">
                 <h3 id="historico-feedbacks">Histórico de feedbacks</h3>
@@ -626,7 +626,7 @@ function HistoricoFicha({ nome, eventos, erro }: { nome: string; eventos?: Event
                 </button>)}
             </div>
         </div>
-        {erro ? <p role="alert">{erro}</p> : !visiveis ? <ModuleLoadingState title="Carregando histórico…..." /> :
+        {erro ? <p role="alert">{erro}</p> : !visiveis ? <InlineLoadingState title="Carregando histórico…" /> :
             visiveis.length === 0 ? <p role="status">Nenhuma alteração registrada para este filtro.</p> :
                 visiveis.map(item => <article key={item.categoria + ':' + item.id} className={css.painel + ' grid gap-2 border-l-2 border-l-sky-500/30'}>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -711,6 +711,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
     const [revisao, setRevisao] = useState(0);
     const [modo, setModo] = useState('alunos');
     const base = useConsulta<Base>('/api/admin/ficha-aluno', revisao);
+    const entradaAlunos = useModuleEntryLoading(!base && !id);
     const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: EventoFicha[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
     const alunos = base?.dados?.alunos || [];
     const aluno = dados?.dados?.aluno;
@@ -727,7 +728,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
                 {secao && <><ChevronRight size={13} aria-hidden="true" /><span aria-current="page">{secoes.find((s) => s.id === secao)?.nome}</span></>}
                 <time dateTime={hojeLocal()}>{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeZone: 'America/Bahia' }).format(new Date())}</time>
             </nav>
-            {erro ? <p role="alert">{erro} <button onClick={atualizar}>Atualizar</button></p> : !aluno ? <ModuleLoadingState title="Carregando ficha…..." /> : <>
+            {erro ? <p role="alert">{erro} <button onClick={atualizar}>Atualizar</button></p> : !aluno ? <InlineLoadingState title="Carregando ficha…" /> : <>
                 <div className="grid min-w-0 gap-4 [&>[data-ficha-banner]]:order-first! [&>[data-ficha-atalhos]]:order-last!">
                 <header data-ficha-banner style={{ borderTopColor: corAgendaAluno(aluno.cor_agenda), borderTopWidth: 4 }} className={css.cabecalho} data-compacto={secao === 'calendario'} {...layout?.item("ficha_cabecalho", "ficha", "Cabeçalho da ficha")}>
                     <span className={css.avatar}>{aluno.foto_ficha ?
@@ -804,7 +805,7 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
             </>}
         </> : <>
             <ListaAlunosR4 alunos={alunos} modo={modo} setModo={setModo} podeCriar={Boolean(base?.dados?.podeCriar)}
-                carregando={!base} revisao={revisao} />
+                carregando={!base} carregamentoInicial={entradaAlunos} revisao={revisao} />
             {modo === 'portal' ? <section {...layout?.item("contas_portal", "listagem", "Contas do Portal")}>{contas()}</section> :
                 modo === 'novo' ? <NovoAlunoR4 colegios={base?.dados?.colegios ?? []}
                     fechar={() => setModo('alunos')}

@@ -1,6 +1,6 @@
 'use client';
 
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Award, CalendarX, MessageCircle, Moon, TriangleAlert, UserPlus, UserRoundMinus, Users } from 'lucide-react';
@@ -159,6 +159,8 @@ export default function RetencaoAlunosR4() {
     }, [chave]);
     const atual = resposta?.chave === chave ? resposta : undefined;
     const dados = atual?.dados;
+    const consultando = Boolean(chave && !atual);
+    const entradaRetencao = useModuleEntryLoading(consultando);
     const alunos = dados?.alunos ?? [];
     const marcadas = alunos.reduce((soma, a) => soma + a.marcadas, 0);
     const realizadas = alunos.reduce((soma, a) => soma + a.realizadas, 0);
@@ -187,7 +189,9 @@ export default function RetencaoAlunosR4() {
                 {resposta?.dados?.materias.map(nome => <option key={nome}>{nome}</option>)}
             </select>
         </div>
-        {!dados && chave && !atual?.erro ? <ModuleLoadingState title="Carregando indicadores..." /> : !dados ? <p role="status" className={card}>{!chave ? 'Selecione um intervalo válido.' : atual?.erro ?? 'Carregando indicadores…'}</p> : <>
+        {entradaRetencao ? <ModuleLoadingState title="Carregando indicadores..." />
+            : consultando ? <InlineLoadingState title="Atualizando indicadores…" />
+            : !dados ? <p role={atual?.erro ? 'alert' : 'status'} className={card}>{atual?.erro ?? 'Selecione um intervalo válido.'}</p> : <>
             <div className="grid gap-3 lg:grid-cols-[minmax(13rem,1fr)_minmax(0,4fr)]">
                 <div className="grid gap-2">{[
                     ['Total de alunos ativos', alunos.filter(a => a.ativo).length, 'Tamanho da carteira hoje, sem recorte de período.'],

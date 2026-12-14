@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import AvatarProfessor from './AvatarProfessor';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
@@ -317,7 +317,7 @@ export default function FluxoAgendamento() {
 
     if (carregandoInicial) {
         return (
-            <ModuleLoadingState title="Carregando unidades e horários..." />
+            <InlineLoadingState title="Carregando unidades e horários…" />
         );
     }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { useLayoutR4 } from './EditorLayoutR4';
@@ -136,6 +136,7 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
         return () => { clearTimeout(timer); pedido.abort(); };
     }, [consulta]);
     const atual = dados?.chave === consulta ? dados : null;
+    const entradaMetas = useModuleEntryLoading(painel === 'metas' && !compacto && !atual);
     const reduzirFeedback = useReducedMotion();
     if (painel === 'metas' && compacto) {
         const totais = atual?.metas?.reduce((acc, meta) => ({
@@ -152,7 +153,7 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
                     <h3><TextoLayoutR4 id="bloco_feedback" campo="titulo" texto="Feedback geral" /></h3>
                     <Link href="/admin/metas" className={feedbackCss.atalho}>Ver feedbacks por professor <span aria-hidden="true">↗</span></Link>
                 </header>
-                {!atual && <ModuleLoadingState title="Carregando progresso…..." />}
+                {!atual && <InlineLoadingState title="Carregando progresso…" />}
                 {atual?.erro && <p role="alert">{atual.erro} <button type="button" className="underline"
                     onClick={() => setAtualizar((v) => v + 1)}>Tentar novamente</button></p>}
                 {totais && <>
@@ -199,7 +200,8 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
                 {financeiro ? 'Ver aulas' : 'Agenda financeira'}
             </button>}
         </div>
-        {!atual && <p role="status">Carregando…</p>}
+        {!atual && (entradaMetas ? <ModuleLoadingState title="Carregando metas de feedback..." />
+            : <InlineLoadingState title="Atualizando resultados…" />)}
         {atual?.erro && <p role="alert">{atual.erro} <button type="button" className="underline" onClick={() => setAtualizar((v) => v + 1)}>Tentar novamente</button></p>}
         {atual?.metas?.length === 0 && <p>Nenhuma aula realizada neste mês.</p>}
         {atual?.metas && <div className="grid gap-4" {...editorLayout?.item("relatorio_metas", "relatorio", "Metas por professor")}>

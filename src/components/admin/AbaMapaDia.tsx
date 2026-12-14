@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import type { CSSProperties } from 'react';
@@ -390,6 +390,7 @@ export default function AbaMapaDia({
         (datasCarregadas !== undefined && datasCarregadas !== datasConsulta) ||
         consultaDistribuicao !== datasConsulta;
     const falhaMapa = datasCarregadas === datasConsulta ? erroPainel : undefined;
+    const entradaMapa = useModuleEntryLoading(aguardaMapa && !falhaMapa);
     const [distribuirAberto, setDistribuirAberto] = useState(false);
     useEffect(() => {
         const controlador = new AbortController();
@@ -942,14 +943,14 @@ export default function AbaMapaDia({
                 </div>
             </div>
 
-            <div className={styles.agenda} {...layout?.item("mapa_grade", "mapa_blocos", "Grade de horários")}>
+            <div className={styles.agenda} aria-busy={aguardaMapa && !falhaMapa} {...layout?.item("mapa_grade", "mapa_blocos", "Grade de horários")}>
                 {apresentacao && <div className="flex justify-end px-2 py-1">
                     <button type="button" className={styles.botao} onClick={() => void alternarApresentacao()}>Sair da tela cheia</button>
                 </div>}
                 {mensagemCopia && <p role="status" className="px-3 py-1 text-xs">{mensagemCopia}</p>}
-                {aguardaMapa ? <ModuleLoadingState title="Carregando mapa de horários..." dark={escuro} /> : falhaMapa ? (
-                    <p role="alert" className={styles.vazio}>{falhaMapa}</p>
-                ) : !temColunas && !podeAdicionarProfissional ? (
+                {falhaMapa ? <p role="alert" className={styles.vazio}>{falhaMapa}</p>
+                    : entradaMapa ? <ModuleLoadingState title="Carregando mapa de horários..." dark={escuro} />
+                    : aguardaMapa ? <InlineLoadingState title="Atualizando horários…" /> : !temColunas && !podeAdicionarProfissional ? (
                     <p className={styles.vazio}>{textoR4("Nenhum professor encontrado com os filtros atuais.")}</p>
                 ) : (
                     <div ref={scrollGradeRef} onScroll={() => { if (hoverCard) setHoverCard(null); }}

@@ -1,6 +1,7 @@
 'use client';
 
 import { Activity } from 'lucide-react';
+import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 
 export default function ModuleLoadingState({
@@ -37,4 +38,17 @@ export default function ModuleLoadingState({
             <p className={`mt-1 text-xs ${muted}`}>{subtitle}</p>
         </div>
     </motion.div>;
+}
+
+export function useModuleEntryLoading(pending: boolean) {
+    const [entering, setEntering] = useState(true);
+    if (entering && !pending) setEntering(false);
+    return entering && pending;
+}
+
+export function InlineLoadingState({ title }: { title: string }) {
+    return <p role="status" className="flex min-h-8 items-center gap-2 px-2 py-1.5 text-xs text-slate-600 [[data-tema=escuro]_&]:text-slate-300">
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[#0284C7] motion-safe:animate-pulse [[data-tema=escuro]_&]:bg-[#38BDF8]" />
+        {title}
+    </p>;
 }
