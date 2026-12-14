@@ -1,5 +1,5 @@
 'use client';
-import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
+import ModuleLoadingState, { useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import { corAgendaAluno } from '@/lib/cor-agenda-aluno';
 import type { CSSProperties } from 'react';
@@ -73,6 +73,14 @@ function obterHojeISO() {
 }
 
 
+
+function datasComVizinhos(datasVisiveis: readonly string[], periodo: readonly string[]) {
+    const dias = new Set(datasVisiveis);
+    for (const data of [adicionarDiasISO(periodo[0], -1), adicionarDiasISO(periodo[periodo.length - 1], 1)]) {
+        if (dias.size < 366 && /^\d{4}-\d{2}-\d{2}$/.test(data)) dias.add(data);
+    }
+    return [...dias].sort().join(',');
+}
 
 function correspondeProfessor(
     item: { professor_id: number | null; professor_grupo_professor?: string | null },
@@ -379,16 +387,18 @@ export default function AbaMapaDia({
         return Array.from({ length: 7 }, (_, idx) => adicionarDiasISO(segunda, idx));
     }, [dataGlobal]);
 
-    const datasConsulta = [...new Set(semana || semanaExpandida !== null ? [...faixaDiasSemana, dataGlobal, ...Object.values(datasPorProfessor)] : [dataGlobal, ...Object.values(datasPorProfessor)])].sort().join(',');
+    const periodoVisivel = semana || semanaExpandida !== null ? faixaDiasSemana : [dataGlobal];
+    const datasVisiveis = [...new Set([...periodoVisivel, dataGlobal, ...Object.values(datasPorProfessor)])];
+    const datasConsulta = datasComVizinhos(datasVisiveis, periodoVisivel);
     useEffect(() => { onDatasMapaChange(datasConsulta); }, [datasConsulta, onDatasMapaChange]);
 
     const [distribuicoes, setDistribuicoes] = useState<DistribuicoesMapa>({});
     const [consultaDistribuicao, setConsultaDistribuicao] = useState('');
     const [erroDistribuicao, setErroDistribuicao] = useState('');
     const [tentativaDistribuicao, setTentativaDistribuicao] = useState(0);
-    const aguardaMapa = carregandoPainel ||
-        (datasCarregadas !== undefined && datasCarregadas !== datasConsulta) ||
-        consultaDistribuicao !== datasConsulta;
+    const datasAgenda = useMemo(() => new Set(erroPainel ? [] : (datasCarregadas ?? '').split(',')), [datasCarregadas, erroPainel]);
+    const datasDistribuicao = useMemo(() => new Set(consultaDistribuicao.split(',')), [consultaDistribuicao]);
+    const aguardaMapa = carregandoPainel || datasVisiveis.some((data) => !datasAgenda.has(data) || !datasDistribuicao.has(data));
     const falhaMapa = datasCarregadas === datasConsulta ? erroPainel : undefined;
     const entradaMapa = useModuleEntryLoading(aguardaMapa && !falhaMapa);
     const [distribuirAberto, setDistribuirAberto] = useState(false);
@@ -486,7 +496,8 @@ export default function AbaMapaDia({
                 const fim = Math.min(fimMapa, intervalo.fim);
                 return fim > inicio ? { inicio, fim } : null;
             };
-            const aulas = agendamentos.flatMap((aula) => {
+            const diaPronto = datasAgenda.has(data) && datasDistribuicao.has(data);
+            const aulas = diaPronto ? agendamentos.flatMap((aula) => {
                 if (aula.data !== data || !perfis.some((p) => correspondeProfessor(aula, p))) return [];
                 if (!ehProfessor && unidadeIdAtiva && !distribuicoesPorGrupo[data]?.[prof.id]) {
                     const unidadeAula = unidades.find((unidade) => unidade.id === aula.unidade_id);
@@ -495,14 +506,14 @@ export default function AbaMapaDia({
                 }
                 const intervalo = recortarIntervalo(intervaloAula(aula));
                 return intervalo ? [{ ...intervalo, aula }] : [];
-            });
-            const bloqueiosVisiveis = bloqueios.flatMap((bloqueio) => {
+            }) : [];
+            const bloqueiosVisiveis = diaPronto ? bloqueios.flatMap((bloqueio) => {
                 if (!perfis.some((p) => ehProfessor ? correspondeProfessor(bloqueio, p) :
                     bloqueio.professor_id != null ? bloqueio.professor_id === p.id : correspondeProfessor(bloqueio, p))) return [];
                 const original = intervaloBloqueio(bloqueio, data);
                 const intervalo = original && recortarIntervalo(original);
                 return intervalo ? [{ ...intervalo, bloqueio }] : [];
-            });
+            }) : [];
             return {
                 prof,
                 data,
@@ -514,7 +525,8 @@ export default function AbaMapaDia({
             };
         });
     }, [agendamentos, bloqueios, unidades, unidadeIdAtiva, dataGlobal, datasPorProfessor, ehProfessor, faixaDiasSemana,
-        distribuicoesPorGrupo, gruposProfessores, professorSemana, professores, professoresVisiveis, semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa]);
+        datasAgenda, datasDistribuicao, distribuicoesPorGrupo, gruposProfessores, professorSemana, professores, professoresVisiveis,
+        semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa]);
 
     const layout = useLayoutR4();
     const professoresComAula = new Set(colunasCalculadas.filter(({ aulas }) =>
@@ -891,7 +903,7 @@ export default function AbaMapaDia({
                         )}
                         {roleUsuario === 'admin' && <button type="button"
                             className={styles.botao + ' rounded-xl px-3.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sky-500'}
-                            disabled={consultaDistribuicao !== datasConsulta}
+                            disabled={!datasDistribuicao.has(dataGlobal)}
                             title={erroDistribuicao || undefined}
                             onClick={() => {
                                 if (erroDistribuicao) {
@@ -906,7 +918,7 @@ export default function AbaMapaDia({
                         </button>}
                         {podeAgendar && <button type="button"
                             className={styles.primario + ' transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98]'}
-                            disabled={!professoresVisiveis.length} onClick={() => abrirModalCriacao('aula')}>
+                            disabled={aguardaMapa || Boolean(falhaMapa) || !professoresVisiveis.length} onClick={() => abrirModalCriacao('aula')}>
                             <CalendarPlus />{textoR4("Agendar aula")}
                         </button>}
                     </div>
@@ -943,6 +955,7 @@ export default function AbaMapaDia({
                 </div>
             </div>
 
+            {aguardaMapa && !entradaMapa && !falhaMapa && <span role="status" className="sr-only">Atualizando horários…</span>}
             <div className={styles.agenda} aria-busy={aguardaMapa && !falhaMapa} {...layout?.item("mapa_grade", "mapa_blocos", "Grade de horários")}>
                 {apresentacao && <div className="flex justify-end px-2 py-1">
                     <button type="button" className={styles.botao} onClick={() => void alternarApresentacao()}>Sair da tela cheia</button>
@@ -950,12 +963,12 @@ export default function AbaMapaDia({
                 {mensagemCopia && <p role="status" className="px-3 py-1 text-xs">{mensagemCopia}</p>}
                 {falhaMapa ? <p role="alert" className={styles.vazio}>{falhaMapa}</p>
                     : entradaMapa ? <ModuleLoadingState title="Carregando mapa de horários..." dark={escuro} />
-                    : aguardaMapa ? <InlineLoadingState title="Atualizando horários…" /> : !temColunas && !podeAdicionarProfissional ? (
+                    : !aguardaMapa && !temColunas && !podeAdicionarProfissional ? (
                     <p className={styles.vazio}>{textoR4("Nenhum professor encontrado com os filtros atuais.")}</p>
                 ) : (
                     <div ref={scrollGradeRef} onScroll={() => { if (hoverCard) setHoverCard(null); }}
                         className={styles.scroll} data-expandido={modoTelaCheia} data-arrastando={Boolean(aulaArrastando)}
-                        tabIndex={0} aria-label={textoR4("Grade de horários")}>
+                        inert={aguardaMapa} tabIndex={0} aria-label={textoR4("Grade de horários")}>
                         <div className={styles.grade} ref={gradeImagem} style={{
                             gridTemplateColumns: larguraColunas,
                         }}>
@@ -1149,7 +1162,7 @@ export default function AbaMapaDia({
                         <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => setCorAluno(!corAluno))}>{corAluno ? 'Exibir cor do status' : 'Exibir cor do aluno'}</button>
                         <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => void alternarApresentacao())}>Tela cheia</button>
                         <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => setModoVisualizacao(semana ? 'dia' : 'semana'))}>{semana ? 'Ver um dia' : 'Ver semana inteira'}</button>
-                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" disabled={!colunas.length || copiando}
+                        <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" disabled={aguardaMapa || Boolean(falhaMapa) || !colunas.length || copiando}
                             onClick={() => aplicarOpcao(() => void copiarMapa())}>{copiando ? 'Copiando…' : 'Copiar print da agenda'}</button>
                     </> : <>
                         <button className="transition-all duration-150 ease-out active:scale-[0.98]" type="button" onClick={() => aplicarOpcao(() => filtrarProfessores(false))}>Todos professores</button>
