@@ -4,6 +4,7 @@ import { dadosCaixa, type AulaCaixa, type LancamentoCaixa, type TipoCaixa } from
 
 type AulaDb = AulaCaixa & {
     modalidade: string | null;
+    pagamentoId: string | null;
     acompanhamento: boolean;
     modelo: string;
     criado: string;
@@ -22,6 +23,7 @@ export async function aulasCaixa(meses: string[], alunoId: number | null, ids: n
             coalesce((a.criado_em AT TIME ZONE 'America/Bahia')::date, a.data)::text AS criado,
             concat_ws(' · ', coalesce(al.nome_aluno,a.aluno_nome), nullif(coalesce(al.serie,a.serie),''),
                 nullif(coalesce(al.colegio_nome,a.colegio_nome),'')) AS descritivo,
+            a.pagamento_antecipado_id::text AS "pagamentoId",
             to_char(a.data,'YYYY-MM') AS competencia,
             coalesce(f.valor, CASE WHEN a.modalidade_pagamento = 'prepago_sem_cobertura'
                 THEN round(r4_valor_aula_centavos(d.duracao)::numeric * least(a.minutos_sem_cobertura, d.duracao) / d.duracao)::int
@@ -137,12 +139,16 @@ export async function lancamentosCaixa(mes: string, semRepasse: boolean, id?: st
             metodo: 'pacote', origem: 'antecipado', descritivo: pacote.descritivo });
         l.itensOrigem = [{ descricao: pacote.tipo === 'avulso' ? 'Aula avulsa antecipada' : 'Pacote de ' + pacote.aulas + ' aulas',
             quantidade: 1, valor: pacote.valor }];
-        if (pacote.primeiro && pacote.alunoId && pacote.tipo === 'pacote') {
+        if (pacote.alunoId && pacote.tipo === 'pacote') {
             for (const aula of aulas) {
-                if (aula.alunoId === pacote.alunoId && aula.competencia === competencia && aula.modalidade === 'pacote') {
+                if (aula.alunoId === pacote.alunoId && aula.competencia === competencia && aula.modalidade === 'pacote' &&
+                    (aula.pagamentoId === pacote.id || pacote.primeiro && !aula.pagamentoId)) {
                     incluir(l, { ...aula, valor: 0 });
                 }
             }
+        }
+        if (pacote.tipo === 'avulso') {
+            for (const aula of aulas.filter(aula => aula.pagamentoId === pacote.id)) incluir(l, { ...aula, valor: 0 });
         }
         mapa.set(chave, l);
     }
@@ -174,7 +180,7 @@ export async function lancamentosCaixa(mes: string, semRepasse: boolean, id?: st
         for (const aulaId of salvo.ids) {
             const aula = porId.get(aulaId);
             if (!aula || l.aulas.some(item => item.id === aulaId) || base?.aulasOrigem.includes(aulaId)) continue;
-            l.aulas.push({ ...aula, valor: l.tipo === 'saida' ? aula.valorRepasse : aula.modalidade === 'pacote' ? 0 : aula.valor });
+            l.aulas.push({ ...aula, valor: l.tipo === 'saida' ? aula.valorRepasse : aula.modalidade === 'pacote' || aula.modalidade === 'avulsa_antecipada' ? 0 : aula.valor });
         }
         mapa.set(l.id, l);
     }

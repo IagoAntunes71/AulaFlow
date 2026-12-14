@@ -1,3 +1,4 @@
+import { validarPlanoAntecipado } from '@/lib/pagamento-antecipado-agendamento';
 import { despacharPushAluno } from '@/lib/push-aluno-fila';
 import { buscarSaldosPacotes } from '@/lib/pacotesSaldoDb';
 import { datasRecorrenciaMapa, type ConflitoMapa } from '@/lib/recorrencia-mapa';
@@ -61,7 +62,7 @@ export async function POST(req: NextRequest) {
         const modalidade = body?.modalidade_pagamento === undefined
             ? (body?.usarPacoteMapa === true && sessao.role !== 'professor' ? 'pacote' : undefined)
             : body.modalidade_pagamento;
-        if (modalidade !== undefined && (!['pacote', 'prepago_sem_cobertura', 'pospago_boleto'].includes(modalidade) ||
+        if (modalidade !== undefined && (!['pacote', 'antecipado', 'pospago_boleto'].includes(modalidade) ||
             body.usarPacoteMapa !== true || sessao.role === 'professor')) {
             return erro('Modalidade de pagamento inválida para este agendamento.', 400);
         }
@@ -150,6 +151,20 @@ export async function POST(req: NextRequest) {
         }
         if (conflitos.some((item) => datas.includes(item.data))) {
             return NextResponse.json({ error: descreverConflitos(conflitos), livres, conflitos }, { status: 409 });
+        }
+
+        if (body.acao === 'cotarAntecipado') {
+            if (sessao.role === 'professor' || acompanhamento || !ids.length || modalidade !== 'antecipado') {
+                return erro('Selecione os alunos cadastrados para cotar o pagamento antecipado.', 400);
+            }
+            const cotacao = await sql`SELECT * FROM r4_cotar_antecipado(${ids}::int[],${datas}::date[],${duracaoMinutos}::int)
+                ORDER BY mes,nome,aluno`;
+            return NextResponse.json({ cotacao });
+        }
+        const plano = modalidade === 'antecipado' ? validarPlanoAntecipado(body.pagamento_antecipado, ids) : [];
+        if (!plano || modalidade === 'antecipado' && (acompanhamento || !ids.length ||
+            plano.some(item => !datas.some(dia => dia.startsWith(item.mes))))) {
+            return erro('Confira os lançamentos antecipados para os alunos e datas selecionados.', 400);
         }
 
         let alunoId = Number(body?.aluno_id || 0);
@@ -261,7 +276,10 @@ export async function POST(req: NextRequest) {
             sql`SELECT r4_validar_datas_mapa(${professorId},${participantes.map((aluno) => aluno.id).filter(Boolean)}::int[],
                 ${datas}::date[],${horaInicio}::time,${horaFim}::time,${verificarProfessor})`,
             ator(sessao),
-            sql`SELECT set_config('r4.usar_pacote_mapa', ${body.usarPacoteMapa === true ? 'true' : 'false'}, true),
+            ...(modalidade === 'antecipado' ? [sql`SELECT r4_validar_antecipado(
+                ${ids}::int[],${datas}::date[],${duracaoMinutos}::int,${JSON.stringify(plano)}::jsonb)`] : []),
+            sql`SELECT set_config('r4.plano_antecipado', ${JSON.stringify(plano)}, true),
+                set_config('r4.usar_pacote_mapa', ${body.usarPacoteMapa === true ? 'true' : 'false'}, true),
                 set_config('r4.escolha_financeira_mapa', ${modalidade !== undefined ? 'true' : 'false'}, true),
                 set_config('r4.modalidade_pagamento', ${modalidade ?? ''}, true),
                 set_config('r4.aluno_reserva_mapa', ${String(principal)}, true),
@@ -325,6 +343,9 @@ export async function POST(req: NextRequest) {
                 revisarSaldoPacote: true,
             }, { status: 409 });
         }
+        if (error instanceof Error && error.message === 'R4_ANTECIPADO_DIVERGENTE') {
+            return NextResponse.json({ error: 'O saldo ou os valores mudaram. Revise o pagamento antecipado.', revisarSaldoPacote: true }, { status: 409 });
+        }
         const financeiro = erroFinanceiro(error);
         if (financeiro) return financeiro;
         console.error('Erro ao criar agendamento:', error);
@@ -341,6 +362,7 @@ function erroFinanceiro(falha: unknown) {
         R4_CREDITO_INSUFICIENTE: 'Saldo insuficiente. O atendimento pode autorizar a reserva sem cobertura.',
         R4_AULA_FECHADA: 'Esta aula está vinculada a um fechamento mensal. Confira a cobrança antes de alterar.',
         R4_COBERTURA_VINCULADA: 'Esta aula já tem crédito comprometido. Confira a cobertura na Recepção.',
+        R4_AVULSA_PAGA: 'Uma aula avulsa paga mantém a duração e a competência registradas.',
         R4_MODELO_FIXADO: 'Esta aula pré-paga mantém o aluno e o modelo financeiro originais.',
     };
     return mensagens[falha.message] ? erro(mensagens[falha.message], 409) : null;

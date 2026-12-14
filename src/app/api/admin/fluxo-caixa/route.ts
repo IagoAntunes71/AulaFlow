@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
             const alunoId = Number(params.get('aluno'));
             if (!inteiro(alunoId, 1, 2147483647)) return erro('Aluno inválido.', 400);
             const aulas = await aulasCaixa([], alunoId, [], auth.cfg.desmarcadoSemRepasse);
-            return jsonPrivado(aulas.filter(aula => !aula.acompanhamento).map(aula => ({ ...aula, valor: aula.modalidade === 'pacote' ? 0 : aula.valor })));
+            return jsonPrivado(aulas.filter(aula => !aula.acompanhamento).map(aula => ({ ...aula, valor: aula.modalidade === 'pacote' || aula.modalidade === 'avulsa_antecipada' ? 0 : aula.valor })));
         }
         const mes = params.get('mes') ?? '';
         if (!mesValido.test(mes)) return erro('Período inválido.', 400);

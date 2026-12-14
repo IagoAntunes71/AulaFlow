@@ -1,5 +1,10 @@
 'use client';
 
+import ModalPagamentoAntecipadoR4 from './ModalPagamentoAntecipadoR4';
+import type { CotacaoAntecipado, PlanoAntecipado } from '@/lib/pagamento-antecipado-agendamento';
+import { reaisCaixa } from '@/lib/fluxo-caixa';
+import { cotarPacote } from '@/services/pixWalletService';
+import { createPortal } from 'react-dom';
 import { eventoPacotesR4, formatarCreditosAula, MINUTOS_POR_CREDITO_AULA, type SaldoPacoteAluno } from '@/lib/pacotesSaldo';
 import { tonsSaldoPacote } from './SaldoPacoteR4';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -164,7 +169,10 @@ export default function ModalNovoAgendamentoR4({
     const [revisaoBloqueio, setRevisaoBloqueio] = useState<{ urgente: boolean } | null>(null);
     const [grupoAberto, setGrupoAberto] = useState(false);
     const [historicoAberto, setHistoricoAberto] = useState(false);
-    const [modalidadePagamento, setModalidadePagamento] = useState<'prepago_sem_cobertura' | 'pospago_boleto'>();
+    const [modalidadePagamento, setModalidadePagamento] = useState<'antecipado' | 'pospago_boleto'>();
+    const [cotacaoAntecipado, setCotacaoAntecipado] = useState<CotacaoAntecipado[]>();
+    const [planoAntecipado, setPlanoAntecipado] = useState<{ chave: string; itens: PlanoAntecipado[] }>();
+    const [cotandoAntecipado, setCotandoAntecipado] = useState(false);
     const [saldoRecorrenciaInsuficiente, setSaldoRecorrenciaInsuficiente] = useState('');
     const [mesesSemCobertura, setMesesSemCobertura] = useState<{ chave: string; meses: { mes: string; minutos: number }[] }>();
     const [consultaPacote, setConsultaPacote] = useState<{ chave: string; saldos?: SaldoPacoteAluno[] }>();
@@ -269,6 +277,8 @@ export default function ModalNovoAgendamentoR4({
         setRevisaoBloqueio(null);
         setAcompanhamento(false);
         setModalidadePagamento(undefined);
+        setPlanoAntecipado(undefined);
+        setCotacaoAntecipado(undefined);
         setSaldoRecorrenciaInsuficiente('');
         setMesesSemCobertura(undefined);
         setConsultaPacote(undefined);
@@ -376,6 +386,8 @@ export default function ModalNovoAgendamentoR4({
     function selecionarAluno(id: number) {
         setAlunoId(id);
         setModalidadePagamento(undefined);
+        setPlanoAntecipado(undefined);
+        setCotacaoAntecipado(undefined);
         setSaldoRecorrenciaInsuficiente('');
         setMesesSemCobertura(undefined);
         setAlunosAdicionais([]);
@@ -396,14 +408,6 @@ export default function ModalNovoAgendamentoR4({
     const chaveFinanceira = [chavePacote, data, professorId, unidadeId, hora, minuto, totalMinutos, modoRecorrencia, ateRecorrencia, diasRecorrencia.join(','), anoRecorrencia].join(':');
     const grupoSemCobertura = consultaAtual?.saldos?.slice(1).some(saldo =>
         Math.round(saldo.aulasRestantes * MINUTOS_POR_CREDITO_AULA) < totalMinutos);
-    const revisaoSemCobertura = mesesSemCobertura?.chave === chaveFinanceira &&
-        mesesSemCobertura.meses.some(({ mes, minutos }) =>
-            (revisaoDatas?.selecionadas ?? []).filter(dia => dia.startsWith(mes)).length * totalMinutos > minutos);
-    const exigeAutorizacao = !bloqueio && !ehProfessor && !acompanhamento &&
-        (cadastroRapido || semCobertura || grupoSemCobertura || revisaoSemCobertura || saldoRecorrenciaInsuficiente === chaveFinanceira);
-    const financeiroIncompleto = !bloqueio && !ehProfessor && !acompanhamento &&
-        ((chavePacote && !consultaAtual?.saldos) || (exigeAutorizacao && !modalidadePagamento));
-
     const parametrosAula = {
         unidade_id: unidadeId,
         professor_id: professorId,
@@ -426,15 +430,55 @@ export default function ModalNovoAgendamentoR4({
         status: 'agendado',
         acompanhamento,
         usarPacoteMapa: true,
-        modalidade_pagamento: !ehProfessor && !acompanhamento ? (exigeAutorizacao ? modalidadePagamento : 'pacote') : undefined,
+
         recorrencia: {
             modo: modoRecorrencia,
             dias: diasRecorrencia,
             ate: anoRecorrencia ? dataMaxRecorrencia : ateRecorrencia,
         },
     };
-    const chaveAula = JSON.stringify({ ...parametrosAula, modalidade_pagamento: undefined });
+    const chaveAula = JSON.stringify(parametrosAula);
     const revisaoAtual = revisaoDatas?.chave === chaveAula ? revisaoDatas : null;
+    const chavePlano = chaveFinanceira + ':' + (revisaoAtual?.selecionadas.join(',') ?? '');
+    const planoAtual = planoAntecipado?.chave === chavePlano ? planoAntecipado.itens : undefined;
+    const revisaoSemCobertura = mesesSemCobertura?.chave === chaveFinanceira &&
+        mesesSemCobertura.meses.some(({ mes, minutos }) =>
+            (revisaoAtual?.selecionadas ?? []).filter(dia => dia.startsWith(mes)).length * totalMinutos > minutos);
+    const precisaRevisar = modoRecorrencia !== 'unica' && !revisaoAtual;
+    const exigeAutorizacao = !bloqueio && !ehProfessor && !acompanhamento &&
+        (cadastroRapido || (revisaoAtual ? revisaoSemCobertura : semCobertura || grupoSemCobertura) ||
+            saldoRecorrenciaInsuficiente === chaveFinanceira);
+    const financeiroIncompleto = !bloqueio && !ehProfessor && !acompanhamento && !precisaRevisar &&
+        ((chavePacote && !consultaAtual?.saldos) ||
+            (exigeAutorizacao && (!modalidadePagamento || modalidadePagamento === 'antecipado' && !planoAtual)));
+
+    async function cotarAntecipado() {
+        if (cotandoAntecipado || salvando) return;
+        setCotandoAntecipado(true);
+        setErro(null);
+        try {
+            const resposta = await fetch('/api/admin/agendamentos', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...parametrosAula, acao: 'cotarAntecipado',
+                    modalidade_pagamento: 'antecipado', datas_confirmadas: revisaoAtual?.selecionadas }),
+            });
+            const resultado = await resposta.json();
+            if (!resposta.ok) throw new Error(resultado.error || 'Não foi possível cotar o pagamento.');
+            if (!resultado.cotacao.length) {
+                setMesesSemCobertura(undefined);
+                setSaldoRecorrenciaInsuficiente('');
+                setRevisaoPacote(valor => valor + 1);
+                setErro('O saldo foi atualizado. Confira a cobertura antes de continuar.');
+                return;
+            }
+            setCotacaoAntecipado(resultado.cotacao);
+        } catch (falha) {
+            setErro(falha instanceof Error ? falha.message : 'Não foi possível cotar o pagamento.');
+        } finally {
+            setCotandoAntecipado(false);
+        }
+    }
+
     const datasPrevistasRecorrencia = modoRecorrencia !== 'unica' && dataValida
         ? datasRecorrenciaMapa(data, parametrosAula.recorrencia)
         : [];
@@ -469,7 +513,7 @@ export default function ModalNovoAgendamentoR4({
 
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
-        if (envio.current || aguardandoPermissao || financeiroIncompleto) return;
+        if (envio.current || aguardandoPermissao || financeiroIncompleto || cotandoAntecipado) return;
         setErro(null);
 
         if (!professorId) {
@@ -509,6 +553,9 @@ export default function ModalNovoAgendamentoR4({
                 body: JSON.stringify({
                     ...dados,
                     acao: verificar ? 'preverRecorrencia' : undefined,
+                    modalidade_pagamento: !ehProfessor && !acompanhamento
+                        ? (!verificar && exigeAutorizacao ? modalidadePagamento : 'pacote') : undefined,
+                    pagamento_antecipado: !verificar && modalidadePagamento === 'antecipado' ? planoAtual : undefined,
                     datas_confirmadas: revisaoAtual?.selecionadas,
                 }),
             });
@@ -537,6 +584,7 @@ export default function ModalNovoAgendamentoR4({
             if (!res.ok) {
                 if (json.revisarSaldoPacote) {
                     setSaldoRecorrenciaInsuficiente(chaveFinanceira);
+                    setPlanoAntecipado(undefined);
                     setRevisaoPacote(valor => valor + 1);
                 }
                 setErro(json.error || 'Erro ao agendar aula.');
@@ -599,7 +647,7 @@ export default function ModalNovoAgendamentoR4({
                     disabled={salvando} whileTap={interacao}><X size={18} aria-hidden="true" /></motion.button>
             </header>
 
-            <fieldset className={css.campos} disabled={salvando || aguardandoPermissao} aria-busy={salvando || aguardandoPermissao}>
+            <fieldset className={css.campos} disabled={salvando || aguardandoPermissao || cotandoAntecipado} aria-busy={salvando || aguardandoPermissao || cotandoAntecipado}>
                 {aguardandoPermissao ? <p className={css.aviso} role="status">Verificando permissões da agenda…</p>
                 : revisaoBloqueio ? <section className={css.bloco} aria-label="Confirmar bloqueio">
                     {revisaoBloqueio.urgente && <strong>O início escolhido está a menos de 24 horas.</strong>}
@@ -1016,19 +1064,38 @@ export default function ModalNovoAgendamentoR4({
                         {grupoSemCobertura && <p className="text-xs">Há alunos do grupo sem saldo suficiente.</p>}
                         {(revisaoSemCobertura || saldoRecorrenciaInsuficiente === chaveFinanceira) &&
                             <p className="text-xs">Há ocorrências sem cobertura suficiente nas datas selecionadas.</p>}
-                        {([
-                            ['prepago_sem_cobertura', 'Autorizar reserva sem cobertura (Pré-pago)', 'Para aulas pagas antecipadamente aguardando compra/renovação de pacote.'],
-                            ['pospago_boleto', 'Autorizar agendamento pós-pago (Boleto)', 'Será cobrado no mês posterior via boleto bancário.'],
-                        ] as const).map(([valor, titulo, descricao]) => (
-                            <motion.label key={valor} whileTap={interacao}
+                        {!precisaRevisar && <>
+                            {!cadastroRapido && <motion.button type="button" whileTap={interacao}
+                                disabled={cotandoAntecipado || salvando}
+                                onClick={() => void cotarAntecipado()}
+                                className={'rounded-xl border p-3 text-left text-sm motion-safe:transition-colors hover:border-sky-500 ' +
+                                    (modalidadePagamento === 'antecipado' && planoAtual ? 'border-sky-500 bg-sky-500/10' : 'border-slate-400/40')}>
+                                <strong className="block">
+                                    {cotandoAntecipado ? 'Calculando pagamento…' : modalidadePagamento === 'antecipado' && planoAtual
+                                        ? 'Editar pagamento antecipado' : 'Registrar pagamento antecipado'}
+                                </strong>
+                                <span className="text-xs">{modalidadePagamento === 'antecipado' && planoAtual
+                                    ? reaisCaixa(planoAtual.reduce((total, item) => total +
+                                        (item.tipo === 'pacote' ? cotarPacote(item.aulas, item.base).total : item.avulso), 0))
+                                    : 'Pacote de aulas ou aula avulsa antecipada.'}</span>
+                            </motion.button>}
+                            {cadastroRapido && <p className="text-xs">Para lançar um antecipado, selecione um aluno cadastrado com responsável vinculado.</p>}
+                            <motion.label whileTap={interacao}
                                 className={'flex cursor-pointer items-start gap-3 rounded-xl border p-3 motion-safe:transition-colors ' +
-                                    (modalidadePagamento === valor ? 'border-sky-500 bg-sky-500/10' : 'border-slate-400/40 hover:border-sky-500/70')}>
-                                <input type="radio" name="modalidade_pagamento" value={valor}
-                                    className="mt-1 accent-sky-600" checked={modalidadePagamento === valor}
-                                    onChange={() => setModalidadePagamento(valor)} />
-                                <span><strong className="block text-sm">{titulo}</strong><span className="text-xs">{descricao}</span></span>
+                                    (modalidadePagamento === 'pospago_boleto' ? 'border-sky-500 bg-sky-500/10' : 'border-slate-400/40 hover:border-sky-500')}>
+                                <input type="radio" name="modalidade_pagamento" value="pospago_boleto"
+                                    className="mt-1 accent-sky-600" checked={modalidadePagamento === 'pospago_boleto'}
+                                    onChange={() => setModalidadePagamento('pospago_boleto')} />
+                                <span><strong className="block text-sm">Autorizar agendamento pós-pago (Boleto)</strong>
+                                    <span className="text-xs">Será cobrado no mês posterior via boleto bancário.</span></span>
                             </motion.label>
-                        ))}
+                        </>}
+                        {cotacaoAntecipado && createPortal(<ModalPagamentoAntecipadoR4 cotacao={cotacaoAntecipado} escuro={escuro}
+                            inicial={planoAtual} onFechar={() => setCotacaoAntecipado(undefined)} onConfirmar={itens => {
+                                setPlanoAntecipado({ chave: chavePlano, itens });
+                                setModalidadePagamento('antecipado');
+                                setCotacaoAntecipado(undefined);
+                            }} />, document.body)}
                     </motion.fieldset>}
 
                     <AnimatePresence initial={false}>
@@ -1244,7 +1311,7 @@ export default function ModalNovoAgendamentoR4({
                     <button type="button" className={css.modo} disabled={salvando} onClick={() => { setRevisaoBloqueio(null); setErro(null); }}>Voltar</button>
                 </> : <>
                     <motion.button type="submit" className={css.primario} whileTap={interacao}
-                        disabled={salvando || aguardandoPermissao || Boolean(financeiroIncompleto) || (!bloqueio && revisaoAtual?.selecionadas.length === 0)}>
+                        disabled={salvando || cotandoAntecipado || aguardandoPermissao || Boolean(financeiroIncompleto) || (!bloqueio && revisaoAtual?.selecionadas.length === 0)}>
                         {salvando ? 'Salvando…' : bloqueio ? 'Salvar bloqueio' : modoRecorrencia === 'unica'
                             ? 'Criar atendimento' : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
                     </motion.button>
