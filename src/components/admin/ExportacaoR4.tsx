@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowRight, Download, FileSpreadsheet, X } from 'lucide-react';
+import { Download, FileSpreadsheet, X } from 'lucide-react';
 import { ARQUIVOS_R4 } from '@/lib/exportacao-r4';
 
 type Arquivo = keyof typeof ARQUIVOS_R4;
@@ -36,11 +36,10 @@ export default function ExportacaoR4({ className }: { className: string }) {
     }
 
     return <>
-        <button type="button" className={className + ' text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40 active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0'}
+        <button type="button" className={className}
             onClick={() => { setErro(''); dialogo.current?.showModal(); }}>
-            <span className="flex items-center justify-between gap-2"><FileSpreadsheet size={17} /><ArrowRight size={15} /></span>
-            <strong>Exportação e auditoria</strong>
-            <small>Baixar dados da Agenda em CSV</small>
+            <FileSpreadsheet size={17} aria-hidden="true" />
+            Baixar dados da Agenda em CSV
         </button>
         <dialog ref={dialogo} aria-labelledby="r4-exportacao-titulo"
             className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-lg overflow-auto rounded-2xl border border-[var(--r4-borda)] bg-[var(--r4-painel)] text-[var(--r4-leitura)] shadow-2xl backdrop:bg-slate-950/65 transition-all duration-150 ease-out open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0 motion-reduce:transition-none">
@@ -61,8 +60,8 @@ export default function ExportacaoR4({ className }: { className: string }) {
             </div>
             <footer className="flex justify-end border-t border-[var(--r4-borda)] p-4">
                 <button type="button" className={botao + ' r4-acao hover:brightness-110 hover:shadow-md disabled:opacity-50'}
-                    disabled={baixando} onClick={baixar}>
-                    <Download size={16} /> {baixando ? 'Baixando…' : 'Baixar CSV'}
+                    disabled={baixando} aria-busy={baixando} onClick={baixar}>
+                    <Download size={16} className={baixando ? "motion-safe:animate-pulse" : undefined} aria-hidden="true" /> {baixando ? 'Baixando…' : 'Baixar CSV'}
                 </button>
             </footer>
         </dialog>

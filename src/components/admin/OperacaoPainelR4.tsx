@@ -11,8 +11,9 @@ import MetaFeedbackR4 from './MetaFeedbackR4';
 import DetalhesFeedbackR4 from './MetaFeedbackDashboardR4';
 import feedbackCss from './MetaFeedbackDashboardR4.module.css';
 import Link from 'next/link';
+import ConfiguracoesAdminR4 from './ConfiguracoesAdminR4';
 import { ArrowUpRight } from 'lucide-react';
-import { CORES_STATUS_R4, OPERACAO_PADRAO, PERMISSOES_R4, podeOperacao, type OperacaoR4, type PermissaoR4, type PerfilOperacao } from '@/lib/operacao-r4';
+import { CORES_STATUS_R4, OPERACAO_PADRAO, podeOperacao, type OperacaoR4, type PerfilOperacao } from '@/lib/operacao-r4';
 import { LISTA_STATUS_AULA_R4, obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { formatarDataBR, type UnidadeAdmin } from './types';
@@ -45,15 +46,13 @@ function Secao({ id, titulo, children }: { id: string; titulo: string; children:
     </section>;
 }
 
-function Opcao({ texto, valor, mudar }: { texto: string; valor: boolean; mudar: (v: boolean) => void }) {
-    return <label className="flex items-center gap-2 py-2 text-sm">
-        <input type="checkbox" checked={valor} onChange={(e) => mudar(e.target.checked)} />{texto}
-    </label>;
+export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePortal?: boolean }) {
+    const operacao = useOperacaoR4();
+    return somentePortal ? <ConfiguracoesPortalR4 {...operacao} /> : <ConfiguracoesAdminR4 {...operacao} />;
 }
 
-export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePortal?: boolean }) {
+function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<typeof useOperacaoR4>) {
     const reduzir = useReducedMotion();
-    const { cfg, setCfg, carregado, erro } = useOperacaoR4();
     const [aviso, setAviso] = useState('');
     const [salvando, setSalvando] = useState(false);
     function alterar<K extends keyof OperacaoR4>(chave: K, valor: OperacaoR4[K]) {
@@ -64,7 +63,7 @@ export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePort
         setSalvando(true);
         try {
             const res = await fetch('/api/admin/operacao', { method: 'PUT',
-                headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cfg, escopo: somentePortal ? 'portal' : 'agenda' }) });
+                headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cfg, escopo: 'portal' }) });
             const dados = await res.json();
             if (!res.ok) throw new Error(dados.error);
             setCfg(dados.cfg);
@@ -74,65 +73,7 @@ export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePort
     }
     if (!carregado) return <p role="status">{erro || 'Carregando configurações…'}</p>;
     return <form onSubmit={salvar} className="flex flex-col gap-4">
-        {!somentePortal && <>
-        <Secao id="mapa" titulo="Mapa e agendamento">
-            <div className="flex gap-3 flex-wrap">
-                {(['primeiraHora', 'ultimaHora'] as const).map((chave) => <label key={chave} className="grid gap-1 text-sm">
-                    {chave === 'primeiraHora' ? 'Primeiro horário' : 'Último horário'}
-                    <select className={campo} value={cfg[chave]} onChange={(e) => alterar(chave, Number(e.target.value))}>
-                        {Array.from({ length: 24 }, (_, hora) => <option key={hora} value={hora}>{hora}:00</option>)}
-                    </select>
-                </label>)}
-                <label className="grid gap-1 text-sm">Intervalo da grade
-                    <select className={campo} value={cfg.intervalo} onChange={(e) => alterar('intervalo', Number(e.target.value))}>
-                        {[10, 15, 20, 30, 60].map((i) => <option key={i} value={i}>{i} minutos</option>)}
-                    </select>
-                </label>
-            </div>
-            <Opcao texto="Permitir agendar acompanhamento (sem cobrança da família)" valor={cfg.acompanhamento} mudar={(v) => alterar('acompanhamento', v)} />
-            <Opcao texto="Bloquear agendamento retroativo para atendentes e professores" valor={cfg.bloquearRetroativo} mudar={(v) => alterar('bloquearRetroativo', v)} />
-            <Opcao texto="Unidade é um campo obrigatório" valor={cfg.unidadeObrigatoria} mudar={(v) => alterar('unidadeObrigatoria', v)} />
-        </Secao>
-        <Secao id="status" titulo="Status de agendamento">
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {LISTA_STATUS_AULA_R4.map(({ valor, rotulo }) => {
-                    const atual = cfg.status[valor];
-                    const mudar = (patch: Partial<typeof atual>) => alterar('status', { ...cfg.status, [valor]: { ...atual, ...patch } });
-                    return <div key={valor} className="r4-painel-secundario rounded-lg border px-3 py-1 flex gap-2 justify-between items-center text-sm">
-                        <label className="inline-flex gap-2 items-center"><input type="checkbox" checked={atual.ativo}
-                            disabled={valor === 'realizado'} onChange={(e) => mudar({ ativo: e.target.checked })} />{rotulo}</label>
-                        <input type="color" aria-label={`Cor de ${rotulo}`} value={atual.cor || CORES_STATUS_R4[valor]} onChange={(e) => mudar({ cor: e.target.value })} />
-                        {atual.cor && <button type="button" className="underline text-xs" onClick={() => mudar({ cor: null })}>Padrão</button>}
-                    </div>;
-                })}
-            </div>
-        </Secao>
-        <Secao id="permissoes" titulo="Permissões">
-            <div className="grid gap-4 sm:grid-cols-2">
-                {(['atendimento', 'professor'] as const).map((perfil) => <fieldset key={perfil} className="r4-painel-secundario rounded-lg border p-3">
-                    <legend className="font-bold px-1">{perfil === 'atendimento' ? 'Atendentes' : 'Professores'}</legend>
-                    {(Object.entries(PERMISSOES_R4) as [PermissaoR4, string][]).filter(([chave]) =>
-                        perfil === 'professor' || chave !== 'feedbackRealiza').map(([chave, descricao]) =>
-                        <Opcao key={chave} texto={descricao} valor={cfg.permissoes[perfil][chave]}
-                            mudar={(v) => alterar('permissoes', { ...cfg.permissoes, [perfil]: { ...cfg.permissoes[perfil], [chave]: v } })} />)}
-                </fieldset>)}
-            </div>
-        </Secao>
-        <Secao id="controle" titulo="Controle dos Alunos">
-            <Opcao texto="Exigir plano de trabalho antes de cadastrar orientações" valor={cfg.exigirPlano} mudar={(v) => alterar('exigirPlano', v)} />
-            <Opcao texto="Exibir início e fim da aula no histórico do aluno" valor={cfg.exibirHorario} mudar={(v) => alterar('exibirHorario', v)} />
-            <label className="grid gap-1 text-sm max-w-sm">Prazo para registrar feedback (dias)
-                <input className={campo} type="number" min={0} max={3650} placeholder="Sem limite" value={cfg.prazoFeedback ?? ''}
-                    onChange={(e) => alterar('prazoFeedback', e.target.value === '' ? null : Number(e.target.value))} />
-            </label>
-        </Secao>
-        <Secao id="financeiro" titulo="Dados financeiros e recepção">
-            <Opcao texto="Exibir o repasse mensal para cada professor" valor={cfg.exibirRepasses} mudar={(v) => alterar('exibirRepasses', v)} />
-            <Opcao texto="Desmarcado com cobrança não gera repasse ao professor" valor={cfg.desmarcadoSemRepasse} mudar={(v) => alterar('desmarcadoSemRepasse', v)} />
-            <Opcao texto="Permitir que atendentes cadastrem alunos" valor={cfg.recepcaoCadastra} mudar={(v) => alterar('recepcaoCadastra', v)} />
-        </Secao>
-        </>}
-        {somentePortal ? <Secao id="automacao" titulo="Central de automação">
+        <Secao id="automacao" titulo="Central de automação">
             <div className="grid gap-4">
                 <label className="r4-painel-secundario flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
                     <span className="grid gap-1">
@@ -161,7 +102,7 @@ export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePort
                         type="submit" disabled={salvando}>{salvando ? 'Salvando.' : 'Salvar configurações'}</motion.button>
                 </div>
             </div>
-        </Secao> : <button className={acao + " order-last self-start"} type="submit" disabled={salvando}>{salvando ? 'Salvando.' : 'Salvar configurações'}</button>}
+        </Secao>
         {aviso && <p role="status">{aviso}</p>}
     </form>;
 }

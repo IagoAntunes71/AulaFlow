@@ -20,7 +20,6 @@ import type { SessaoAdmin } from '@/lib/admin-auth';
 import { enderecoAdmin, MODULOS_GESTAO, MODULOS_PORTAL, podeAcessarModulo } from '@/lib/admin-navegacao';
 import { BarraLayoutR4, LayoutR4Context, useEditorLayoutR4 } from './EditorLayoutR4';
 import { CardsLayoutR4, TextosLivresR4, TextoLayoutR4 } from './ConteudoLayoutR4';
-import ExportacaoR4 from './ExportacaoR4';
 import InicioAdminR4, { type ResumoSemana } from './InicioAdminR4';
 import {
     Building2,
@@ -1209,10 +1208,7 @@ export default function PainelAdmin({
                         </div>
                     </section>}
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
-                    {aba === 'configuracoes' && admin && <div className="space-y-4">
-                        <ExportacaoR4 className={clsCard + ' grid w-full max-w-sm gap-1 rounded-xl border p-4'} />
-                        <ConfiguracoesOperacaoR4 />
-                    </div>}
+                    {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
