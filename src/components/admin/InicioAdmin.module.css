@@ -56,6 +56,14 @@
 .card .icones { color: var(--teal); margin-bottom: 5px; }
 .card strong { color: var(--teal); font-size: 13px; font-weight: 750; }
 .card small { font-size: 11px; line-height: 1.35; }
+.grade[data-r4-layout-grid='atalhos'] .card {
+    align-content: center;
+    min-height: 96px;
+}
+.grade[data-r4-layout-grid='atalhos'] .card small {
+    color: var(--r4-leitura);
+    font-weight: 650;
+}
 .card[data-r4-layout-editando]:hover { transform: none; }
 .inicio a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 @media (max-width: 1170px) and (min-width: 1024px), (max-width: 750px) { .visao { grid-template-columns: 1fr; } }

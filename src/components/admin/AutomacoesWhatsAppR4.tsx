@@ -5,7 +5,8 @@ import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import AvisosCoordenacaoR4 from '../AvisosCoordenacaoR4';
 import { ConfiguracoesOperacaoR4 } from './OperacaoPainelR4';
-import { ArrowLeft, ArrowUpRight, Bell, FileText, MessageSquare, X, Zap } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, FileText, MessageSquare, X, Zap } from 'lucide-react';
+import inicioCss from './InicioAdmin.module.css';
 import {
     EVENTOS_WHATSAPP, TITULOS_MODELO, VARIAVEIS_MODELO, renderizarModelo, validarModelo,
     type EventoWhatsApp, type ModeloWhatsApp,
@@ -89,11 +90,11 @@ export default function AutomacoesWhatsAppR4({ className, escuro }: { className:
     }
 
     return <>
-        <button type="button" className={className + ' text-left transition-all duration-200 active:scale-[0.98] hover:-translate-y-0.5 hover:shadow-md hover:border-sky-500/40' + foco}
+        <button type="button" className={className + ' text-left'} aria-haspopup="dialog"
             onClick={() => { setEvento(null); setAviso(''); dialogo.current?.showModal(); setAberto(true); void carregar(); }}>
-            <span className="flex w-full items-center justify-between"><Zap size={20} /><ArrowUpRight size={16} /></span>
+            <span className={inicioCss.icones} aria-hidden="true"><Zap size={16} /><ArrowRight size={15} /></span>
             <strong>Automações</strong>
-            <small>Mensagens de confirmação, lembrete e evolução</small>
+            <small>Mensagens de Automações</small>
         </button>
         <motion.dialog ref={dialogo} onClose={() => setAberto(false)} initial={false}
             animate={aberto && !reduzir ? { opacity: 1, scale: 1, y: 0 } : { opacity: reduzir ? 1 : 0, scale: reduzir ? 1 : 0.95, y: reduzir ? 0 : 8 }}
