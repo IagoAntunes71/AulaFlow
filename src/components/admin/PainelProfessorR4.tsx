@@ -21,6 +21,12 @@ import css from './PainelProfessorR4.module.css';
 const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const mesExtenso = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const real = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const estadosCancelados = new Set(['cancelado', 'cancelada', 'cancelled']);
+
+function estadoNaAgenda(status: AgendamentoAdmin['status']) {
+    const normalizado = status?.trim().toLowerCase() ?? '';
+    return estadosCancelados.has(normalizado) ? 'cancelado' : obterMetaStatusR4(normalizado).valor;
+}
 
 const abas = [
     { id: 'inicio', rotulo: 'Início', Icone: Home },
@@ -100,10 +106,14 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const dataMes = new Date(inicioMes + 'T12:00:00Z');
     const inicioGrade = adicionarDiasISO(inicioMes, -((dataMes.getUTCDay() + 6) % 7));
     const aulasPorDia = new Map<string, AgendamentoAdmin[]>();
+    const totaisPorDia = new Map<string, number>();
     for (const aula of aulas) {
         const grupo = aulasPorDia.get(aula.data) ?? [];
         grupo.push(aula);
         aulasPorDia.set(aula.data, grupo);
+        if (estadoNaAgenda(aula.status) !== 'cancelado') {
+            totaisPorDia.set(aula.data, (totaisPorDia.get(aula.data) ?? 0) + 1);
+        }
     }
     const dataAtiva = dia.startsWith(mes) ? dia : inicioMes;
     const inicioSemana = adicionarDiasISO(dataAtiva, -((new Date(dataAtiva + 'T12:00:00Z').getUTCDay() + 6) % 7));
@@ -126,7 +136,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
     const textoSecundarioValores = escuro ? 'text-slate-300' : 'text-slate-600';
     const tomApurado = escuro ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200' : 'border-emerald-200 bg-emerald-50/85 text-emerald-800';
     const tomPrevisto = escuro ? 'border-sky-400/25 bg-sky-400/10 text-[#38BDF8]' : 'border-sky-200 bg-sky-50/85 text-sky-800';
-    const estados = [...new Set(aulas.map((aula) => obterMetaStatusR4(aula.status).valor))];
+    const estados = [...new Set(aulas.map((aula) => estadoNaAgenda(aula.status)))];
     const nomeCurto = perfil.nome.trim().split(/\s+/)[0];
     const corStatus = (estado: (typeof estados)[number]) =>
         estado === 'realizado' ? '#65a30d' : operacao.status[estado]?.cor || CORES_STATUS_R4[estado];
@@ -256,7 +266,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                             {diasSemana.map((rotulo, indice) => {
                                 const data = adicionarDiasISO(inicioSemana, indice);
                                 const ativa = data === dataAtiva;
-                                const quantidade = aulasPorDia.get(data)?.length ?? 0;
+                                const quantidade = totaisPorDia.get(data) ?? 0;
                                 const bloqueado = diasBloqueados.has(data);
                                 const disponivel = !carregando && !erro && data.startsWith(mes);
                                 const texto = disponivel ? `${quantidade} ${quantidade === 1 ? 'aula' : 'aulas'}` : '—';
@@ -266,7 +276,7 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                                     onClick={() => data.startsWith(mes) ? setDia(data) : mudarMes(data.slice(0, 7), data)}>
                                     {ativa && <motion.span layoutId={reduzido ? undefined : 'dia-ativo-professor'} className={css.diaAtivoInicio} transition={transicaoInicio} />}
                                     <span>{rotulo}</span><strong>{Number(data.slice(-2))}</strong>
-                                    <small>{texto}</small>
+                                    <small aria-hidden="true">{disponivel && quantidade === 0 ? null : texto}</small>
                                 </motion.button>;
                             })}
                         </div>
@@ -291,12 +301,14 @@ export default function PainelProfessorR4({ perfil, mes, onMes, aulas, bloqueios
                                         const data = adicionarDiasISO(inicioGrade, indice);
                                         const dentro = data.startsWith(mes);
                                         const marcacoes = aulasPorDia.get(data) ?? [];
-                                        const cores = [...new Set(marcacoes.map((aula) => obterMetaStatusR4(aula.status).valor))];
+                                        const cores = [...new Set(marcacoes.map((aula) => estadoNaAgenda(aula.status)))];
+                                        const total = totaisPorDia.get(data) ?? 0;
+                                        const textoTotal = `${total} ${total === 1 ? 'aula' : 'aulas'}`;
                                         return <motion.button whileTap={toqueInicio} type="button" key={data} className={css.celula} data-fora={!dentro} aria-current={data === hoje ? 'date' : undefined}
-                                            aria-pressed={data === dataAtiva} aria-label={`${formatarDataBR(data)}${dentro && !carregando && !erro ? ', ' + marcacoes.length + ' aulas' : ''}${diasBloqueados.has(data) ? ', com bloqueio' : ''}`}
+                                            aria-pressed={data === dataAtiva} aria-label={`${formatarDataBR(data)}${dentro && !carregando && !erro ? ', ' + textoTotal : ''}${diasBloqueados.has(data) ? ', com bloqueio' : ''}`}
                                             onClick={() => dentro ? setDia(data) : mudarMes(data.slice(0, 7), data)}>
-                                            <span>{Number(data.slice(-2))}</span>
-                                            {marcacoes.length > 0 && <small aria-hidden="true">{marcacoes.length}</small>}
+                                            <span className={css.numeroDia}>{Number(data.slice(-2))}</span>
+                                            {total > 0 && <small className={css.totalAulas} aria-hidden="true">{textoTotal}</small>}
                                             <span className={css.marcas} aria-hidden="true">
                                                 {cores.map((estado) => <i key={estado} style={{ backgroundColor: corStatus(estado) }} />)}
                                                 {diasBloqueados.has(data) && <i className="bg-amber-500" />}
