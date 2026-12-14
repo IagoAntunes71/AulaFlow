@@ -1,6 +1,6 @@
 'use client';
 
-import { eventoPacotesR4, type SaldoPacoteAluno } from '@/lib/pacotesSaldo';
+import { eventoPacotesR4, formatarCreditosAula, MINUTOS_POR_CREDITO_AULA, type SaldoPacoteAluno } from '@/lib/pacotesSaldo';
 import { tonsSaldoPacote } from './SaldoPacoteR4';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { gravarBloqueioR4, revisarHorarioBloqueio } from './ModalBloqueioR4';
@@ -380,7 +380,10 @@ export default function ModalNovoAgendamentoR4({
     const dataMaxRecorrencia = dataValida ? adicionarDiasISO(data, 364) : '';
     const consultaAtual = chavePacote && consultaPacote?.chave === chavePacote ? consultaPacote : undefined;
     const saldoPacote = consultaAtual?.saldo;
-    const semCobertura = saldoPacote?.statusSaldo === 'esgotado'
+    const minutosRestantes = Math.round((saldoPacote?.aulasRestantes ?? 0) * MINUTOS_POR_CREDITO_AULA);
+    const saldoParcial = minutosRestantes > 0 && minutosRestantes < totalMinutos;
+    const chaveAutorizacao = chavePacote + ':' + totalMinutos + ':' + minutosRestantes;
+    const semCobertura = saldoParcial || saldoPacote?.statusSaldo === 'esgotado'
         || (saldoPacote?.statusSaldo === 'sem_pacote' && saldoPacote.modeloCobranca === 'pre_pago');
 
     const parametrosAula = {
@@ -405,7 +408,7 @@ export default function ModalNovoAgendamentoR4({
         status: 'agendado',
         acompanhamento,
         usarPacoteMapa: true,
-        reservaSemCobertura: !ehProfessor && !acompanhamento && semCobertura && reservaSemCobertura === chavePacote,
+        reservaSemCobertura: !ehProfessor && !acompanhamento && semCobertura && reservaSemCobertura === chaveAutorizacao,
         recorrencia: {
             modo: modoRecorrencia,
             dias: diasRecorrencia,
@@ -955,21 +958,25 @@ export default function ModalNovoAgendamentoR4({
                     </section>
 
                     {alunoPrincipal && chavePacote && !acompanhamento && <motion.div
-                        key={chavePacote + ':' + (saldoPacote?.statusSaldo ?? (consultaAtual ? 'erro' : 'consulta'))}
+                        key={chavePacote + ':' + (saldoParcial ? 'parcial' : saldoPacote?.statusSaldo ?? (consultaAtual ? 'erro' : 'consulta'))}
                         initial={reduzirRecepcao ? false : { opacity: 0, y: 3 }}
                         animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzirRecepcao ? 0 : 0.16 }}
                         aria-live="polite">
                         {!saldoPacote ? <p className={'rounded-xl border px-3.5 py-2 text-xs ' + tonsSaldoPacote.sem_pacote}>
                             {consultaAtual ? 'Saldo do pacote indisponível.' : 'Consultando saldo do pacote…'}
-                        </p> : semCobertura ? <div className={'grid gap-2 rounded-xl border px-3.5 py-2.5 ' + tonsSaldoPacote.esgotado}>
+                        </p> : semCobertura ? <div className={'grid gap-2 rounded-xl border px-3.5 py-2.5 ' + (saldoParcial ? tonsSaldoPacote.acabando : tonsSaldoPacote.esgotado)}>
                             <p className="flex items-center gap-2 text-xs font-semibold">
                                 <AlertCircle size={16} className="shrink-0" aria-hidden="true" />
-                                {saldoPacote.totalPacote > 0 ? 'Pacote esgotado (0/' + saldoPacote.totalPacote + ' aulas restantes)' : 'Aluno pré-pago sem pacote ativo'}
+                                {saldoParcial
+                                    ? 'Saldo parcial: resta ' + formatarCreditosAula(saldoPacote.aulasRestantes) + ' aula (' + minutosRestantes + ' min) no pacote'
+                                    : saldoPacote.totalPacote > 0 ? 'Pacote esgotado (0/' + saldoPacote.totalPacote + ' aulas restantes)' : 'Aluno pré-pago sem pacote ativo'}
                             </p>
                             {!ehProfessor && <label className={css.check}>
-                                <input type="checkbox" checked={reservaSemCobertura === chavePacote}
-                                    onChange={e => setReservaSemCobertura(e.target.checked ? chavePacote : '')} />
-                                Autorizar reserva sem cobertura se a aula for pré-paga
+                                <input type="checkbox" checked={reservaSemCobertura === chaveAutorizacao}
+                                    onChange={e => setReservaSemCobertura(e.target.checked ? chaveAutorizacao : '')} />
+                                {saldoParcial
+                                    ? 'Autorizar reserva sem cobertura para o restante (' + formatarCreditosAula((totalMinutos - minutosRestantes) / MINUTOS_POR_CREDITO_AULA) + ' aula)'
+                                    : 'Autorizar reserva sem cobertura se a aula for pré-paga'}
                             </label>}
                         </div> : saldoPacote.statusSaldo === 'sem_pacote' ? <p className={'rounded-xl border px-3.5 py-2 text-xs ' + tonsSaldoPacote.sem_pacote}>
                             Sem pacote ativo · Cobrança avulsa / fechamento mensal
@@ -977,11 +984,11 @@ export default function ModalNovoAgendamentoR4({
                             <div className="flex min-w-0 items-center gap-2">
                                 <PackageCheck size={18} className="shrink-0" aria-hidden="true" />
                                 <div><p className="text-sm font-bold">Pacote {saldoPacote.totalPacote} {saldoPacote.totalPacote === 1 ? 'Aula' : 'Aulas'}</p>
-                                    <p className="text-xs tabular-nums">{saldoPacote.aulasRealizadas} realizadas · {saldoPacote.aulasAgendadas} agendadas na grade</p>
+                                    <p className="text-xs tabular-nums">{formatarCreditosAula(saldoPacote.aulasRealizadas)} realizadas · {formatarCreditosAula(saldoPacote.aulasAgendadas)} agendadas na grade</p>
                                 </div>
                             </div>
                             <span className="rounded-lg border border-current/20 px-2.5 py-1 text-xs font-bold tabular-nums">
-                                {saldoPacote.aulasRestantes}/{saldoPacote.totalPacote} restantes
+                                {formatarCreditosAula(saldoPacote.aulasRestantes)}/{saldoPacote.totalPacote} restantes
                             </span>
                         </div>}
                     </motion.div>}
