@@ -199,6 +199,12 @@
     transition: border-color 150ms ease;
 }
 .campo:focus { border-color: var(--novo-acento); }
+.dialogo .selectRecorrencia:is(:focus, :focus-visible, :active) {
+    outline: none;
+    outline-offset: 0;
+    box-shadow: none;
+    border-color: var(--novo-borda);
+}
 .bloco, .gaveta {
     display: grid;
     min-width: 0;

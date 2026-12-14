@@ -1,5 +1,5 @@
 'use client';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { gravarBloqueioR4, revisarHorarioBloqueio } from './ModalBloqueioR4';
 import css from './ModalNovoAgendamentoR4.module.css';
 import { useOperacaoR4 } from './OperacaoPainelR4';
@@ -7,11 +7,10 @@ import { SERIES_ESCOLARES } from '@/lib/cliente-helpers';
 import { podeOperacao } from '@/lib/operacao-r4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
-
 import { adicionarDiasISO, obterAgoraBahia } from '@/lib/horarios-reforco';
-import type { RecorrenciaMapa, ConflitoMapa } from '@/lib/recorrencia-mapa';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Ban, BookOpen, Building2, CalendarPlus, Check, ChevronDown, Plus, UserRound, UsersRound, X } from 'lucide-react';
+import { datasRecorrenciaMapa, type RecorrenciaMapa, type ConflitoMapa } from '@/lib/recorrencia-mapa';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, Ban, BookOpen, Building2, CalendarPlus, Check, ChevronDown, Clock, Plus, UserRound, UsersRound, X } from 'lucide-react';
 import { RoleSistema } from '@/lib/admin-auth';
 import { materiasBase } from '@/lib/materia-aula';
 import {
@@ -29,6 +28,54 @@ const MINUTOS_PASSO = ['00', '10', '20', '30', '40', '50'];
 
 const HORAS_BLOQUEIO = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
 const MINUTOS_BLOQUEIO = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+const DIAS_SEMANA_CURTOS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const;
+
+function removerAcentos(texto: string): string {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function compararAlunosPorNome(a: AlunoAdmin, b: AlunoAdmin): number {
+    const nomeA = (a.nome_aluno ?? '').trim();
+    const nomeB = (b.nome_aluno ?? '').trim();
+    const baseA = removerAcentos(nomeA);
+    const baseB = removerAcentos(nomeB);
+    const iniciaComLetraA = /^[a-zA-Z]/.test(baseA);
+    const iniciaComLetraB = /^[a-zA-Z]/.test(baseB);
+
+    if (iniciaComLetraA !== iniciaComLetraB) {
+        return iniciaComLetraA ? -1 : 1;
+    }
+
+    if (iniciaComLetraA) {
+        const comparacao = nomeA.localeCompare(nomeB, 'pt-BR', { sensitivity: 'base' });
+        return comparacao !== 0 ? comparacao : a.id - b.id;
+    }
+
+    const limpoA = nomeA.replace(/^#+\s*/, '').trim();
+    const limpoB = nomeB.replace(/^#+\s*/, '').trim();
+    const comparacaoSimbolo = limpoA.localeCompare(limpoB, 'pt-BR', { sensitivity: 'base' });
+    if (comparacaoSimbolo !== 0) return comparacaoSimbolo;
+
+    const comparacaoOriginal = nomeA.localeCompare(nomeB, 'pt-BR', { sensitivity: 'base' });
+    return comparacaoOriginal !== 0 ? comparacaoOriginal : a.id - b.id;
+}
+
+function formatarDiaSemanaCurto(dataISO: string): string {
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(dataISO)) return '';
+    const bruto = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' })
+        .format(new Date(dataISO + 'T12:00:00Z'))
+        .replace(/\.$/, '');
+    return bruto ? bruto.charAt(0).toUpperCase() + bruto.slice(1) : '';
+}
+
+function calcularHorarioFim(hora: string, minuto: string, duracaoMinutos: number): string {
+    const inicioTotal = Number(hora) * 60 + Number(minuto);
+    if (!Number.isFinite(inicioTotal)) return '';
+    const fimTotal = (inicioTotal + duracaoMinutos) % (24 * 60);
+    const hFim = String(Math.floor(fimTotal / 60)).padStart(2, '0');
+    const mFim = String(fimTotal % 60).padStart(2, '0');
+    return `${hFim}:${mFim}`;
+}
 
 function Linha({ icone, tom, children }: { icone: ReactNode; tom: 'azul' | 'indigo' | 'ambar' | 'verde'; children: ReactNode }) {
     return <div className={css.linha}><span className={css.iconeCampo} data-tom={tom} aria-hidden="true">{icone}</span>{children}</div>;
@@ -119,7 +166,12 @@ export default function ModalNovoAgendamentoR4({
     const [diasRecorrencia, setDiasRecorrencia] = useState<number[]>([]);
     const [ateRecorrencia, setAteRecorrencia] = useState('');
     const [anoRecorrencia, setAnoRecorrencia] = useState(false);
-    const [revisaoDatas, setRevisaoDatas] = useState<{ chave: string; livres: string[]; conflitos: ConflitoMapa[] } | null>(null);
+    const [revisaoDatas, setRevisaoDatas] = useState<{
+        chave: string;
+        livres: string[];
+        selecionadas: string[];
+        conflitos: ConflitoMapa[];
+    } | null>(null);
     const [buscaAluno, setBuscaAluno] = useState<string>('');
     const [alunoId, setAlunoId] = useState<number>(0);
     const [alunosAdicionais, setAlunosAdicionais] = useState<number[]>([]);
@@ -169,8 +221,6 @@ export default function ModalNovoAgendamentoR4({
             }).catch(() => { if (!pedido.signal.aborted) setErroColegios(true); });
         return () => pedido.abort();
     }, [aberto, cadastroRapido]);
-
-
 
     const [salvando, setSalvando] = useState<boolean>(false);
     const [erro, setErro] = useState<string | null>(null);
@@ -243,6 +293,11 @@ export default function ModalNovoAgendamentoR4({
         if (revisaoBloqueio) confirmacao.current?.focus();
     }, [revisaoBloqueio]);
 
+    const alunosOrdenados = useMemo(
+        () => [...alunos].sort(compararAlunosPorNome),
+        [alunos]
+    );
+
     if (!aberto) return null;
 
     const totalMinutos = duracaoHoras * 60 + duracaoMinutos;
@@ -267,16 +322,16 @@ export default function ModalNovoAgendamentoR4({
         (p) => p.ativo && (p.id === professorId || pertenceUnidade(p, unidadeId))
     );
 
-    const alunoPrincipal = alunos.find((aluno) => aluno.id === alunoId);
+    const alunoPrincipal = alunosOrdenados.find((aluno) => aluno.id === alunoId);
     const normalizarDadoEscolar = (valor?: string | null) => valor?.trim().toLocaleLowerCase('pt-BR');
     const colegas = alunoPrincipal?.colegio_nome?.trim() && alunoPrincipal?.serie?.trim()
-        ? alunos.filter((aluno) => aluno.id !== alunoId &&
+        ? alunosOrdenados.filter((aluno) => aluno.id !== alunoId &&
             normalizarDadoEscolar(aluno.colegio_nome) === normalizarDadoEscolar(alunoPrincipal.colegio_nome) &&
             normalizarDadoEscolar(aluno.serie) === normalizarDadoEscolar(alunoPrincipal.serie))
         : [];
     const termo = buscaAluno.trim().toLocaleLowerCase('pt-BR');
     const telefoneBusca = termo.replace(/\D/g, '');
-    const alunosFiltrados = alunos.filter((aluno) => !termo ||
+    const alunosFiltrados = alunosOrdenados.filter((aluno) => !termo ||
         [aluno.nome_aluno, aluno.serie, aluno.colegio_nome, aluno.responsavel_nome]
             .some((valor) => valor?.toLocaleLowerCase('pt-BR').includes(termo)) ||
         (/^[+()\d\s-]+$/.test(termo) && telefoneBusca && aluno.telefone?.replace(/\D/g, '').includes(telefoneBusca)));
@@ -291,6 +346,8 @@ export default function ModalNovoAgendamentoR4({
         setHistoricoAberto(false);
     }
 
+    const dataValida = /^20\d{2}-\d{2}-\d{2}$/.test(data);
+    const dataMaxRecorrencia = dataValida ? adicionarDiasISO(data, 364) : '';
     const parametrosAula = {
         unidade_id: unidadeId,
         professor_id: professorId,
@@ -313,11 +370,45 @@ export default function ModalNovoAgendamentoR4({
         status: 'agendado',
         acompanhamento,
         reservaSemCobertura,
-        recorrencia: { modo: modoRecorrencia, dias: diasRecorrencia,
-            ate: anoRecorrencia ? adicionarDiasISO(data, 364) : ateRecorrencia },
+        recorrencia: {
+            modo: modoRecorrencia,
+            dias: diasRecorrencia,
+            ate: anoRecorrencia ? dataMaxRecorrencia : ateRecorrencia,
+        },
     };
     const chaveAula = JSON.stringify(parametrosAula);
     const revisaoAtual = revisaoDatas?.chave === chaveAula ? revisaoDatas : null;
+    const datasPrevistasRecorrencia = modoRecorrencia !== 'unica' && dataValida
+        ? datasRecorrenciaMapa(data, parametrosAula.recorrencia)
+        : [];
+    const totalDatasPrevistas = datasPrevistasRecorrencia.length;
+
+    const horaFimFormatada = calcularHorarioFim(hora, minuto, totalMinutos);
+    const faixaHorarioLabel = horaFimFormatada ? `${hora}:${minuto} – ${horaFimFormatada}` : `${hora}:${minuto}`;
+
+    const ocorrenciasRevisao = revisaoAtual
+        ? [
+            ...revisaoAtual.livres.map((dia) => ({ tipo: 'livre' as const, data: dia })),
+            ...revisaoAtual.conflitos.map((conflito) => ({
+                tipo: 'conflito' as const,
+                data: conflito.data,
+                motivo: conflito.motivo,
+                ehBloqueio: /bloque/i.test(conflito.motivo),
+            })),
+        ].sort((a, b) => a.data.localeCompare(b.data))
+        : [];
+
+    function alternarDataRevisao(dia: string) {
+        if (!revisaoAtual) return;
+        const jaSelecionada = revisaoAtual.selecionadas.includes(dia);
+        const proximas = jaSelecionada
+            ? revisaoAtual.selecionadas.filter((item) => item !== dia)
+            : [...revisaoAtual.selecionadas, dia].sort();
+        setRevisaoDatas({
+            ...revisaoAtual,
+            selecionadas: proximas,
+        });
+    }
 
     async function handleSalvar(e: React.FormEvent) {
         e.preventDefault();
@@ -346,6 +437,10 @@ export default function ModalNovoAgendamentoR4({
             setErro('Selecione um aluno da lista.');
             return;
         }
+        if (revisaoAtual && revisaoAtual.selecionadas.length === 0) {
+            setErro('Selecione ao menos uma data disponível para agendar.');
+            return;
+        }
         envio.current = true;
         setSalvando(true);
         try {
@@ -354,17 +449,30 @@ export default function ModalNovoAgendamentoR4({
             const res = await fetch('/api/admin/agendamentos', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ ...dados, acao: verificar ? 'preverRecorrencia' : undefined,
-                    datas_confirmadas: revisaoAtual?.livres }),
+                body: JSON.stringify({
+                    ...dados,
+                    acao: verificar ? 'preverRecorrencia' : undefined,
+                    datas_confirmadas: revisaoAtual?.selecionadas,
+                }),
             });
             const json = await res.json();
-            if (modoRecorrencia !== 'unica' && (verificar && res.ok || Array.isArray(json.conflitos))) {
+            if (modoRecorrencia !== 'unica' && ((verificar && res.ok) || Array.isArray(json.conflitos))) {
+                const novosConflitos: ConflitoMapa[] = Array.isArray(json.conflitos) ? json.conflitos : [];
                 const conflitos: ConflitoMapa[] = [
-                    ...(revisaoAtual?.conflitos ?? []).filter((anterior) => !json.conflitos.some((item: ConflitoMapa) => item.data === anterior.data)),
-                    ...json.conflitos,
+                    ...(revisaoAtual?.conflitos ?? []).filter((anterior) => !novosConflitos.some((item: ConflitoMapa) => item.data === anterior.data)),
+                    ...novosConflitos,
                 ];
-                setRevisaoDatas({ chave: chaveAula, conflitos, livres: (json.livres ?? revisaoAtual?.livres ?? [])
-                    .filter((dia: string) => !conflitos.some((item) => item.data === dia)) });
+                const livresFiltradas = (json.livres ?? revisaoAtual?.livres ?? [])
+                    .filter((dia: string) => !conflitos.some((item) => item.data === dia));
+                const selecionadasBase = revisaoAtual
+                    ? revisaoAtual.selecionadas.filter((dia) => livresFiltradas.includes(dia))
+                    : livresFiltradas;
+                setRevisaoDatas({
+                    chave: chaveAula,
+                    conflitos,
+                    livres: livresFiltradas,
+                    selecionadas: selecionadasBase,
+                });
                 if (json.error) setErro(json.error);
                 return;
             }
@@ -558,7 +666,7 @@ export default function ModalNovoAgendamentoR4({
                                 </button>
                                 {alunosAdicionais.length > 0 && <ul className={css.chips} aria-label="Alunos adicionados">
                                     {alunosAdicionais.map((id) => {
-                                        const nome = alunos.find((a) => a.id === id)?.nome_aluno || 'Aluno selecionado';
+                                        const nome = alunosOrdenados.find((a) => a.id === id)?.nome_aluno || 'Aluno selecionado';
                                         return <li key={id}><button type="button" title={nome} aria-label={'Remover ' + nome}
                                             onClick={() => setAlunosAdicionais((anteriores) => anteriores.filter((aluno) => aluno !== id))}>
                                             <span>{nome}</span><X size={12} aria-hidden="true" /></button></li>;
@@ -654,58 +762,366 @@ export default function ModalNovoAgendamentoR4({
 
                     {bloqueio ? <section className={css.bloco}>
                         <label className={css.recorrencia}>Recorrência
-                            <select className={css.campo} value={semanasBloqueio} onChange={(e) => setSemanasBloqueio(Number(e.target.value))}>
+                            <select
+                                className={`${css.campo} ${css.selectRecorrencia} outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0`}
+                                value={semanasBloqueio}
+                                onChange={(e) => setSemanasBloqueio(Number(e.target.value))}
+                            >
                                 {[1, 2, 4, 8].map((n) => <option key={n} value={n}>{n === 1 ? 'Não se repete' : `Semanalmente por ${n} semanas`}</option>)}
                             </select>
                         </label>
                     </section> : <>
                     <section className={css.bloco}>
                         <label className={css.recorrencia}>Recorrência
-                            <select aria-label="Recorrência" value={modoRecorrencia} onChange={(e) => {
-                                setModoRecorrencia(e.target.value as RecorrenciaMapa['modo']);
-                                if (!ateRecorrencia || ateRecorrencia < data) setAteRecorrencia(adicionarDiasISO(data, 28));
-                                if (!diasRecorrencia.length) setDiasRecorrencia([new Date(data + 'T12:00:00Z').getUTCDay()]);
-                            }} className={css.campo}>
+                            <select
+                                aria-label="Recorrência"
+                                value={modoRecorrencia}
+                                onChange={(e) => {
+                                    const proximoModo = e.target.value as RecorrenciaMapa['modo'];
+                                    setModoRecorrencia(proximoModo);
+                                    if (dataValida) {
+                                        if (!ateRecorrencia || ateRecorrencia < data) {
+                                            setAteRecorrencia(adicionarDiasISO(data, 28));
+                                        }
+                                        if (!diasRecorrencia.length) {
+                                            setDiasRecorrencia([new Date(data + 'T12:00:00Z').getUTCDay()]);
+                                        }
+                                    }
+                                }}
+                                className={`${css.campo} ${css.selectRecorrencia} outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0`}
+                            >
                                 <option value="unica">Não se repete</option>
                                 <option value="diaria">Todos os dias</option>
-                                <option value="semanal">Toda {data ? new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(new Date(data + 'T12:00:00Z')) : 'semana'}</option>
+                                <option value="semanal">Toda {dataValida ? new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(new Date(data + 'T12:00:00Z')) : 'semana'}</option>
                                 <option value="uteis">Dias úteis (seg–sex)</option>
                                 <option value="personalizada">Personalizar…</option>
                             </select>
                         </label>
-                        {modoRecorrencia === 'personalizada' && <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-semibold">Repetir em</span>
-                            {['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map((dia, i) => <button key={dia} type="button"
-                                aria-pressed={diasRecorrencia.includes(i)}
-                                className="rounded-full border px-2.5 py-1.5 text-xs transition-colors duration-200 ease-in-out aria-pressed:bg-sky-700 aria-pressed:text-white"
-                                onClick={() => setDiasRecorrencia((antes) => antes.includes(i) ? antes.filter((n) => n !== i) : [...antes, i])}>{dia}</button>)}
-                        </div>}
-                        {modoRecorrencia !== 'unica' && <>
-                            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={anoRecorrencia}
-                                onChange={(e) => setAnoRecorrencia(e.target.checked)} /> Preencher as próximas 52 semanas</label>
-                            {!anoRecorrencia && <label className="flex items-center justify-between gap-3 text-sm">Terminar em
-                                <input type="date" required min={data} max={adicionarDiasISO(data,364)} value={ateRecorrencia}
-                                    onChange={(e) => setAteRecorrencia(e.target.value)} className={css.campo} />
-                            </label>}
-                        </>}
+
+                        <AnimatePresence initial={false}>
+                            {modoRecorrencia === 'personalizada' && (
+                                <motion.div
+                                    key="personalizar-dias"
+                                    initial={reduzirRecepcao ? false : { opacity: 0, height: 0 }}
+                                    animate={{ opacity: 1, height: 'auto' }}
+                                    exit={reduzirRecepcao ? undefined : { opacity: 0, height: 0 }}
+                                    transition={{ duration: reduzirRecepcao ? 0 : 0.16, ease: 'easeOut' }}
+                                    className="overflow-hidden"
+                                >
+                                    <div className="pt-1 flex flex-col gap-2">
+                                        <span className={`text-xs font-semibold ${escuro ? 'text-slate-300' : 'text-slate-700'}`}>
+                                            Repetir em
+                                        </span>
+                                        <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Dias da semana para repetir">
+                                            {DIAS_SEMANA_CURTOS.map((dia, i) => {
+                                                const selecionado = diasRecorrencia.includes(i);
+                                                return (
+                                                    <motion.button
+                                                        key={dia}
+                                                        type="button"
+                                                        aria-pressed={selecionado}
+                                                        whileTap={interacao}
+                                                        onClick={() =>
+                                                            setDiasRecorrencia((antes) =>
+                                                                antes.includes(i) ? antes.filter((n) => n !== i) : [...antes, i].sort((x, y) => x - y)
+                                                            )
+                                                        }
+                                                        className={`h-8 w-full min-w-0 px-0 rounded-lg text-xs font-semibold flex items-center justify-center transition-all select-none outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
+                                                            selecionado
+                                                                ? 'bg-[#0284C7] text-white border border-[#0284C7] shadow-2xs'
+                                                                : escuro
+                                                                  ? 'bg-[#151E32] border border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'
+                                                                  : 'bg-white border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                                                        }`}
+                                                    >
+                                                        {dia}
+                                                    </motion.button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        {modoRecorrencia !== 'unica' && (
+                            <div
+                                className={`mt-3 pt-3 border-t flex flex-col gap-2.5 ${
+                                    escuro ? 'border-slate-800' : 'border-slate-200/70'
+                                }`}
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <label className="flex items-center gap-2 min-w-0 flex-1 text-xs font-semibold">
+                                        <span className={`shrink-0 ${escuro ? 'text-slate-300' : 'text-slate-700'}`}>
+                                            Terminar em
+                                        </span>
+                                        <input
+                                            type="date"
+                                            aria-label="Terminar em"
+                                            required={!anoRecorrencia}
+                                            disabled={anoRecorrencia}
+                                            min={dataValida ? data : undefined}
+                                            max={dataMaxRecorrencia || undefined}
+                                            value={anoRecorrencia ? dataMaxRecorrencia : ateRecorrencia}
+                                            onChange={(e) => setAteRecorrencia(e.target.value)}
+                                            className={`${css.campo} min-w-0 flex-1 text-xs ${
+                                                anoRecorrencia ? 'opacity-70 cursor-not-allowed' : ''
+                                            }`}
+                                        />
+                                    </label>
+                                    <span
+                                        aria-live="polite"
+                                        className={`shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg tabular-nums ${
+                                            escuro
+                                                ? 'bg-sky-950/60 text-[#38BDF8] border border-sky-800/50'
+                                                : 'bg-sky-50 text-[#0284C7] border border-sky-200/70'
+                                        }`}
+                                    >
+                                        {totalDatasPrevistas} {totalDatasPrevistas === 1 ? 'data' : 'datas'}
+                                    </span>
+                                </div>
+
+                                <label
+                                    className={`inline-flex items-center gap-2.5 cursor-pointer select-none text-xs font-medium ${
+                                        escuro ? 'text-slate-300' : 'text-slate-700'
+                                    }`}
+                                >
+                                    <span className="relative inline-flex items-center shrink-0">
+                                        <input
+                                            type="checkbox"
+                                            checked={anoRecorrencia}
+                                            onChange={(e) => setAnoRecorrencia(e.target.checked)}
+                                            className="sr-only peer"
+                                        />
+                                        <span
+                                            aria-hidden="true"
+                                            className={`h-4.5 w-8 rounded-full transition-colors duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-[#38BDF8] ${
+                                                anoRecorrencia
+                                                    ? 'bg-[#0284C7]'
+                                                    : escuro
+                                                      ? 'bg-slate-700'
+                                                      : 'bg-slate-300'
+                                            }`}
+                                        />
+                                        <span
+                                            aria-hidden="true"
+                                            className={`pointer-events-none absolute left-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                                                anoRecorrencia ? 'translate-x-3.5' : 'translate-x-0'
+                                            }`}
+                                        />
+                                    </span>
+                                    <span>Preencher as próximas 52 semanas</span>
+                                </label>
+                            </div>
+                        )}
                     </section>
-                        {!ehProfessor && modoRecorrencia === 'unica' && <label className={css.check}>
-                            <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)} />
-                            Autorizar reserva sem cobertura se a aula for pré-paga
-                        </label>}
-                    {revisaoAtual && <section className={css.bloco} aria-label="Revisão da recorrência">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <strong>{revisaoAtual.livres.length} {revisaoAtual.livres.length === 1 ? 'data disponível' : 'datas disponíveis'}</strong>
-                            <button type="button" disabled={salvando} className="text-xs underline transition-all duration-150 active:scale-[0.98]"
-                                onClick={() => { setRevisaoDatas(null); setErro(null); }}>Alterar ou consultar de novo</button>
-                        </div>
-                        <p className="max-h-24 overflow-auto text-xs">{revisaoAtual.livres.map(formatarDataBR).join(' · ') || 'Altere o horário ou os dias da semana para tentar novamente.'}</p>
-                        {revisaoAtual.conflitos.length > 0 && <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 p-2 text-sm">
-                            <strong>Datas em conflito não serão criadas</strong>
-                            <ul className="max-h-32 overflow-auto">{revisaoAtual.conflitos.map(({ data, motivo }) =>
-                                <li key={data + motivo}>{formatarDataBR(data)} · {motivo}</li>)}</ul>
-                        </div>}
-                    </section>}
+
+                    {!ehProfessor && modoRecorrencia === 'unica' && <label className={css.check}>
+                        <input type="checkbox" checked={reservaSemCobertura} onChange={(e) => setReservaSemCobertura(e.target.checked)} />
+                        Autorizar reserva sem cobertura se a aula for pré-paga
+                    </label>}
+
+                    <AnimatePresence initial={false}>
+                        {revisaoAtual && (
+                            <motion.section
+                                key="painel-revisao-datas"
+                                initial={reduzirRecepcao ? false : { opacity: 0, y: 4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={reduzirRecepcao ? undefined : { opacity: 0, y: 4 }}
+                                transition={{ duration: reduzirRecepcao ? 0 : 0.16, ease: 'easeOut' }}
+                                className={css.bloco}
+                                aria-label="Revisão da recorrência"
+                            >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <strong className="text-xs font-bold">
+                                            {revisaoAtual.selecionadas.length} de {revisaoAtual.livres.length}{' '}
+                                            {revisaoAtual.livres.length === 1 ? 'data selecionada' : 'datas selecionadas'}
+                                        </strong>
+                                        {revisaoAtual.conflitos.length > 0 && (
+                                            <span
+                                                className={`text-[11px] font-semibold px-2 py-0.5 rounded-md tabular-nums ${
+                                                    escuro
+                                                        ? 'bg-amber-950/70 text-amber-300 border border-amber-800/50'
+                                                        : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                                }`}
+                                            >
+                                                {revisaoAtual.conflitos.length}{' '}
+                                                {revisaoAtual.conflitos.length === 1 ? 'impedimento' : 'impedimentos'}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="flex items-center gap-2.5">
+                                        {revisaoAtual.livres.length > 1 && (
+                                            <button
+                                                type="button"
+                                                disabled={salvando}
+                                                className={`text-xs font-semibold transition-colors ${
+                                                    escuro ? 'text-[#38BDF8] hover:text-sky-300' : 'text-[#0284C7] hover:text-sky-800'
+                                                }`}
+                                                onClick={() =>
+                                                    setRevisaoDatas({
+                                                        ...revisaoAtual,
+                                                        selecionadas:
+                                                            revisaoAtual.selecionadas.length === revisaoAtual.livres.length
+                                                                ? []
+                                                                : [...revisaoAtual.livres],
+                                                    })
+                                                }
+                                            >
+                                                {revisaoAtual.selecionadas.length === revisaoAtual.livres.length
+                                                    ? 'Desmarcar'
+                                                    : 'Marcar todas'}
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            disabled={salvando}
+                                            className={`text-xs underline transition-all duration-150 active:scale-[0.98] ${
+                                                escuro ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+                                            }`}
+                                            onClick={() => {
+                                                setRevisaoDatas(null);
+                                                setErro(null);
+                                            }}
+                                        >
+                                            Alterar
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {ocorrenciasRevisao.length === 0 ? (
+                                    <p className={`text-xs py-1 ${escuro ? 'text-slate-400' : 'text-slate-500'}`}>
+                                        Nenhuma data encontrada para os dias escolhidos. Altere o horário, o período ou os dias da semana.
+                                    </p>
+                                ) : (
+                                    <ul
+                                        className={`max-h-52 overflow-y-auto rounded-lg border divide-y ${
+                                            escuro
+                                                ? 'bg-[#151E32] border-slate-800 divide-slate-800/80'
+                                                : 'bg-white border-slate-200 divide-slate-100'
+                                        }`}
+                                    >
+                                        {ocorrenciasRevisao.map((item) => {
+                                            const diaSemana = formatarDiaSemanaCurto(item.data);
+                                            if (item.tipo === 'livre') {
+                                                const marcada = revisaoAtual.selecionadas.includes(item.data);
+                                                return (
+                                                    <li key={'livre-' + item.data}>
+                                                        <label
+                                                            className={`flex items-center justify-between gap-2.5 px-2.5 py-2 cursor-pointer transition-colors ${
+                                                                marcada
+                                                                    ? escuro
+                                                                        ? 'hover:bg-slate-800/60'
+                                                                        : 'hover:bg-sky-50/50'
+                                                                    : 'opacity-60'
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={marcada}
+                                                                    disabled={salvando}
+                                                                    onChange={() => alternarDataRevisao(item.data)}
+                                                                    className="h-3.5 w-3.5 rounded shrink-0 accent-[#0284C7]"
+                                                                />
+                                                                <div className="min-w-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+                                                                    <span className="font-semibold tabular-nums">
+                                                                        {formatarDataBR(item.data)}
+                                                                    </span>
+                                                                    {diaSemana && (
+                                                                        <span className={escuro ? 'text-slate-400' : 'text-slate-500'}>
+                                                                            · {diaSemana}
+                                                                        </span>
+                                                                    )}
+                                                                    <span
+                                                                        className={`inline-flex items-center gap-1 tabular-nums ${
+                                                                            escuro ? 'text-slate-400' : 'text-slate-500'
+                                                                        }`}
+                                                                    >
+                                                                        <Clock size={11} aria-hidden="true" />
+                                                                        {faixaHorarioLabel}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                            <span
+                                                                className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                                                                    marcada
+                                                                        ? escuro
+                                                                            ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/50'
+                                                                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                                                        : escuro
+                                                                          ? 'bg-slate-800 text-slate-400'
+                                                                          : 'bg-slate-100 text-slate-500'
+                                                                }`}
+                                                            >
+                                                                {marcada ? 'Disponível' : 'Ignorada'}
+                                                            </span>
+                                                        </label>
+                                                    </li>
+                                                );
+                                            }
+
+                                            return (
+                                                <li
+                                                    key={'conflito-' + item.data + item.motivo}
+                                                    className={`flex items-start justify-between gap-2.5 px-2.5 py-2 ${
+                                                        escuro ? 'bg-slate-900/40' : 'bg-slate-50/70'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-start gap-2.5 min-w-0">
+                                                        <span
+                                                            aria-hidden="true"
+                                                            className={`mt-0.5 shrink-0 ${
+                                                                item.ehBloqueio ? 'text-rose-500' : 'text-amber-500'
+                                                            }`}
+                                                        >
+                                                            {item.ehBloqueio ? <Ban size={13} /> : <AlertTriangle size={13} />}
+                                                        </span>
+                                                        <div className="min-w-0 flex flex-col gap-0.5 text-xs">
+                                                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                                                <span className="font-semibold tabular-nums">
+                                                                    {formatarDataBR(item.data)}
+                                                                </span>
+                                                                {diaSemana && (
+                                                                    <span className={escuro ? 'text-slate-400' : 'text-slate-500'}>
+                                                                        · {diaSemana}
+                                                                    </span>
+                                                                )}
+                                                                <span className={`tabular-nums ${escuro ? 'text-slate-400' : 'text-slate-500'}`}>
+                                                                    · {faixaHorarioLabel}
+                                                                </span>
+                                                            </div>
+                                                            <span
+                                                                className={`text-[11px] leading-snug ${
+                                                                    escuro ? 'text-slate-400' : 'text-slate-600'
+                                                                }`}
+                                                            >
+                                                                {item.motivo}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <span
+                                                        className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                                                            item.ehBloqueio
+                                                                ? escuro
+                                                                    ? 'bg-rose-950/70 text-rose-300 border border-rose-800/50'
+                                                                    : 'bg-rose-50 text-rose-700 border border-rose-200/80'
+                                                                : escuro
+                                                                  ? 'bg-amber-950/70 text-amber-300 border border-amber-800/50'
+                                                                  : 'bg-amber-50 text-amber-700 border border-amber-200/80'
+                                                        }`}
+                                                    >
+                                                        {item.ehBloqueio ? 'Bloqueio' : 'Conflito'}
+                                                    </span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                )}
+                            </motion.section>
+                        )}
+                    </AnimatePresence>
                     </>}
                 </>}
                 {erro && <p className={css.aviso} role="alert">{erro}</p>}
@@ -718,7 +1134,7 @@ export default function ModalNovoAgendamentoR4({
                     <button type="button" className={css.modo} disabled={salvando} onClick={() => { setRevisaoBloqueio(null); setErro(null); }}>Voltar</button>
                 </> : <>
                     <motion.button type="submit" className={css.primario} whileTap={interacao}
-                        disabled={salvando || aguardandoPermissao || (!bloqueio && revisaoAtual?.livres.length === 0)}>
+                        disabled={salvando || aguardandoPermissao || (!bloqueio && revisaoAtual?.selecionadas.length === 0)}>
                         {salvando ? 'Salvando…' : bloqueio ? 'Salvar bloqueio' : modoRecorrencia === 'unica'
                             ? 'Criar atendimento' : revisaoAtual ? 'Criar datas disponíveis' : 'Revisar datas'}
                     </motion.button>
