@@ -8,10 +8,16 @@ import { CheckCircle2, Clock3, Flag } from 'lucide-react';
 import { obterIniciais } from './types';
 import css from './MetaFeedbackR4.module.css';
 
-const marcos = [
+export const marcosFeedback = [
     [0, 'Péssimo'], [25, 'Precisa melhorar'], [40, 'Melhorou um pouco'],
     [55, 'Já foi mais da metade'], [70, 'Bom'], [85, 'Muito bom'], [100, 'Excelente professor'],
 ] as const;
+
+export function obterProgressoFeedback(feitos: number, total: number) {
+    const percentual = total > 0 ? Math.min(100, Math.max(0, feitos / total * 100)) : 0;
+    const rotulo = marcosFeedback.reduce<string>((atual, [marca, nome]) => percentual >= marca ? nome : atual, marcosFeedback[0][1]);
+    return { percentual, rotulo, exibicao: Math.floor(percentual) };
+}
 
 export default function MetaFeedbackR4({ professor, feitos, total, vencidos, compacto = false, itemLayout, children, onFiltrar, animado = false }: {
     professor: string; feitos: number; total: number; vencidos: number; compacto?: boolean;
@@ -21,9 +27,7 @@ export default function MetaFeedbackR4({ professor, feitos, total, vencidos, com
     itemLayout?: ReturnType<ReturnType<typeof useEditorLayoutR4>['item']>;
 }) {
     const reduzido = useReducedMotion();
-    const percentual = total > 0 ? Math.min(100, Math.max(0, feitos / total * 100)) : 0;
-    const rotulo = marcos.reduce<string>((atual, [marca, nome]) => percentual >= marca ? nome : atual, marcos[0][1]);
-    const exibicao = Math.floor(percentual);
+    const { percentual, rotulo, exibicao } = obterProgressoFeedback(feitos, total);
     const contador = (valor: number) => animado ? <ContadorProfessor valor={valor} /> : valor;
     function atalho(filtro: 'feitos' | 'faltam', contagem: number) {
         return onFiltrar && <button type="button" onClick={() => onFiltrar(filtro)}
@@ -58,10 +62,10 @@ export default function MetaFeedbackR4({ professor, feitos, total, vencidos, com
                     <span className={css.preenchimento} />
                     <span className={css.marcador} aria-hidden="true">{obterIniciais(professor)}</span>
                 </>}
-                {marcos.slice(1, -1).map(([marca]) => <i key={marca} style={{ left: `${marca}%` }} aria-hidden="true" />)}
+                {marcosFeedback.slice(1, -1).map(([marca]) => <i key={marca} style={{ left: `${marca}%` }} aria-hidden="true" />)}
             </div>
             {!compacto && <ol className={css.marcos}>
-                {marcos.map(([marca, nome]) => <li key={marca} data-atingido={percentual >= marca}
+                {marcosFeedback.map(([marca, nome]) => <li key={marca} data-atingido={percentual >= marca}
                     style={{ '--marca': `${marca}%` } as CSSProperties}><strong>{marca}%</strong><span>{nome}</span></li>)}
             </ol>}
         </div>

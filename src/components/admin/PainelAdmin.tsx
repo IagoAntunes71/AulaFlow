@@ -1213,7 +1213,8 @@ export default function PainelAdmin({
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}
-                    {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} />}
+                    {aba === 'metas' && <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role}
+                        unidades={unidades} professores={professores} />}
                     {aba === 'agendamentos' && retornoStatus && (
                         <p className={`mb-3 rounded-lg border p-3 text-sm ${clsCard}`} role={retornoStatus.erro ? 'alert' : 'status'}>
                             {retornoStatus.texto}

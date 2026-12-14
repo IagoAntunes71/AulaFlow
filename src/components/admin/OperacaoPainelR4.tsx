@@ -1,14 +1,13 @@
 'use client';
 
-import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
+import { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import { motion, useReducedMotion } from 'motion/react';
 import { NumeroInicio } from '../portal/InicioMotion';
 import { useLayoutR4 } from './EditorLayoutR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CardsLayoutR4 } from './ConteudoLayoutR4';
-import MetaFeedbackR4 from './MetaFeedbackR4';
-import DetalhesFeedbackR4 from './MetaFeedbackDashboardR4';
+import MetaFeedbackDashboardR4, { type Meta } from './MetaFeedbackDashboardR4';
 import feedbackCss from './MetaFeedbackDashboardR4.module.css';
 import Link from 'next/link';
 import ConfiguracoesAdminR4 from './ConfiguracoesAdminR4';
@@ -16,7 +15,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { CORES_STATUS_R4, OPERACAO_PADRAO, podeOperacao, type OperacaoR4, type PerfilOperacao } from '@/lib/operacao-r4';
 import { LISTA_STATUS_AULA_R4, obterMetaStatusR4 } from '@/lib/agenda-status-r4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
-import { formatarDataBR, type UnidadeAdmin } from './types';
+import { formatarDataBR, type ProfessorAdmin, type UnidadeAdmin } from './types';
 
 const caixa = 'r4-painel rounded-xl border p-4';
 const campo = 'r4-painel rounded-lg border px-3 py-2 text-sm';
@@ -107,12 +106,11 @@ function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<type
     </form>;
 }
 
-type Meta = { chave: string; professor: string; total: number; feitos: number; vencidos: number };
 type Linha = { id: number; aluno_id?: number; plano?: string; orientacoes?: string; aluno?: string; professor?: string; unidade?: string; data: string; materia: string;
     status: string; inicio?: string; fim?: string; feedback?: string; duracao?: number; repasse?: number; cobrar?: number; previsao?: boolean; acompanhamento?: boolean };
 
-export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = false }: {
-    painel: 'recepcao' | 'alunos' | 'metas'; perfil: PerfilOperacao; unidades?: UnidadeAdmin[]; compacto?: boolean;
+export function RelatorioOperacaoR4({ painel, perfil, unidades = [], professores = [], compacto = false }: {
+    painel: 'recepcao' | 'alunos' | 'metas'; perfil: PerfilOperacao; unidades?: UnidadeAdmin[]; professores?: ProfessorAdmin[]; compacto?: boolean;
 }) {
     const editorLayout = useLayoutR4();
     const { cfg } = useOperacaoR4();
@@ -182,10 +180,13 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
             <CardsLayoutR4 grupo="metas" perfil={perfil} />
         </div>;
     }
+    if (painel === 'metas') return <MetaFeedbackDashboardR4 mes={mes} aoAlterarMes={setMes}
+        unidades={unidades} professores={professores} metas={atual?.metas} podeDetalhar={perfil === 'admin'}
+        erro={atual?.erro} aoTentarNovamente={() => setAtualizar((v) => v + 1)} carregamentoInicial={entradaMetas} />;
     return <div className="flex flex-col gap-3">
-        <div {...editorLayout?.item("relatorio_filtros", "relatorio", "Filtros")} className={`${painel === 'metas' ? 'pb-1' : caixa} flex gap-2 flex-wrap items-end`}>
+        <div {...editorLayout?.item("relatorio_filtros", "relatorio", "Filtros")} className={`${caixa} flex gap-2 flex-wrap items-end`}>
             <label className="grid gap-1 text-sm">Mês<input type="month" className={campo} value={mes} onChange={(e) => { setMes(e.target.value); setOffset(0); }} /></label>
-            {painel !== 'metas' && perfil !== 'professor' && <>
+            {perfil !== 'professor' && <>
                 <label className="grid gap-1 text-sm">Buscar<input className={campo} value={busca} onChange={(e) => { setBusca(e.target.value); setOffset(0); }}
                     placeholder="Aluno, professor ou matéria" /></label>
                 {painel === 'recepcao' && <label className="grid gap-1 text-sm">Status<select className={campo} value={status}
@@ -200,16 +201,8 @@ export function RelatorioOperacaoR4({ painel, perfil, unidades = [], compacto = 
                 {financeiro ? 'Ver aulas' : 'Agenda financeira'}
             </button>}
         </div>
-        {!atual && (entradaMetas ? <ModuleLoadingState title="Carregando metas de feedback..." />
-            : <InlineLoadingState title="Atualizando resultados…" />)}
+        {!atual && <InlineLoadingState title="Atualizando resultados…" />}
         {atual?.erro && <p role="alert">{atual.erro} <button type="button" className="underline" onClick={() => setAtualizar((v) => v + 1)}>Tentar novamente</button></p>}
-        {atual?.metas?.length === 0 && <p>Nenhuma aula realizada neste mês.</p>}
-        {atual?.metas && <div className="grid gap-4" {...editorLayout?.item("relatorio_metas", "relatorio", "Metas por professor")}>
-            {atual.metas.map((meta) => <MetaFeedbackR4 key={meta.chave + ':' + mes} professor={meta.professor}
-                feitos={meta.feitos} total={meta.total} vencidos={meta.vencidos} compacto={compacto}>
-                {perfil === 'admin' && <DetalhesFeedbackR4 chave={meta.chave} mes={mes} feitos={meta.feitos} total={meta.total} />}
-            </MetaFeedbackR4>)}
-        </div>}
         {financeiro && atual?.somas && <div className={`${caixa} grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm`}>
             {atual.somas.cobrar !== undefined && <div>Total previsto e devido pelas famílias<br /><strong>{dinheiro.format(atual.somas.cobrar)}</strong></div>}
             <div>Repasse previsto<br /><strong>{dinheiro.format(atual.somas.repassePrevisto)}</strong></div>
