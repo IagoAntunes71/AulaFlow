@@ -3,6 +3,7 @@
 import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Award, CalendarX, MessageCircle, Moon, TriangleAlert, UserPlus, UserRoundMinus, Users } from 'lucide-react';
 
 type Aluno = {
@@ -45,18 +46,29 @@ const atencao: Opcao[] = [
 function Identidade({ aluno, ranking = false, foto }: { aluno: Aluno; ranking?: boolean; foto?: string }) {
     const cores = ['bg-sky-600 text-white [.r4-admin[data-tema=escuro]_&]:bg-[#38BDF8] [.r4-admin[data-tema=escuro]_&]:text-[#0B0F19]', 'bg-indigo-500/15 text-indigo-500', 'bg-teal-500/15 text-teal-600'];
     const iniciais = aluno.nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+    const normalizarIdentidade = (texto: string) => normalizar(texto)
+        .replace(/(\d)[ºª°]/gu, '$1').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const sufixo = aluno.nome.split(/\s+[-–—]\s+|\s*[·|]\s*/u).slice(1).join(' ');
+    const sufixoNormalizado = ' ' + normalizarIdentidade(sufixo) + ' ';
+    const complemento = [aluno.serie, aluno.escola].filter(campo => {
+        if (!ranking) return Boolean(campo);
+        const valor = campo ? normalizarIdentidade(campo) : '';
+        return valor && !sufixoNormalizado.includes(' ' + valor + ' ');
+    });
+    const textoCompleto = [aluno.nome, ...complemento].join(' - ');
     return <div className="flex min-w-0 items-center gap-2.5">
         <span aria-hidden="true" className={'grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold ' + cores[aluno.id % cores.length]}>{foto ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={foto} alt="" className="size-9 rounded-full object-cover" />
         ) : iniciais}</span>
-        <div className="min-w-0"><Link href={'/admin/alunos?aluno=' + aluno.id} className="block truncate font-semibold text-sky-700 hover:underline [.r4-admin[data-tema=escuro]_&]:text-[#38BDF8]" title={[aluno.nome, aluno.serie, aluno.escola].filter(Boolean).join(" - ")}>{ranking ? [aluno.nome, aluno.serie, aluno.escola].filter(Boolean).join(" - ") : aluno.nome}</Link>
+        <div className={ranking ? 'min-w-0 flex-1' : 'min-w-0'}><Link href={'/admin/alunos?aluno=' + aluno.id} className="block truncate font-semibold text-sky-700 hover:underline [.r4-admin[data-tema=escuro]_&]:text-[#38BDF8]" title={textoCompleto}>{ranking ? textoCompleto : aluno.nome}</Link>
             {!ranking && <p className="text-xs opacity-75">{detalhe(aluno)}</p>}</div>
     </div>;
 }
 
 function Ranking({ alunos, alerta = false }: { alunos: Aluno[]; alerta?: boolean }) {
     const [aba, selecionar] = useState(0);
+    const reduzirMovimento = useReducedMotion();
     const opcoes = alerta ? atencao : destaques;
     const atual = opcoes[aba];
     const topo = alunos.filter(atual.inclui).sort((a, b) => (atual.crescente ? 1 : -1) *
@@ -77,7 +89,7 @@ function Ranking({ alunos, alerta = false }: { alunos: Aluno[]; alerta?: boolean
         return () => controle.abort();
     }, [ids]);
     const Icone = alerta ? TriangleAlert : Award;
-    return <section className={card}>
+    return <section className={card + ' overflow-hidden'}>
         <h2 className="flex items-center gap-2 font-bold"><Icone size={18} className={alerta ? 'text-rose-500' : 'text-sky-500'} />{alerta ? 'Pontos de atenção' : 'Destaques do período'}</h2>
         <p className="text-xs opacity-75">{alerta ? 'Quem custa horário à equipe' : 'Quem sustenta a agenda'}</p>
         <div className="my-3 flex flex-wrap gap-2">{opcoes.map((opcao, i) =>
@@ -85,15 +97,18 @@ function Ranking({ alunos, alerta = false }: { alunos: Aluno[]; alerta?: boolean
                 className={acao + ' rounded-full ' + (aba === i ? alerta ? 'bg-rose-500/15 text-rose-500' : 'bg-sky-600 text-white [.r4-admin[data-tema=escuro]_&]:bg-[#38BDF8] [.r4-admin[data-tema=escuro]_&]:text-[#0B0F19]' : '')}>{opcao.nome}</button>)}</div>
         <p className="mb-3 text-xs opacity-75">{atual.descricao}</p>
         {!topo.length && <p className="py-8 text-center text-sm opacity-75">{atual.vazio ?? 'Nenhum resultado no período.'}</p>}
-        <ol className="grid gap-2">{topo.map((a, i) => <li key={a.id}
-            className={'flex items-center gap-3 rounded-xl px-3.5 py-2.5 transition-all duration-200 ' + (alerta ? 'bg-rose-500/10 hover:bg-rose-500/15' : 'bg-sky-500/10 hover:bg-sky-400/15')}>
-            <span className={'text-xs font-bold ' + (alerta ? 'text-rose-500' : 'text-sky-600 [.r4-admin[data-tema=escuro]_&]:text-[#38BDF8]')}>{i + 1}</span>
+        <motion.ol key={aba} className="grid min-w-0 grid-cols-1 gap-2"
+            initial={reduzirMovimento ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }}>
+            {topo.map((a, i) => <li key={a.id}
+            className={'flex items-center justify-between gap-3 w-full min-w-0 overflow-hidden rounded-xl px-3.5 py-2.5 transition-colors duration-200 motion-reduce:transition-none ' + (alerta ? 'bg-rose-500/10 hover:bg-rose-500/15' : 'bg-sky-500/10 hover:bg-sky-400/15')}>
+            <span className={'shrink-0 text-xs font-bold ' + (alerta ? 'text-rose-500' : 'text-sky-600 [.r4-admin[data-tema=escuro]_&]:text-[#38BDF8]')}>{i + 1}</span>
             <div className="min-w-0 flex-1"><Identidade aluno={a} ranking foto={fotos[a.id]} />
                 <p className="ml-12 text-xs opacity-75">{alerta ? a.marcadas + ' marcadas no período' : aba === 1
                     ? a.realizadas + ' de ' + a.marcadas + ' marcados'
                     : a.realizadas + ' aulas no período (' + a.marcadas + ' marcadas)'}</p></div>
-            <strong className="tabular-nums">{atual.valor(a)}{atual.percentual ? '%' : ''}</strong>
-        </li>)}</ol>
+            <strong className="shrink-0 tabular-nums">{atual.valor(a)}{atual.percentual ? '%' : ''}</strong>
+        </li>)}</motion.ol>
     </section>;
 }
 
