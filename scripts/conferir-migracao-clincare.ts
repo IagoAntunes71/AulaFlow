@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { neon } from '@neondatabase/serverless';
+import { criarSql } from '../src/lib/db-postgres';
 import { padronizarColegioClinCare, inferirSerieClinCare } from '../src/lib/importacao-alunos-clincare';
 
 type ReferenciaClinCare = {
@@ -40,7 +40,7 @@ async function conferir() {
     if (!Array.isArray(dados) || !dados.length || !dados.every(validar)) {
         throw new Error('O arquivo precisa conter uma lista de aulas com referência, data, horário, aluno, colégio, série, professor, unidade e sala.');
     }
-    const sql = neon(process.env.DATABASE_URL);
+    const sql = criarSql(process.env.DATABASE_URL);
     const relatorio = [];
 
     for (const item of dados) {

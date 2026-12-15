@@ -4,7 +4,7 @@ import { materiaBase, rotuloMateriaAula } from '../src/lib/materia-aula';
 dotenv.config({ path: '.env.local' });
 
 import { BrowserContext, chromium, Locator, Page } from 'playwright';
-import { neon, NeonQueryFunction } from '@neondatabase/serverless';
+import { criarSql, type SqlPostgres } from '../src/lib/db-postgres';
 
 interface UnidadeRow {
     id: number;
@@ -181,7 +181,7 @@ function gerarProximosDiasBahia(quantidadeDias: number): string[] {
 }
 
 async function ajustarBancoSemSobrescreverTurnos(
-    sql: NeonQueryFunction<false, false>
+    sql: SqlPostgres
 ) {
     await sql`
     ALTER TABLE professores
@@ -1769,7 +1769,7 @@ async function cancelarReservaNoClinCare(
 }
 
 async function processarFilaReservas(
-    sql: NeonQueryFunction<false, false>,
+    sql: SqlPostgres,
     page: Page,
     baseUrl: string,
     unidades: UnidadeRow[]
@@ -1925,7 +1925,7 @@ function extrairParesIdNomeDeTexto(texto: string): Map<string, string> {
 }
 
 async function descobrirTodosProfissionais(
-    sql: NeonQueryFunction<false, false>,
+    sql: SqlPostgres,
     page: Page,
     baseUrl: string,
     unidades: UnidadeRow[],
@@ -2183,7 +2183,7 @@ async function lerMateriasDeServicosEValoresNaMesmaAba(
 }
 
 async function processarUmProfessor(
-    sql: NeonQueryFunction<false, false>,
+    sql: SqlPostgres,
     workerPage: Page,
     baseUrl: string,
     unidades: UnidadeRow[],
@@ -2314,7 +2314,7 @@ async function processarUmProfessor(
 }
 
 async function importarProfessoresPendentes(
-    sql: NeonQueryFunction<false, false>,
+    sql: SqlPostgres,
     context: BrowserContext,
     page: Page,
     baseUrl: string,
@@ -2551,7 +2551,7 @@ async function main() {
         throw new Error('CLINCARE_EMAIL ou CLINCARE_PASSWORD ausentes.');
     }
 
-    const sql = neon(databaseUrl);
+    const sql = criarSql(databaseUrl);
 
     if (configModo.modo !== 'reservas') {
         await ajustarBancoSemSobrescreverTurnos(sql);

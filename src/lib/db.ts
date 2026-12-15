@@ -1,7 +1,8 @@
-import { neon } from '@neondatabase/serverless';
+import { criarSql, type SqlPostgres } from './db-postgres';
 
-if (!process.env.DATABASE_URL) {
-    throw new Error('A variável DATABASE_URL não está definida no .env.local');
-}
+const url = process.env.DATABASE_URL;
+if (!url) throw new Error('A variável DATABASE_URL não está definida.');
 
-export const sql = neon(process.env.DATABASE_URL);
+const cache = globalThis as typeof globalThis & { aulaFlowSql?: SqlPostgres };
+export const sql = cache.aulaFlowSql ?? criarSql(url);
+if (process.env.NODE_ENV !== 'production') cache.aulaFlowSql = sql;

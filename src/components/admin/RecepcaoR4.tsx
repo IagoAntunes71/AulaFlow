@@ -1,4 +1,5 @@
 'use client';
+import { iniciarPollingVisivel } from '@/lib/polling-visivel';
 import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@/components/ui/ModuleLoadingState';
 import EditarAgendaLoteR4, { acoesAgendaLote, type AcaoAgendaLote } from './EditarAgendaLoteR4';
 import { TextoLayoutR4 } from './ConteudoLayoutR4';
@@ -145,10 +146,8 @@ export default function RecepcaoR4({ unidades, professores, alunos, perfil, escu
             } finally { atualizando = false; }
         }
         const tempo = setTimeout(() => void consultar(), 180);
-        const timer = setInterval(() => void consultar(true), 5000);
-        const noFoco = () => void consultar(true);
-        window.addEventListener('focus', noFoco);
-        return () => { pedido.abort(); clearTimeout(tempo); clearInterval(timer); window.removeEventListener('focus', noFoco); };
+        const pararPolling = iniciarPollingVisivel(() => void consultar(true));
+        return () => { pedido.abort(); clearTimeout(tempo); pararPolling(); };
     }, [consulta]);
 
     function limparSelecao() {

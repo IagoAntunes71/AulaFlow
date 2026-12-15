@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { config } from 'dotenv';
-import { neon } from '@neondatabase/serverless';
+import { criarSql } from '../src/lib/db-postgres';
 
 type Cadastro = { id: number; nome: string };
 type Aluno = Cadastro & { colegio: string; serie: string };
@@ -73,7 +73,7 @@ async function executar() {
     }
     config({ path: '.env.local', quiet: true });
     if (!process.env.DATABASE_URL) throw new Error('Configure DATABASE_URL em .env.local.');
-    const sql = neon(process.env.DATABASE_URL);
+    const sql = criarSql(process.env.DATABASE_URL);
     const [alunos, professores, unidades] = await sql.transaction([
         sql`SELECT id, nome_aluno AS nome, coalesce(colegio_nome, '') AS colegio, coalesce(serie, '') AS serie FROM alunos`,
         sql`SELECT id, nome FROM professores`,

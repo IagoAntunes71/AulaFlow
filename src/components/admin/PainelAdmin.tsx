@@ -1,4 +1,5 @@
 'use client';
+import { iniciarPollingVisivel } from '@/lib/polling-visivel';
 import ModuleLoadingState, { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { useTituloAbaR4 } from '@/lib/use-titulo-aba-r4';
 import TopbarAdminR4 from './TopbarAdminR4';
@@ -360,12 +361,10 @@ export default function PainelAdmin({
             try { await carregarDados(pedido.signal, true); }
             finally { atualizando = false; }
         }
-        const timer = window.setInterval(() => void atualizarAgenda(), 5000);
-        window.addEventListener('focus', atualizarAgenda);
+        const pararPolling = iniciarPollingVisivel(() => void atualizarAgenda());
         return () => {
             pedido.abort();
-            clearInterval(timer);
-            window.removeEventListener('focus', atualizarAgenda);
+            pararPolling();
         };
     }, [autenticado, aba, carregarDados]);
 
