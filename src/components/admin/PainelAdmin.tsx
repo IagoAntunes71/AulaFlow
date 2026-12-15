@@ -304,6 +304,7 @@ export default function PainelAdmin({
                 params.set('escopo', 'mapa');
             }
             else if (mesConsulta) params.set('mesProfessor', mesConsulta);
+            else if (inicio) params.set('escopo', 'inicio');
             else if (somenteReferencias) params.set('escopo', 'referencias');
             const url = '/api/admin/painel?' + params;
             const res = await fetch(url, { cache: 'no-store', signal });
@@ -357,7 +358,7 @@ export default function PainelAdmin({
         } finally {
             if (!silencioso && !signal?.aborted) setCarregandoDados(false);
         }
-    }, [mapa, mesConsulta, consultaMapa, somenteReferencias]);
+    }, [mapa, mesConsulta, consultaMapa, somenteReferencias, inicio]);
 
     useEffect(() => {
         if (!autenticado) return;
@@ -1138,8 +1139,10 @@ export default function PainelAdmin({
                                  : 'max-w-full px-4 sm:px-8 py-6'
                      } w-full mx-auto transition-all motion-reduce:transition-none`}
                 >
-                    {aba === 'inicio' && (painelInicial ? <ModuleLoadingState title="Carregando painel..." dark={escuro} /> : erroPainel ? <p role="alert">{erroPainel}</p> :
+                    {aba === 'inicio' && (
                             <InicioAdminR4 perfil={perfilAtual} unidades={unidades} resumo={resumoSemana}
+                                carregandoResumo={painelInicial || (carregandoDados && !resumoSemana)}
+                                erroResumo={erroPainel}
                                 modulos={itensVisiveis.filter((item) => item.id !== 'inicio' && (item.id === 'portal' || !MODULOS_PORTAL.includes(item.id)))} escuro={escuro}>
                                 {admin && <section className="space-y-2" {...editorLayout.item('bloco_feedback', 'secoes', 'Metas de feedback')}>
                                     <RelatorioOperacaoR4 painel="metas" perfil={perfilAtual.role} compacto />

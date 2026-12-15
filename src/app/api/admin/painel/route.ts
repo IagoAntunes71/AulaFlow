@@ -44,17 +44,19 @@ export async function GET(req: NextRequest) {
     const escopo = req.nextUrl.searchParams.get('escopo');
     const mapa = datasMapa.length > 0 && escopo === 'mapa';
     const referencias = datasMapa.length === 0 && !mesProfessor && escopo === 'referencias';
+    const inicio = datasMapa.length === 0 && !mesProfessor && escopo === 'inicio';
+    const semDetalhes = referencias || inicio;
     const inicioMes = mesProfessor ? mesProfessor + '-01' : null;
 
     try {
         if (!referencias) await garantirHistoricoAgendamento();
-        const cfg = referencias ? null : await lerOperacaoR4();
+        const cfg = semDetalhes ? null : await lerOperacaoR4();
         const outrasAgendas = cfg ? podeOperacao(cfg, sessao.role, 'outrasAgendas') : false;
         const todosAlunos = cfg ? podeOperacao(cfg, sessao.role, 'todosAlunos') : false;
         const modoChaveMestra = await obterModoChaveMestra();
         const statusChaveMestra = avaliarStatusChaveMestra(modoChaveMestra);
 
-        if (!referencias) await garantirEstruturaContasResponsaveis();
+        if (!semDetalhes) await garantirEstruturaContasResponsaveis();
         await garantirTabelaAdmins();
         await garantirCamposProfessores();
 
@@ -115,7 +117,7 @@ export async function GET(req: NextRequest) {
         ) contato ON true
         ORDER BY u.nome ASC, p.nome ASC
       `,
-            mapa || referencias ? [] : sql`
+            mapa || semDetalhes ? [] : sql`
         SELECT
           r.id,
           COALESCE(NULLIF(trim(r.nome), ''), 'Responsável') AS nome,
@@ -134,7 +136,7 @@ export async function GET(req: NextRequest) {
         ))
         ORDER BY r.nome ASC, r.id ASC
       `,
-            referencias ? [] : sql`
+            semDetalhes ? [] : sql`
         SELECT
           al.id,
           al.responsavel_id,
@@ -168,7 +170,7 @@ export async function GET(req: NextRequest) {
         ))
         ORDER BY COALESCE(NULLIF(trim(r.nome), ''), NULLIF(trim(al.responsavel_nome), ''), al.nome_aluno) ASC, al.nome_aluno ASC
       `,
-            mapa || referencias ? [] : sql`
+            mapa || semDetalhes ? [] : sql`
         SELECT
           id,
           to_char(data, 'YYYY-MM-DD') AS data,
@@ -178,7 +180,7 @@ export async function GET(req: NextRequest) {
         ORDER BY data DESC
         LIMIT 90
       `,
-            referencias ? [] : sql`
+            semDetalhes ? [] : sql`
         SELECT
           a.id,
           a.unidade_id,
@@ -263,7 +265,7 @@ export async function GET(req: NextRequest) {
         ORDER BY a.data DESC, COALESCE(a.hora_inicio, a.horario) ASC
         LIMIT ${mesProfessor || datasMapa.length ? null : 250}
       `,
-            referencias ? [] : sql`
+            semDetalhes ? [] : sql`
                 SELECT
                     b.id,
                     b.professor_id,

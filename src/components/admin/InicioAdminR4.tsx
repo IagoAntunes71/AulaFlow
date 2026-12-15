@@ -10,6 +10,7 @@ import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { formatarDataBR, type PerfilAdmin, type UnidadeAdmin } from './types';
 import { CardsLayoutR4, IconeLayoutR4, TextoLayoutR4, TextosLivresR4 } from './ConteudoLayoutR4';
 import { useLayoutR4 } from './EditorLayoutR4';
+import { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import css from './InicioAdmin.module.css';
 
 type QuantidadesSemana = { total: number; marcadas: number; realizadas: number; desmarcadas: number };
@@ -49,8 +50,9 @@ function GraficoSemana({ dias }: { dias: NonNullable<ResumoSemana['dias']> }) {
     </figure>;
 }
 
-export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escuro, children }: {
+export default function InicioAdminR4({ perfil, unidades, resumo, carregandoResumo, erroResumo, modulos, escuro, children }: {
     perfil: PerfilAdmin; unidades: UnidadeAdmin[]; resumo: ResumoSemana | null;
+    carregandoResumo: boolean; erroResumo?: string;
     modulos: { id: PaginaAdmin; rotulo: string; subtitulo: string; icone: ReactNode }[];
     escuro: boolean; children?: ReactNode;
 }) {
@@ -112,10 +114,12 @@ export default function InicioAdminR4({ perfil, unidades, resumo, modulos, escur
                 <div className={css.cabecalho}><h2 id="r4-resumo-semana"><TextoLayoutR4 id="bloco_semana" campo="titulo" texto={textoR4('Aulas da semana')} /></h2>
                     {resumo && <small>{formatarDataBR(resumo.inicio).slice(0, 5)} a {formatarDataBR(resumo.fim).slice(0, 5)}</small>}
                 </div>
-                <div className={css.conteudoResumo}>
+                {carregandoResumo && <InlineLoadingState title="Buscando resumo da semana." />}
+                {erroResumo && !carregandoResumo && <p role="alert">{erroResumo}</p>}
+                <div className={css.conteudoResumo} aria-busy={carregandoResumo}>
                     <dl className={css.numeros} data-r4-layout-grid="dois">{numeros.map(({ Icone, ...item }) => <div key={item.id} data-cor={item.cor}
                         {...layout?.item('semana_' + item.id, 'semana', textoR4(item.titulo))}>
-                        <dt><Icone size={15} aria-hidden="true" /><TextoLayoutR4 id={'semana_' + item.id} campo="rotulo" texto={textoR4(item.titulo)} /></dt><dd>{item.valor ?? '—'}</dd>
+                        <dt><Icone size={15} aria-hidden="true" /><TextoLayoutR4 id={'semana_' + item.id} campo="rotulo" texto={textoR4(item.titulo)} /></dt><dd className={carregandoResumo ? 'motion-safe:animate-pulse' : undefined}>{item.valor ?? '-'}</dd>
                     </div>)}</dl>
                     {resumo?.dias?.length ? <GraficoSemana dias={resumo.dias} /> : null}
                 </div>
