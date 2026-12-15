@@ -523,6 +523,12 @@ export async function POST(req: NextRequest) {
       `.catch((erro) => console.error("Falha ao registrar a notificação:", erro));
         }
 
+        if (!(usarBotoesCRM ? notif.enviado : entregaWhatsApp)) {
+            await sql`INSERT INTO r4_agendamento_historico (agendamento_id, acao, responsavel)
+                VALUES (${agendamentoId}, 'Falha no envio da confirmação pelo Portal', 'Portal do Aluno')`
+                .catch(() => console.error('Falha ao registrar o aviso de WhatsApp do portal.'));
+        }
+
         return NextResponse.json(
             {
                 sucesso: true,

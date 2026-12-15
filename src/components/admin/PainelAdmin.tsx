@@ -73,6 +73,7 @@ import AdminColegios from '@/components/AdminColegios';
 import FichaAlunosR4 from './FichaAlunosR4';
 import AbaDatas from './AbaDatas';
 import AbaMapaDia from './AbaMapaDia';
+import AvisosEquipeR4 from './AvisosEquipeR4';
 import ComunicadosProfessorR4 from './ComunicadosProfessorR4';
 import PainelProfessorR4 from './PainelProfessorR4';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
@@ -1009,6 +1010,7 @@ export default function PainelAdmin({
 
     return (
         <div className="r4-admin min-h-screen flex data-[tema=claro]:[&_.r4-admin-sidebar]:!text-slate-800 data-[tema=claro]:[&_.r4-sidebar-item]:!text-slate-800 data-[tema=claro]:[&_.r4-sidebar-icone]:!text-slate-600 data-[tema=claro]:[&_.r4-sidebar-rotulo_small]:!text-slate-600 data-[tema=claro]:[&_.r4-sidebar-perfil]:!text-slate-800 data-[tema=claro]:[&_.r4-sidebar-perfil_small]:!text-slate-600 data-[tema=claro]:[&_.r4-admin-sidebar_a]:!text-slate-800 data-[tema=claro]:[&_.r4-admin-sidebar_button]:!text-slate-700" data-tema={escuro ? 'escuro' : 'claro'} data-visao-geral={inicio || undefined} style={variaveisCoresR4(paleta[tema])}>
+            <AvisosEquipeR4 key={perfilAtual.id} escuro={escuro} />
             <input
                 ref={inputFotoRapidaRef}
                 type="file"

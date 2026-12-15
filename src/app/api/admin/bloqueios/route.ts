@@ -21,7 +21,8 @@ function erro(error: string, status: number) {
 }
 
 function ator(sessao: SessaoAdmin) {
-    return sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + ' · Conta ' + sessao.id}, true)`;
+    const cargo = sessao.role === 'professor' ? ' · Professor' : '';
+    return sql`SELECT set_config('r4.ator_agenda', ${sessao.nome + cargo + ' · Conta ' + sessao.id}, true)`;
 }
 
 function podeGerenciar(sessao: SessaoAdmin) {

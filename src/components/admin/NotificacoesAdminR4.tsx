@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'motion/react';
 import { Bell, Check, ReceiptText, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { eventoAvisosEquipe } from './AvisosEquipeR4';
 
 const abas = ['Todas', 'Fechamento', 'Pix', 'Sistema'] as const;
 type Aba = typeof abas[number];
@@ -60,6 +61,10 @@ export default function NotificacoesAdminR4({ estado, fechar }: {
                 <Check size={14} aria-hidden="true" /> Marcar todas como lidas
             </button>
         </header>
+        <button type="button" className="mx-2 mt-2 rounded-lg border border-sky-500/25 px-3 py-2 text-xs font-bold motion-safe:transition-colors hover:bg-sky-500/10"
+            onClick={() => { fechar(); window.dispatchEvent(new Event(eventoAvisosEquipe)); }}>
+            Ver avisos da equipe
+        </button>
         <div role="group" aria-label="Categoria" className="mt-2 flex overflow-x-auto border-b border-current/10">
             {abas.map(item => <button type="button" key={item} aria-pressed={aba === item}
                 className="relative shrink-0 px-2 py-2 text-xs font-semibold" onClick={() => setAba(item)}>
