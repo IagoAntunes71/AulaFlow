@@ -10,8 +10,7 @@ import { useLayoutR4 } from './EditorLayoutR4';
 import { useTextoR4 } from '@/components/TextosInterfaceR4';
 
 import { materiaBase, materiasBase } from '@/lib/materia-aula';
-import { useOperacaoR4 } from './OperacaoPainelR4';
-import { CORES_STATUS_R4, podeOperacao } from '@/lib/operacao-r4';
+import { CORES_STATUS_R4, podeOperacao, type OperacaoR4 } from '@/lib/operacao-r4';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { enderecoMapa } from '@/lib/admin-navegacao';
@@ -212,6 +211,7 @@ export default function AbaMapaDia({
                                        classes,
                                        modoTelaCheia = false,
                                        onRecarregarDadosAction,
+                                       distribuicoesMapa, operacao: cfg,
                                        onDatasMapaChange,
                                    }: {
     roleUsuario?: RoleSistema;
@@ -227,12 +227,13 @@ export default function AbaMapaDia({
     escuro: boolean;
     classes: TemaClasses;
     modoTelaCheia?: boolean;
+    distribuicoesMapa: Array<{ data: string; professor_id: number; unidade_id: number }>;
+    operacao: OperacaoR4;
     onDatasMapaChange: (datas: string) => void;
     onRecarregarDadosAction: () => Promise<void>;
 }) {
     const textoR4 = useTextoR4();
     const { clsCard, clsSubCard, clsTitulo, clsSubtexto } = classes;
-    const { cfg } = useOperacaoR4();
     const inicioMapa = 8 * 60;
     const fimMapa = Math.max(21, cfg.ultimaHora + 1) * 60;
     const [apresentacao, setApresentacao] = useState(false);
@@ -416,38 +417,18 @@ export default function AbaMapaDia({
     const datasConsulta = datasComVizinhos(datasVisiveis, periodoVisivel);
     useEffect(() => { onDatasMapaChange(datasConsulta); }, [datasConsulta, onDatasMapaChange]);
 
-    const [distribuicoes, setDistribuicoes] = useState<DistribuicoesMapa>({});
-    const [consultaDistribuicao, setConsultaDistribuicao] = useState('');
-    const [erroDistribuicao, setErroDistribuicao] = useState('');
-    const [tentativaDistribuicao, setTentativaDistribuicao] = useState(0);
-    const datasAgenda = useMemo(() => new Set(erroPainel ? [] : (datasCarregadas ?? '').split(',')), [datasCarregadas, erroPainel]);
-    const datasDistribuicao = useMemo(() => new Set(consultaDistribuicao.split(',')), [consultaDistribuicao]);
-    const aguardaMapa = carregandoPainel || datasVisiveis.some((data) => !datasAgenda.has(data) || !datasDistribuicao.has(data));
+    const distribuicoes = useMemo(() => {
+        const porDia: DistribuicoesMapa = {};
+        for (const item of distribuicoesMapa) {
+            (porDia[item.data] ??= {})[item.professor_id] = item.unidade_id;
+        }
+        return porDia;
+    }, [distribuicoesMapa]);
+    const datasAgenda = useMemo(() => new Set((datasCarregadas ?? '').split(',')), [datasCarregadas]);
+    const aguardaMapa = carregandoPainel || datasVisiveis.some((data) => !datasAgenda.has(data));
     const falhaMapa = datasCarregadas === datasConsulta ? erroPainel : undefined;
     const entradaMapa = useModuleEntryLoading(aguardaMapa && !falhaMapa);
     const [distribuirAberto, setDistribuirAberto] = useState(false);
-    useEffect(() => {
-        const controlador = new AbortController();
-        fetch('/api/admin/distribuicao-unidades?datas=' + encodeURIComponent(datasConsulta), { signal: controlador.signal })
-            .then(async resposta => {
-                if (!resposta.ok) throw new Error('Falha ao carregar a distribuição do dia.');
-                const resultado = await resposta.json() as { distribuicoes: Array<{ professor_id: number; data: string; unidade_id: number }> };
-                if (controlador.signal.aborted) return;
-                const porDia: DistribuicoesMapa = {};
-                for (const item of resultado.distribuicoes) {
-                    (porDia[item.data] ??= {})[item.professor_id] = item.unidade_id;
-                }
-                setDistribuicoes(porDia);
-                setErroDistribuicao('');
-                setConsultaDistribuicao(datasConsulta);
-            }).catch(() => {
-                if (!controlador.signal.aborted) {
-                    setErroDistribuicao('Não foi possível carregar a distribuição. Clique para tentar novamente.');
-                    setConsultaDistribuicao(datasConsulta);
-                }
-            });
-        return () => controlador.abort();
-    }, [datasConsulta, tentativaDistribuicao]);
 
     const gruposProfessores = useMemo(() => agruparProfessoresMapa(professores, unidades), [professores, unidades]);
     const distribuicoesPorGrupo = useMemo(() => {
@@ -520,7 +501,7 @@ export default function AbaMapaDia({
                 const fim = Math.min(fimMapa, intervalo.fim);
                 return fim > inicio ? { inicio, fim } : null;
             };
-            const diaPronto = datasAgenda.has(data) && datasDistribuicao.has(data);
+            const diaPronto = datasAgenda.has(data);
             const aulas = diaPronto ? agendamentos.flatMap((aula) => {
                 if (aula.data !== data || !perfis.some((p) => correspondeProfessor(aula, p))) return [];
                 if (!ehProfessor && unidadeIdAtiva && !distribuicoesPorGrupo[data]?.[prof.id]) {
@@ -551,7 +532,7 @@ export default function AbaMapaDia({
             };
         });
     }, [agendamentos, bloqueios, unidades, unidadeIdAtiva, dataGlobal, datasPorProfessor, ehProfessor, faixaDiasSemana,
-        datasAgenda, datasDistribuicao, distribuicoesPorGrupo, gruposProfessores, professorSemana, professores, professoresVisiveis,
+        datasAgenda, distribuicoesPorGrupo, gruposProfessores, professorSemana, professores, professoresVisiveis,
         semana, semanaExpandida, podeVerOutrasAgendas, inicioMapa, fimMapa, ocultarCanceladas]);
 
     const layout = useLayoutR4();
@@ -931,15 +912,9 @@ export default function AbaMapaDia({
                             </select>
                         )}
                         {roleUsuario === 'admin' && <button type="button"
-                            className={styles.botao + ' rounded-xl px-3.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-sky-500'}
-                            disabled={!datasDistribuicao.has(dataGlobal)}
-                            title={erroDistribuicao || undefined}
-                            onClick={() => {
-                                if (erroDistribuicao) {
-                                    setConsultaDistribuicao('');
-                                    setTentativaDistribuicao(atual => atual + 1);
-                                } else setDistribuirAberto(true);
-                            }}>
+                            className={styles.botao + ' rounded-xl px-3.5 transition-[color,background-color,transform] duration-150 motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-sky-500'}
+                            disabled={aguardaMapa || Boolean(falhaMapa)}
+                            onClick={() => setDistribuirAberto(true)}>
                             <ArrowRightLeft aria-hidden="true" />Distribuir unidades
                             {totalRemanejados > 0 && (
                                 <span className="rounded-full bg-sky-500/15 px-1.5 text-[11px]">{totalRemanejados}</span>
@@ -1561,10 +1536,9 @@ export default function AbaMapaDia({
                 distribuicao={distribuicoes[dataGlobal] ?? {}}
                 escuro={escuro}
                 onFechar={() => setDistribuirAberto(false)}
-                onSalvo={dia => {
-                    setDistribuicoes(atual => ({ ...atual, [dataGlobal]: dia }));
+                onSalvo={() => {
                     setDistribuirAberto(false);
-                    setTentativaDistribuicao(atual => atual + 1);
+                    void onRecarregarDadosAction();
                 }}
             />}
 

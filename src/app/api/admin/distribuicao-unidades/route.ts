@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
+import { consultarDistribuicaoUnidades } from '@/lib/distribuicao-unidades-db';
 
 function dataValida(valor: unknown): valor is string {
     if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor) || valor.startsWith('0000')) return false;
@@ -18,12 +19,7 @@ export async function GET(req: NextRequest) {
     if (datas.length > 366 || !datas.every(dataValida)) {
         return NextResponse.json({ error: 'Informe datas válidas.' }, { status: 400 });
     }
-    const distribuicoes = await sql`
-        SELECT d.professor_id, to_char(d.data, 'YYYY-MM-DD') AS data, coalesce(u.unidade_presencial_id, d.unidade_id) AS unidade_id
-        FROM r4_distribuicao_unidades d
-        JOIN unidades u ON u.id = d.unidade_id AND u.ativa
-        WHERE d.data = ANY(${datas}::date[])
-    `;
+    const distribuicoes = await consultarDistribuicaoUnidades(datas);
     return NextResponse.json({ distribuicoes });
 }
 

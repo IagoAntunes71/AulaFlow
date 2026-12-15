@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { garantirHistoricoAgendamento } from '@/lib/agendamento-historico';
 import { materiaAposentada } from '@/lib/materia-aula';
 import { sql } from '@/lib/db';
+import { consultarDistribuicaoUnidades } from '@/lib/distribuicao-unidades-db';
 import { garantirTabelaAdmins, lerSessaoAdmin } from '@/lib/admin-auth';
 import { obterModoChaveMestra } from '@/app/api/admin/configuracoes/route';
 import { avaliarStatusChaveMestra } from '@/lib/horarios-reforco';
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
         const dia = new Date(data + 'T12:00:00Z');
         return !/^\d{4}-\d{2}-\d{2}$/.test(data) || !Number.isFinite(dia.getTime()) || dia.toISOString().slice(0,10) !== data;
     })) return NextResponse.json({ error: 'Datas inválidas para o mapa.' }, { status: 400 });
+    const mapa = datasMapa.length > 0 && req.nextUrl.searchParams.get('escopo') === 'mapa';
     const inicioMes = mesProfessor ? mesProfessor + '-01' : null;
 
     try {
@@ -53,6 +55,8 @@ export async function GET(req: NextRequest) {
             agendamentos,
             bloqueios,
             resumoSemanaRaw,
+            distribuicoes,
+            perfilMapa,
         ] = await Promise.all([
             sql`
         SELECT id, nome, ativa, unidade_presencial_id
@@ -99,7 +103,7 @@ export async function GET(req: NextRequest) {
         ) contato ON true
         ORDER BY u.nome ASC, p.nome ASC
       `,
-            sql`
+            mapa ? [] : sql`
         SELECT
           r.id,
           COALESCE(NULLIF(trim(r.nome), ''), 'Responsável') AS nome,
@@ -136,12 +140,12 @@ export async function GET(req: NextRequest) {
             (r.pin_bloqueado_ate IS NOT NULL AND r.pin_bloqueado_ate > now())
             OR (al.pin_bloqueado_ate IS NOT NULL AND al.pin_bloqueado_ate > now())
           ) AS pin_bloqueado,
-          (
+          CASE WHEN ${mapa} THEN 0 ELSE (
             SELECT COUNT(*)::int
             FROM agendamentos ag
             WHERE ag.aluno_id = al.id
               AND COALESCE(ag.status, 'confirmado') <> 'cancelado'
-          ) AS total_aulas
+          ) END AS total_aulas
         FROM alunos al
         LEFT JOIN responsaveis r ON r.id = al.responsavel_id
         WHERE COALESCE(al.ativo, true) = true AND (${todosAlunos} OR EXISTS (
@@ -152,7 +156,7 @@ export async function GET(req: NextRequest) {
         ))
         ORDER BY COALESCE(NULLIF(trim(r.nome), ''), NULLIF(trim(al.responsavel_nome), ''), al.nome_aluno) ASC, al.nome_aluno ASC
       `,
-            sql`
+            mapa ? [] : sql`
         SELECT
           id,
           to_char(data, 'YYYY-MM-DD') AS data,
@@ -272,7 +276,7 @@ export async function GET(req: NextRequest) {
                   ))
                 ORDER BY b.data ASC, b.hora_inicio ASC
       `,
-            sql`
+            mapa ? [] : sql`
                 WITH semana AS (
                     SELECT date_trunc('week', now() AT TIME ZONE 'America/Bahia')::date AS inicio
                 ), dias AS (
@@ -298,6 +302,8 @@ export async function GET(req: NextRequest) {
                         'realizadas', realizadas, 'desmarcadas', desmarcadas) ORDER BY data) AS dias
                 FROM dias GROUP BY inicio
             `,
+            mapa ? consultarDistribuicaoUnidades(datasMapa) : [],
+            mapa && sessao.id > 0 ? sql`SELECT foto_url FROM admins_sistema WHERE id = ${sessao.id}` : [],
         ]);
 
         const listaAlunos = alunosRaw as {
@@ -339,7 +345,7 @@ export async function GET(req: NextRequest) {
         });
 
         return NextResponse.json({
-            sessao,
+            sessao: mapa ? { ...sessao, foto_url: perfilMapa[0]?.foto_url ?? null } : sessao,
             resumoSemana: resumoSemanaRaw[0] ?? null,
             chaveMestra: sessao.role === 'admin' ? {
                 modo: modoChaveMestra,
@@ -355,6 +361,7 @@ export async function GET(req: NextRequest) {
                     { ...aula, nome_responsavel: '', whatsapp_responsavel: '', whatsapp_link_aula: null };
             }) : agendamentos,
             bloqueios,
+            distribuicoes,
         });
     } catch (error) {
         console.error('Erro ao carregar painel admin:', error);

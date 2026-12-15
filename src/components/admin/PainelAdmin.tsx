@@ -274,23 +274,28 @@ export default function PainelAdmin({
         }
     }, []);
 
+    const [distribuicoesMapa, setDistribuicoesMapa] = useState<Array<{ data: string; professor_id: number; unidade_id: number }>>([]);
     const [datasMapa, setDatasMapa] = useState('');
     const painelInicial = estadoPainel === null;
     const erroPainel = estadoPainel?.erro;
     const consultaMapa = aba === 'mapa' ? datasMapa : '';
+    const carregarDadosPerfil = autenticado && (!mapa || modalPerfilAberto);
     useEffect(() => {
-        if (!autenticado) return;
+        if (!carregarDadosPerfil) return;
         const pedido = new AbortController();
         void carregarPerfisETextos(pedido.signal);
         return () => pedido.abort();
-    }, [autenticado, carregarPerfisETextos]);
+    }, [carregarDadosPerfil, carregarPerfisETextos]);
 
     const carregarDados = useCallback(async (signal?: AbortSignal, silencioso = false) => {
         if (mapa && !consultaMapa) return;
         if (!silencioso) setCarregandoDados(true);
         try {
             const params = new URLSearchParams();
-            if (consultaMapa) params.set('datasMapa', consultaMapa);
+            if (consultaMapa) {
+                params.set('datasMapa', consultaMapa);
+                params.set('escopo', 'mapa');
+            }
             else if (mesConsulta) params.set('mesProfessor', mesConsulta);
             const url = '/api/admin/painel?' + params;
             const res = await fetch(url, { cache: 'no-store', signal });
@@ -307,6 +312,7 @@ export default function PainelAdmin({
             if (json.sessao) {
                 setPerfilAtual((prev) => ({
                     ...prev,
+                    ...(consultaMapa ? { foto_url: json.sessao.foto_url ?? null } : {}),
                     id: json.sessao.id,
                     nome: json.sessao.nome,
                     email: json.sessao.email,
@@ -331,6 +337,7 @@ export default function PainelAdmin({
             setAgendamentos(json.agendamentos || []);
             setResumoSemana(json.resumoSemana || null);
             setBloqueios(json.bloqueios || []);
+            setDistribuicoesMapa(json.distribuicoes || []);
             setEstadoPainel({ mapa: consultaMapa });
 
         } catch (erro) {
@@ -1496,6 +1503,8 @@ export default function PainelAdmin({
                             alunos={alunos}
                             agendamentos={agendamentos}
                             bloqueios={bloqueios}
+                            distribuicoesMapa={distribuicoesMapa}
+                            operacao={operacao}
                             onDatasMapaChange={setDatasMapa}
                             escuro={escuro}
                             classes={classesCompartilhadas}
