@@ -27,7 +27,7 @@ async function registroEquipe() {
     throw new Error('O serviço do R4 Equipe ainda está iniciando. Tente novamente.');
 }
 
-async function inscricaoEquipe() {
+export async function inscricaoEquipe() {
     if (!('serviceWorker' in navigator)) return null;
     const registro = await navigator.serviceWorker.getRegistration('/admin');
     if (registro && new URL(registro.scope).pathname.replace(/\/$/, '') === '/admin') {
@@ -36,7 +36,7 @@ async function inscricaoEquipe() {
     return null;
 }
 
-async function chamadaPush(dados: object) {
+export async function chamadaPush(dados: object) {
     const res = await fetch('/api/admin/push', {
         signal: AbortSignal.timeout(12000),
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados),
@@ -54,6 +54,30 @@ export async function desativarPushEquipe() {
     } finally {
         await inscricao.unsubscribe();
     }
+}
+
+export async function ativarPushEquipe() {
+    if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+        throw new Error('No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador compatível.');
+    }
+    const permissao = Notification.permission === 'default'
+        ? await comPrazo(Notification.requestPermission(), 'A permissão do aparelho')
+        : Notification.permission;
+    if (permissao !== 'granted') throw new Error('Permita as notificações nas configurações do aparelho.');
+    const registro = await registroEquipe();
+    const res = await fetch('/api/admin/push', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
+    const { chave, error } = await res.json();
+    if (!res.ok || typeof chave !== 'string' || !chave) throw new Error(error || 'O envio de notificações da equipe ainda não foi configurado.');
+    const chaveBinaria = Uint8Array.from(atob(chave.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    let sub = await comPrazo(registro.pushManager.getSubscription(), 'A consulta da inscrição');
+    const chaveAtual = sub?.options.applicationServerKey;
+    if (sub && chaveAtual && (chaveAtual.byteLength !== chaveBinaria.byteLength || new Uint8Array(chaveAtual).some((b, i) => b !== chaveBinaria[i]))) {
+        await comPrazo(sub.unsubscribe(), 'A atualização da inscrição');
+        sub = null;
+    }
+    sub ??= await comPrazo(registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBinaria }), 'A inscrição no serviço de notificações');
+    await chamadaPush({ acao: 'ativar', ...sub.toJSON() });
+    return sub;
 }
 
 const botao = 'rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 ease-out active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-sky-500/50 disabled:opacity-60';
@@ -91,26 +115,7 @@ export default function NotificacoesEquipeR4({ escuro, refSino, atualizarAtivo, 
         setOcupado(true);
         setMensagem('');
         try {
-            if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
-                throw new Error('No iPhone, abra o R4 Equipe pelo ícone instalado na Tela de Início. Em outros aparelhos, use um navegador compatível.');
-            }
-            const permissao = Notification.permission === 'default'
-                ? await comPrazo(Notification.requestPermission(), 'A permissão do aparelho')
-                : Notification.permission;
-            if (permissao !== 'granted') throw new Error('Permita as notificações nas configurações do aparelho.');
-            const registro = await registroEquipe();
-            const res = await fetch('/api/admin/push', { cache: 'no-store', signal: AbortSignal.timeout(12000) });
-            const { chave, error } = await res.json();
-            if (!res.ok || typeof chave !== 'string' || !chave) throw new Error(error || 'O envio de notificações da equipe ainda não foi configurado.');
-            const chaveBinaria = Uint8Array.from(atob(chave.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-            let sub = await comPrazo(registro.pushManager.getSubscription(), 'A consulta da inscrição');
-            const chaveAtual = sub?.options.applicationServerKey;
-            if (sub && chaveAtual && (chaveAtual.byteLength !== chaveBinaria.byteLength || new Uint8Array(chaveAtual).some((b, i) => b !== chaveBinaria[i]))) {
-                await comPrazo(sub.unsubscribe(), 'A atualização da inscrição');
-                sub = null;
-            }
-            sub ??= await comPrazo(registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveBinaria }), 'A inscrição no serviço de notificações');
-            await chamadaPush({ acao: 'ativar', ...sub.toJSON() });
+            await ativarPushEquipe();
             setAtivo(true);
             setMensagem('Notificações ativadas neste aparelho.');
         } catch (erro) {
@@ -120,7 +125,6 @@ export default function NotificacoesEquipeR4({ escuro, refSino, atualizarAtivo, 
             setOcupado(false);
         }
     }
-
     useEffect(() => {
         refAtivar.current = () => { void executar(); };
         return () => { refAtivar.current = null; };

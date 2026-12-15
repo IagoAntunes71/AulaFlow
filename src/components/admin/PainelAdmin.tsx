@@ -491,7 +491,7 @@ export default function PainelAdmin({
     }
 
     async function handleLogout() {
-        if (perfilAtual.role === 'professor') await desativarPushEquipe().catch(() => {});
+        await desativarPushEquipe().catch(() => {});
         const resposta = await fetch('/api/admin/login', { method: 'DELETE' });
         if (!resposta.ok && perfilAtual.role === 'professor') throw new Error('Não foi possível sair.');
         setAutenticado(false);

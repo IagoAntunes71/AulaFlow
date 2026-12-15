@@ -7,6 +7,7 @@ import { BellRing, Check, Volume2, X } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { iniciarPollingVisivel } from '@/lib/polling-visivel';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
+import { ativarPushEquipe, chamadaPush, inscricaoEquipe } from '@/components/pwa/NotificacoesEquipeR4';
 
 export const eventoAvisosEquipe = 'r4:abrir-avisos-equipe';
 
@@ -33,6 +34,8 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
     const [listaAberta, setListaAberta] = useState(false);
     const [somAtivo, setSomAtivo] = useState(() => somEquipe?.state === 'running');
     const [salvando, setSalvando] = useState(false);
+    const [configurandoPush, setConfigurandoPush] = useState(false);
+    const [mensagemPush, setMensagemPush] = useState('');
     const reduzir = useReducedMotion();
 
     const avisoAtual = itens.find(aviso => aviso.modal && !aviso.lido);
@@ -164,6 +167,25 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
         }
     }
 
+    async function configurarPush(testar: boolean) {
+        if (configurandoPush) return;
+        setConfigurandoPush(true);
+        try {
+            if (testar) {
+                const inscricao = await inscricaoEquipe();
+                if (!inscricao) throw new Error('Ative os avisos deste aparelho antes de testar.');
+                await chamadaPush({ acao: 'teste', endpoint: inscricao.endpoint });
+            } else {
+                await ativarPushEquipe();
+            }
+            setMensagemPush(testar ? 'Notificação de teste enviada.' : 'Avisos em segundo plano ativados neste aparelho.');
+        } catch (erro) {
+            setMensagemPush(erro instanceof Error ? erro.message : 'Não foi possível configurar os avisos.');
+        } finally {
+            setConfigurandoPush(false);
+        }
+    }
+
     const cor = escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-[#0F172A]';
     const secundario = 'rounded-xl border border-sky-500/30 px-3 py-2 text-sm font-semibold motion-safe:transition-colors hover:bg-sky-500/10';
 
@@ -182,6 +204,15 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
                     {!avisoAtual && <button type="button" className={secundario} aria-label="Fechar avisos"
                         onClick={() => setListaAberta(false)}><X size={16} /></button>}
                 </header>
+                <div className="space-y-2 border-b border-sky-500/20 px-5 py-3">
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" className={secundario} disabled={configurandoPush}
+                            onClick={() => void configurarPush(false)}>Ativar avisos com a aba fechada</button>
+                        <button type="button" className={secundario} disabled={configurandoPush}
+                            onClick={() => void configurarPush(true)}>Testar notificação</button>
+                    </div>
+                    {mensagemPush && <p role="status" className="text-xs">{mensagemPush}</p>}
+                </div>
                 {avisoAtual ? <div className="space-y-3 px-5 py-5">
                     <p className={'text-xs font-bold uppercase tracking-wide ' + (escuro ? 'text-[#38BDF8]' : 'text-[#0369A1]')}>
                         {avisoAtual.urgente ? 'Atenção imediata' : avisoAtual.categoria}

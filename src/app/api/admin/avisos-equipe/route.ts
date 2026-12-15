@@ -2,27 +2,7 @@ import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { sql } from '@/lib/db';
 import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { enderecoMapa } from '@/lib/admin-navegacao';
-
-const horarios = [690, 750, 810];
-let preparo: Promise<unknown> | undefined;
-
-function prepararAvisos() {
-    preparo ??= sql.transaction([
-        sql`SELECT pg_advisory_xact_lock(840487)`,
-        sql`CREATE TABLE IF NOT EXISTS r4_avisos_equipe_leituras (
-            conta_id integer NOT NULL, aviso_id text NOT NULL,
-            lido_em timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (conta_id, aviso_id)
-        )`,
-        sql`CREATE TABLE IF NOT EXISTS r4_avisos_equipe_horarios (
-            dia date NOT NULL, minuto integer NOT NULL, pendentes integer NOT NULL,
-            capturado_em timestamptz NOT NULL DEFAULT now(),
-            PRIMARY KEY (dia, minuto)
-        )`,
-        sql`ALTER TABLE r4_avisos_equipe_leituras ENABLE ROW LEVEL SECURITY`,
-        sql`ALTER TABLE r4_avisos_equipe_horarios ENABLE ROW LEVEL SECURITY`,
-    ]).catch(erro => { preparo = undefined; throw erro; });
-    return preparo;
-}
+import { horariosAvisosEquipe, prepararAvisos, registrarHorarioAvisos } from '@/lib/avisos-equipe-db';
 
 function resposta(dados: object, status = 200) {
     return Response.json(dados, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -76,34 +56,32 @@ export async function GET() {
     const sessao = await lerSessaoAdmin();
     if (!sessao || sessao.role === 'professor') return resposta({ error: 'Acesso restrito.' }, 403);
     const agora = obterAgoraBahia();
-    const horario = horarios.filter(minuto => minuto <= agora.minutosDoDia).at(-1);
+    const horario = horariosAvisosEquipe.filter(minuto => minuto <= agora.minutosDoDia).at(-1);
     try {
         await prepararAvisos();
         let erroHorario = false;
         if (horario !== undefined) {
-            await sql`INSERT INTO r4_avisos_equipe_horarios (dia, minuto, pendentes)
-                SELECT ${agora.dataISO}::date, ${horario}::int,
-                    (SELECT count(*)::int FROM agendamentos
-                        WHERE data = ${agora.dataISO}::date AND status = 'agendado' AND excluido_em IS NULL)
-                WHERE NOT EXISTS (SELECT 1 FROM r4_avisos_equipe_horarios
-                    WHERE dia = ${agora.dataISO}::date AND minuto = ${horario}::int)
-                ON CONFLICT DO NOTHING`.catch(erro => {
+            await registrarHorarioAvisos(agora.dataISO, horario).catch(erro => {
                 erroHorario = true;
                 console.error('Falha ao registrar horário dos avisos da equipe', (erro as { code?: string }).code);
             });
         }
 
-        const gerais = sql`
-            WITH eventos AS (
-                SELECT 'confirmacao:' || dia || ':' || minuto AS id, 'Agenda' AS categoria,
-                    'Confirmação das ' || to_char(make_time(minuto / 60, minuto % 60, 0), 'HH24:MI') AS titulo,
+        const confirmacoes = sql`WITH eventos AS (
+                SELECT 'confirmacao:' || to_char(dia, 'YYYY-MM-DD') || ':' || minuto AS id, 'Agenda' AS categoria,
+                    'Confirmação das ' || lpad((minuto / 60)::text, 2, '0') || ':' || lpad((minuto % 60)::text, 2, '0') AS titulo,
                     CASE WHEN pendentes = 0 THEN 'Todas as aulas estão confirmadas. Nenhuma aula segue como agendada no mapa.'
                          WHEN pendentes = 1 THEN '1 aula ainda aguarda confirmação. Confirme até 14:00.'
                          ELSE pendentes || ' aulas ainda aguardam confirmação. Confirme até 14:00.' END AS mensagem,
                     capturado_em AS criado_em,
-                    dia, NULL::int AS unidade_id, pendentes > 0 AS urgente, true AS modal, 'mapa' AS destino
+                    to_char(dia,'YYYY-MM-DD') AS dia, NULL::int AS unidade_id, pendentes > 0 AS urgente, true AS modal, 'mapa' AS destino
                 FROM r4_avisos_equipe_horarios WHERE dia = ${agora.dataISO}::date
-                UNION ALL
+            )
+            SELECT e.*, l.lido_em IS NOT NULL AS lido
+            FROM eventos e LEFT JOIN r4_avisos_equipe_leituras l ON e.id = l.aviso_id AND l.conta_id = ${sessao.id}`;
+
+        const gerais = sql`
+            WITH eventos AS (
                 SELECT 'agenda:' || h.id, 'Agenda',
                     CASE WHEN h.acao = 'cancelamento' THEN
                         CASE h.atual->>'status' WHEN 'desmarcado_com_cobranca' THEN 'Cliente desmarcou com cobrança'
@@ -164,10 +142,10 @@ export async function GET() {
             FROM unicos e LEFT JOIN r4_avisos_equipe_leituras l ON l.aviso_id = e.id AND l.conta_id = ${sessao.id}
             ORDER BY (e.modal AND l.lido_em IS NULL AND e.criado_em >= now() - interval '18 hours') DESC,
                 (e.urgente AND l.lido_em IS NULL) DESC, e.criado_em DESC, e.id LIMIT 100`;
-        const resultados = await Promise.allSettled([consultarBloqueios(sessao.id, agora.dataISO), gerais]);
+        const resultados = await Promise.allSettled([consultarBloqueios(sessao.id, agora.dataISO), gerais, confirmacoes]);
         const itens = resultados.flatMap((resultado, indice) => {
             if (resultado.status === 'fulfilled') return resultado.value;
-            console.error('Falha ao consultar avisos da equipe', indice === 0 ? 'bloqueios' : 'gerais',
+            console.error('Falha ao consultar avisos da equipe', ['bloqueios', 'gerais', 'confirmações'][indice],
                 (resultado.reason as { code?: string }).code);
             return [];
         });

@@ -8,24 +8,24 @@ function resposta(dados: object, status = 200) {
     return NextResponse.json(dados, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-async function contaProfessor() {
+async function contaEquipe() {
     const sessao = await lerSessaoAdmin();
-    if (!sessao || sessao.role !== 'professor') return null;
+    if (!sessao || sessao.id < 1) return null;
     const [conta] = await sql`SELECT id FROM admins_sistema WHERE id = ${sessao.id}
-        AND role = 'professor' AND ativo AND professor_id IS NOT NULL`;
+        AND role = ${sessao.role} AND ativo AND (role <> 'professor' OR professor_id IS NOT NULL)`;
     return conta?.id ?? null;
 }
 
 export async function GET() {
-    if (!(await contaProfessor())) return resposta({ error: 'Acesso reservado a professores.' }, 403);
+    if (!(await contaEquipe())) return resposta({ error: 'Entre com uma conta individual da equipe.' }, 403);
     const config = configuracaoPush();
     return config ? resposta({ chave: config.publicKey }) : resposta({ error: 'Push ainda não configurado.' }, 503);
 }
 
 export async function POST(req: NextRequest) {
     if (req.headers.get('origin') !== req.nextUrl.origin) return resposta({ error: 'Origem inválida.' }, 403);
-    const contaId = await contaProfessor();
-    if (!contaId) return resposta({ error: 'Acesso reservado a professores.' }, 403);
+    const contaId = await contaEquipe();
+    if (!contaId) return resposta({ error: 'Entre com uma conta individual da equipe.' }, 403);
     const dados = await req.json().catch(() => null);
     const endpoint = dados?.endpoint;
     if (!endpointPushValido(endpoint)) return resposta({ error: 'Inscrição inválida.' }, 400);

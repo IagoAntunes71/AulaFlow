@@ -1,0 +1,24 @@
+name: Lembretes de confirmação do AulaFlow
+
+on:
+  schedule:
+    - cron: '30 14,15,16 * * *'
+  workflow_dispatch:
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Consultar agenda e enviar avisos
+        env:
+          R4_URL_PUBLICA: ${{ vars.R4_URL_PUBLICA }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$R4_URL_PUBLICA" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Configure a variável R4_URL_PUBLICA e o segredo CRON_SECRET no repositório."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 2 --max-time 65 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            "${R4_URL_PUBLICA%/}/api/interno/avisos-equipe"
