@@ -98,10 +98,10 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
             try {
                 const res = await fetch('/api/admin/avisos-equipe', { signal: pedido.signal, cache: 'no-store' });
                 if (!res.ok) throw new Error();
-                const dados = await res.json() as { itens: Aviso[] };
+                const dados = await res.json() as { itens: Aviso[]; parcial?: boolean };
                 if (!pedido.signal.aborted) {
                     setItens(dados.itens.map(item => leiturasLocais.current.has(item.id) ? { ...item, lido: true } : item));
-                    setFalha(false);
+                    setFalha(Boolean(dados.parcial));
                 }
             } catch {
                 if (!pedido.signal.aborted) setFalha(true);
@@ -209,7 +209,7 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
                     {!somAtivo && <button type="button" className={secundario} onClick={() => void ativarSom()}>
                         <Volume2 size={15} className="mr-1 inline" /> Ativar som
                     </button>}
-                    {falha && <p role="alert" className="text-sm">Não foi possível atualizar os avisos.</p>}
+                    {falha && <p role="alert" className="text-sm">Alguns avisos podem estar indisponíveis.</p>}
                     {!itens.length && !falha && <p className="py-3 text-sm">Nenhum aviso disponível.</p>}
                     {itens.map(item => <article key={item.id} className="rounded-xl border border-sky-500/20 p-3 text-sm">
                         <strong>{item.titulo}</strong>

@@ -28,6 +28,50 @@ function resposta(dados: object, status = 200) {
     return Response.json(dados, { status, headers: { 'Cache-Control': 'private, no-store' } });
 }
 
+async function consultarBloqueios(contaId: number, dia: string) {
+    return sql`
+        WITH bloqueios AS (
+            SELECT b.*, p.nome, nullif(p.grupo_professor, '') AS grupo,
+                coalesce(b.ocorrencia_id::text, b.id::text) AS chave
+            FROM r4_bloqueios_agenda b JOIN professores p ON p.id = b.professor_id
+            WHERE b.data = ${dia}::date AND coalesce(b.origem, 'manual') = 'manual'
+        ), ocorrencias AS (
+            SELECT DISTINCT ON (chave) * FROM bloqueios ORDER BY chave, atualizado_em DESC, id
+        )
+        SELECT 'bloqueio:' || b.chave AS id, 'Agenda' AS categoria,
+            CASE WHEN conflito.total > 0 THEN 'Bloqueio com aulas marcadas' ELSE 'Novo bloqueio na agenda' END AS titulo,
+            concat_ws(' · ', b.nome, left(b.hora_inicio::text, 5) || '–' || left(b.hora_fim::text, 5),
+                CASE WHEN conflito.total = 1 THEN '1 aula coincide com o bloqueio. Confira o mapa.'
+                    WHEN conflito.total > 1 THEN conflito.total || ' aulas coincidem com o bloqueio. Confira o mapa.'
+                    ELSE b.motivo END) AS mensagem,
+            b.atualizado_em AS criado_em, conflito.total > 0 AS urgente, 'mapa' AS destino,
+            to_char(b.data, 'YYYY-MM-DD') AS dia, NULL::int AS unidade_id,
+            l.lido_em IS NOT NULL AS lido, b.atualizado_em >= now() - interval '18 hours' AS modal
+        FROM ocorrencias b
+        CROSS JOIN LATERAL (
+            SELECT count(*)::int AS total
+            FROM agendamentos a JOIN professores p ON p.id = a.professor_id
+            CROSS JOIN LATERAL (
+                SELECT a.data + coalesce(a.hora_inicio::time, a.horario::time) AS inicio,
+                    a.data + a.hora_fim::time + CASE WHEN a.hora_fim::time < coalesce(a.hora_inicio::time, a.horario::time)
+                        THEN interval '1 day' ELSE interval '0' END AS fim
+            ) horario
+            WHERE a.data BETWEEN b.data - 1 AND b.data + 1
+                AND a.excluido_em IS NULL AND coalesce(a.status, 'confirmado') IN ('agendado', 'confirmado', 'reservado')
+                AND (nullif(p.grupo_professor, '') = b.grupo OR EXISTS (
+                    SELECT 1 FROM bloqueios membro
+                    WHERE membro.chave = b.chave AND membro.professor_id = a.professor_id
+                ))
+                AND horario.inicio < b.data + b.hora_fim
+                AND coalesce(horario.fim, horario.inicio + coalesce(a.duracao_minutos, 100) * interval '1 minute')
+                    > b.data + b.hora_inicio
+        ) conflito
+        LEFT JOIN r4_avisos_equipe_leituras l
+            ON l.aviso_id = 'bloqueio:' || b.chave AND l.conta_id = ${contaId}
+        ORDER BY (l.lido_em IS NULL) DESC, urgente DESC, criado_em DESC LIMIT 100
+    `;
+}
+
 export async function GET() {
     const sessao = await lerSessaoAdmin();
     if (!sessao || sessao.role === 'professor') return resposta({ error: 'Acesso restrito.' }, 403);
@@ -35,6 +79,7 @@ export async function GET() {
     const horario = horarios.filter(minuto => minuto <= agora.minutosDoDia).at(-1);
     try {
         await prepararAvisos();
+        let erroHorario = false;
         if (horario !== undefined) {
             await sql`INSERT INTO r4_avisos_equipe_horarios (dia, minuto, pendentes)
                 SELECT ${agora.dataISO}::date, ${horario}::int,
@@ -42,10 +87,13 @@ export async function GET() {
                         WHERE data = ${agora.dataISO}::date AND status = 'agendado' AND excluido_em IS NULL)
                 WHERE NOT EXISTS (SELECT 1 FROM r4_avisos_equipe_horarios
                     WHERE dia = ${agora.dataISO}::date AND minuto = ${horario}::int)
-                ON CONFLICT DO NOTHING`;
+                ON CONFLICT DO NOTHING`.catch(erro => {
+                erroHorario = true;
+                console.error('Falha ao registrar horário dos avisos da equipe', (erro as { code?: string }).code);
+            });
         }
 
-        const itens = await sql`
+        const gerais = sql`
             WITH eventos AS (
                 SELECT 'confirmacao:' || dia || ':' || minuto AS id, 'Agenda' AS categoria,
                     'Confirmação das ' || to_char(make_time(minuto / 60, minuto % 60, 0), 'HH24:MI') AS titulo,
@@ -75,35 +123,6 @@ export async function GET() {
                             AND (ends_with(h.ator, 'Portal do Aluno') OR ends_with(h.ator, 'Botão do WhatsApp')))
                         OR (h.acao = 'insert' AND ends_with(h.ator, 'Portal do Aluno'))
                         OR (h.acao = 'remanejamento' AND a.data = ${agora.dataISO}::date))
-                UNION ALL
-                SELECT 'bloqueio:' || coalesce(b.ocorrencia_id::text, b.id::text), 'Agenda',
-                    CASE WHEN conflito.total > 0 THEN 'Bloqueio com aulas marcadas' ELSE 'Novo bloqueio na agenda' END,
-                    concat_ws(' · ', p.nome, to_char(b.data,'DD/MM'),
-                        to_char(b.hora_inicio,'HH24:MI') || '–' || to_char(b.hora_fim,'HH24:MI'),
-                        CASE WHEN conflito.total = 1 THEN '1 aula coincide com o bloqueio. Confira o mapa.'
-                             WHEN conflito.total > 1 THEN conflito.total || ' aulas coincidem com o bloqueio. Confira o mapa.'
-                             ELSE b.motivo END),
-                    min(h.ocorrido_em), b.data, NULL::int, conflito.total > 0, true, 'mapa'
-                FROM r4_auditoria h JOIN r4_bloqueios_agenda b ON b.id =
-                    CASE WHEN h.entidade = 'r4_bloqueios_agenda' AND h.registro_id ~ '^[0-9]{1,18}$'
-                        THEN h.registro_id::bigint END
-                JOIN professores p ON p.id = b.professor_id
-                CROSS JOIN LATERAL (
-                    SELECT count(*)::int AS total FROM agendamentos a
-                    JOIN professores vinculado ON vinculado.id = a.professor_id
-                    WHERE (a.professor_id = b.professor_id OR nullif(vinculado.grupo_professor,'') = nullif(p.grupo_professor,''))
-                        AND a.data BETWEEN b.data - 1 AND b.data + 1
-                        AND a.excluido_em IS NULL AND a.status IN ('agendado','confirmado','reservado')
-                        AND a.data + coalesce(a.hora_inicio,a.horario) < b.data + b.hora_fim +
-                            CASE WHEN b.hora_fim < b.hora_inicio THEN interval '1 day' ELSE interval '0' END
-                        AND b.data + b.hora_inicio < a.data + coalesce(a.hora_fim,
-                            coalesce(a.hora_inicio,a.horario) + coalesce(a.duracao_minutos,100) * interval '1 minute') +
-                            CASE WHEN a.hora_fim < coalesce(a.hora_inicio,a.horario) THEN interval '1 day' ELSE interval '0' END
-                ) conflito
-                WHERE h.entidade = 'r4_bloqueios_agenda' AND h.acao = 'insert' AND h.ocorrido_em >= now() - interval '7 days'
-                    AND b.origem = 'manual'
-                    AND b.data = (h.ocorrido_em AT TIME ZONE 'America/Bahia')::date
-                GROUP BY coalesce(b.ocorrencia_id::text, b.id::text), p.nome, b.data, b.hora_inicio, b.hora_fim, b.motivo, conflito.total
                 UNION ALL
                 SELECT 'whatsapp:' || l.id, 'WhatsApp', 'Falha no lembrete de WhatsApp',
                     concat_ws(' · ', coalesce(nullif(a.aluno_nome,''), a.nome_aluno, 'Aluno'),
@@ -145,7 +164,20 @@ export async function GET() {
             FROM unicos e LEFT JOIN r4_avisos_equipe_leituras l ON l.aviso_id = e.id AND l.conta_id = ${sessao.id}
             ORDER BY (e.modal AND l.lido_em IS NULL AND e.criado_em >= now() - interval '18 hours') DESC,
                 (e.urgente AND l.lido_em IS NULL) DESC, e.criado_em DESC, e.id LIMIT 100`;
-        return resposta({ itens: itens.map(({ dia, unidade_id, destino, ...item }) => ({
+        const resultados = await Promise.allSettled([consultarBloqueios(sessao.id, agora.dataISO), gerais]);
+        const itens = resultados.flatMap((resultado, indice) => {
+            if (resultado.status === 'fulfilled') return resultado.value;
+            console.error('Falha ao consultar avisos da equipe', indice === 0 ? 'bloqueios' : 'gerais',
+                (resultado.reason as { code?: string }).code);
+            return [];
+        });
+        if (resultados.every(resultado => resultado.status === 'rejected')) {
+            return resposta({ error: 'Falha ao consultar avisos.' }, 500);
+        }
+        itens.sort((a, b) => Number(b.modal && !b.lido) - Number(a.modal && !a.lido) ||
+            Number(b.urgente && !b.lido) - Number(a.urgente && !a.lido) ||
+            new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime());
+        return resposta({ parcial: erroHorario || resultados.some(resultado => resultado.status === 'rejected'), itens: itens.slice(0, 100).map(({ dia, unidade_id, destino, ...item }) => ({
             ...item,
             href: destino === 'mapa' ? enderecoMapa(dia, unidade_id ?? 'todas') : '/admin/pix-fechamento',
         })) });
