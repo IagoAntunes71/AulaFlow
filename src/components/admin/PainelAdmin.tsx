@@ -246,12 +246,9 @@ export default function PainelAdmin({
     }
 
 
-    const carregarPerfisETextos = useCallback(async (signal?: AbortSignal) => {
+    const carregarPerfis = useCallback(async (signal?: AbortSignal) => {
         try {
-            const [resPerfis, resTextos] = await Promise.all([
-                fetch('/api/admin/perfis', { cache: 'no-store', signal }),
-                fetch('/api/admin/textos-portal', { cache: 'no-store', signal }),
-            ]);
+            const resPerfis = await fetch('/api/admin/perfis', { cache: 'no-store', signal });
 
             if (resPerfis.ok) {
                 const jsonP = await resPerfis.json();
@@ -262,13 +259,6 @@ export default function PainelAdmin({
                 setPerfisAdmin(jsonP.perfis || []);
             }
 
-            if (resTextos.ok) {
-                const jsonT = await resTextos.json();
-                if (signal?.aborted) return;
-                if (jsonT.textos) {
-                    setTextosPortal(jsonT.textos);
-                }
-            }
         } catch {
             // Ignora falha silenciosa
         }
@@ -279,13 +269,30 @@ export default function PainelAdmin({
     const painelInicial = estadoPainel === null;
     const erroPainel = estadoPainel?.erro;
     const consultaMapa = aba === 'mapa' ? datasMapa : '';
+    const somenteReferencias = !professor && [
+        'portal', 'portal-regras', 'configuracoes', 'controle-alunos', 'fluxo-caixa',
+        'pix-fechamento', 'metas', 'textos', 'portal-textos', 'whatsapp',
+    ].includes(aba);
     const carregarDadosPerfil = autenticado && (!mapa || modalPerfilAberto);
     useEffect(() => {
         if (!carregarDadosPerfil) return;
         const pedido = new AbortController();
-        void carregarPerfisETextos(pedido.signal);
+        void carregarPerfis(pedido.signal);
         return () => pedido.abort();
-    }, [carregarDadosPerfil, carregarPerfisETextos]);
+    }, [carregarDadosPerfil, carregarPerfis]);
+
+    useEffect(() => {
+        if (!autenticado || aba !== 'portal-textos') return;
+        const pedido = new AbortController();
+        void fetch('/api/admin/textos-portal', { cache: 'no-store', signal: pedido.signal })
+            .then(async resposta => {
+                if (!resposta.ok) return;
+                const dados = await resposta.json();
+                if (!pedido.signal.aborted && dados.textos) setTextosPortal(dados.textos);
+            })
+            .catch(() => {});
+        return () => pedido.abort();
+    }, [autenticado, aba]);
 
     const carregarDados = useCallback(async (signal?: AbortSignal, silencioso = false) => {
         if (mapa && !consultaMapa) return;
@@ -297,6 +304,7 @@ export default function PainelAdmin({
                 params.set('escopo', 'mapa');
             }
             else if (mesConsulta) params.set('mesProfessor', mesConsulta);
+            else if (somenteReferencias) params.set('escopo', 'referencias');
             const url = '/api/admin/painel?' + params;
             const res = await fetch(url, { cache: 'no-store', signal });
             if (signal?.aborted) return;
@@ -349,7 +357,7 @@ export default function PainelAdmin({
         } finally {
             if (!silencioso && !signal?.aborted) setCarregandoDados(false);
         }
-    }, [mapa, mesConsulta, consultaMapa]);
+    }, [mapa, mesConsulta, consultaMapa, somenteReferencias]);
 
     useEffect(() => {
         if (!autenticado) return;
@@ -406,7 +414,7 @@ export default function PainelAdmin({
 
             if (res.ok) {
                 setPerfilAtual((prev) => ({ ...prev, foto_url: base64 }));
-                await carregarPerfisETextos();
+                await carregarPerfis();
             }
         } catch {
             setFeedbackModalPerfil({
@@ -994,7 +1002,7 @@ export default function PainelAdmin({
             <ModalPerfilAdmin aberto={modalPerfilAberto} onFecharAction={() => setModalPerfilAberto(false)}
                 abaInicial="meu" perfilAtual={perfilAtual} perfisAdmin={perfisAdmin} professores={professores}
                 feedbackInicial={feedbackModalPerfil} onPerfilAtualizadoAction={setPerfilAtual}
-                onRecarregarPerfisAction={carregarPerfisETextos} classes={classesCompartilhadas} />
+                onRecarregarPerfisAction={carregarPerfis} classes={classesCompartilhadas} />
         </div>;
     }
 
@@ -1098,7 +1106,7 @@ export default function PainelAdmin({
                                 type="button"
                                 onClick={() => void carregarDados()}
                                 title={textoR4("Atualizar dados")}
-                                className={`p-2.5 rounded-xl border transition cursor-pointer ${
+                                className={`p-2.5 rounded-xl border transition-[color,background-color,transform] duration-150 motion-safe:active:scale-[0.97] motion-reduce:transition-none cursor-pointer ${
                                     escuro
                                         ? 'bg-[#151E32] border-[#334155] text-slate-300 hover:text-white hover:border-slate-600'
                                         : 'bg-white border-slate-300 text-slate-800 hover:bg-slate-200'
@@ -1596,7 +1604,7 @@ export default function PainelAdmin({
                 professores={professores}
                 feedbackInicial={feedbackModalPerfil}
                 onPerfilAtualizadoAction={setPerfilAtual}
-                onRecarregarPerfisAction={carregarPerfisETextos}
+                onRecarregarPerfisAction={carregarPerfis}
                 classes={classesCompartilhadas}
             />
         </div>

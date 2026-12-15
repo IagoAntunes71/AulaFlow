@@ -11,6 +11,21 @@ import { obterModoChaveMestra } from '@/app/api/admin/configuracoes/route';
 import { avaliarStatusChaveMestra } from '@/lib/horarios-reforco';
 import { garantirEstruturaContasResponsaveis } from '@/lib/cliente-auth';
 
+let preparoProfessores: Promise<unknown> | undefined;
+
+function garantirCamposProfessores() {
+    preparoProfessores ??= sql`ALTER TABLE professores
+        ADD COLUMN IF NOT EXISTS manha_ativo BOOLEAN DEFAULT false,
+        ADD COLUMN IF NOT EXISTS manha_inicio TIME,
+        ADD COLUMN IF NOT EXISTS manha_fim TIME,
+        ADD COLUMN IF NOT EXISTS materias_series JSONB DEFAULT '{}'::jsonb
+    `.catch((erro) => {
+        preparoProfessores = undefined;
+        throw erro;
+    });
+    return preparoProfessores;
+}
+
 export async function GET(req: NextRequest) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) {
@@ -26,25 +41,22 @@ export async function GET(req: NextRequest) {
         const dia = new Date(data + 'T12:00:00Z');
         return !/^\d{4}-\d{2}-\d{2}$/.test(data) || !Number.isFinite(dia.getTime()) || dia.toISOString().slice(0,10) !== data;
     })) return NextResponse.json({ error: 'Datas inválidas para o mapa.' }, { status: 400 });
-    const mapa = datasMapa.length > 0 && req.nextUrl.searchParams.get('escopo') === 'mapa';
+    const escopo = req.nextUrl.searchParams.get('escopo');
+    const mapa = datasMapa.length > 0 && escopo === 'mapa';
+    const referencias = datasMapa.length === 0 && !mesProfessor && escopo === 'referencias';
     const inicioMes = mesProfessor ? mesProfessor + '-01' : null;
 
     try {
-        await garantirHistoricoAgendamento();
-        const cfg = await lerOperacaoR4();
-        const outrasAgendas = podeOperacao(cfg, sessao.role, 'outrasAgendas');
-        const todosAlunos = podeOperacao(cfg, sessao.role, 'todosAlunos');
+        if (!referencias) await garantirHistoricoAgendamento();
+        const cfg = referencias ? null : await lerOperacaoR4();
+        const outrasAgendas = cfg ? podeOperacao(cfg, sessao.role, 'outrasAgendas') : false;
+        const todosAlunos = cfg ? podeOperacao(cfg, sessao.role, 'todosAlunos') : false;
         const modoChaveMestra = await obterModoChaveMestra();
         const statusChaveMestra = avaliarStatusChaveMestra(modoChaveMestra);
 
-        await garantirEstruturaContasResponsaveis();
+        if (!referencias) await garantirEstruturaContasResponsaveis();
         await garantirTabelaAdmins();
-        await Promise.all([
-            sql`ALTER TABLE professores ADD COLUMN IF NOT EXISTS manha_ativo BOOLEAN DEFAULT false`,
-            sql`ALTER TABLE professores ADD COLUMN IF NOT EXISTS manha_inicio TIME`,
-            sql`ALTER TABLE professores ADD COLUMN IF NOT EXISTS manha_fim TIME`,
-            sql`ALTER TABLE professores ADD COLUMN IF NOT EXISTS materias_series JSONB DEFAULT '{}'::jsonb`,
-        ]);
+        await garantirCamposProfessores();
 
         const [
             unidades,
@@ -103,7 +115,7 @@ export async function GET(req: NextRequest) {
         ) contato ON true
         ORDER BY u.nome ASC, p.nome ASC
       `,
-            mapa ? [] : sql`
+            mapa || referencias ? [] : sql`
         SELECT
           r.id,
           COALESCE(NULLIF(trim(r.nome), ''), 'Responsável') AS nome,
@@ -122,7 +134,7 @@ export async function GET(req: NextRequest) {
         ))
         ORDER BY r.nome ASC, r.id ASC
       `,
-            sql`
+            referencias ? [] : sql`
         SELECT
           al.id,
           al.responsavel_id,
@@ -156,7 +168,7 @@ export async function GET(req: NextRequest) {
         ))
         ORDER BY COALESCE(NULLIF(trim(r.nome), ''), NULLIF(trim(al.responsavel_nome), ''), al.nome_aluno) ASC, al.nome_aluno ASC
       `,
-            mapa ? [] : sql`
+            mapa || referencias ? [] : sql`
         SELECT
           id,
           to_char(data, 'YYYY-MM-DD') AS data,
@@ -166,7 +178,7 @@ export async function GET(req: NextRequest) {
         ORDER BY data DESC
         LIMIT 90
       `,
-            sql`
+            referencias ? [] : sql`
         SELECT
           a.id,
           a.unidade_id,
@@ -251,7 +263,7 @@ export async function GET(req: NextRequest) {
         ORDER BY a.data DESC, COALESCE(a.hora_inicio, a.horario) ASC
         LIMIT ${mesProfessor || datasMapa.length ? null : 250}
       `,
-            sql`
+            referencias ? [] : sql`
                 SELECT
                     b.id,
                     b.professor_id,
@@ -276,7 +288,7 @@ export async function GET(req: NextRequest) {
                   ))
                 ORDER BY b.data ASC, b.hora_inicio ASC
       `,
-            mapa ? [] : sql`
+            mapa || referencias ? [] : sql`
                 WITH semana AS (
                     SELECT date_trunc('week', now() AT TIME ZONE 'America/Bahia')::date AS inicio
                 ), dias AS (

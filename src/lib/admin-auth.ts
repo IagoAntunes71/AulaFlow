@@ -33,7 +33,17 @@ export function normalizarRoleSistema(valor: unknown): RoleSistema {
     return 'admin';
 }
 
-export async function garantirTabelaAdmins(): Promise<void> {
+let preparoTabelaAdmins: Promise<void> | undefined;
+
+export function garantirTabelaAdmins(): Promise<void> {
+    preparoTabelaAdmins ??= prepararTabelaAdmins().catch((erro) => {
+        preparoTabelaAdmins = undefined;
+        throw erro;
+    });
+    return preparoTabelaAdmins;
+}
+
+async function prepararTabelaAdmins(): Promise<void> {
     await sql`
     CREATE TABLE IF NOT EXISTS admins_sistema (
       id SERIAL PRIMARY KEY,
@@ -47,10 +57,9 @@ export async function garantirTabelaAdmins(): Promise<void> {
       criado_em TIMESTAMPTZ DEFAULT now()
     )
   `;
-    await Promise.all([
-        sql`ALTER TABLE admins_sistema ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'admin'`,
-        sql`ALTER TABLE admins_sistema ADD COLUMN IF NOT EXISTS professor_id INT`,
-    ]);
+    await sql`ALTER TABLE admins_sistema
+        ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'admin',
+        ADD COLUMN IF NOT EXISTS professor_id INT`;
 }
 
 export function hashSenhaAdmin(senha: string): string {
