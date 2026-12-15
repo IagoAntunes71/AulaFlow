@@ -65,6 +65,7 @@ export async function gravarBloqueioR4({ id, professorId, motivo, descricao, dat
             data, hora_inicio: hora, duracao_minutos: duracao, recorrencia_semanas: semanas, confirmado: true }),
     });
     if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'Não foi possível salvar o bloqueio.');
+    window.dispatchEvent(new Event('r4:atualizar-avisos-equipe'));
 }
 
 export default function ModalBloqueioR4({ escuro, professorIdInicial, professorNome, selecao, dataInicial,

@@ -91,6 +91,7 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
     useEffect(() => {
         const pedido = new AbortController();
         let consultando = false;
+        let atualizarAposConsulta = false;
         const consultar = async () => {
             if (document.hidden || consultando) return;
             consultando = true;
@@ -106,7 +107,15 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
                 if (!pedido.signal.aborted) setFalha(true);
             } finally {
                 consultando = false;
+                if (atualizarAposConsulta && !pedido.signal.aborted) {
+                    atualizarAposConsulta = false;
+                    void consultar();
+                }
             }
+        };
+        const atualizar = () => {
+            if (consultando) atualizarAposConsulta = true;
+            else void consultar();
         };
         const abrirLista = () => { setListaAberta(true); void consultar(); };
         let horario: number;
@@ -118,6 +127,7 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
             horario = window.setTimeout(() => { void consultar(); programarLembrete(); }, espera + 100);
         }
         window.addEventListener(eventoAvisosEquipe, abrirLista);
+        window.addEventListener('r4:atualizar-avisos-equipe', atualizar);
         void consultar();
         programarLembrete();
         const parar = iniciarPollingVisivel(() => void consultar());
@@ -126,6 +136,7 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
             parar();
             window.clearTimeout(horario);
             window.removeEventListener(eventoAvisosEquipe, abrirLista);
+            window.removeEventListener('r4:atualizar-avisos-equipe', atualizar);
         };
     }, []);
 

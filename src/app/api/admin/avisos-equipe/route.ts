@@ -77,10 +77,12 @@ export async function GET() {
                         OR (h.acao = 'remanejamento' AND a.data = ${agora.dataISO}::date))
                 UNION ALL
                 SELECT 'bloqueio:' || coalesce(b.ocorrencia_id::text, b.id::text), 'Agenda',
-                    CASE WHEN conflito.total > 0 THEN 'Bloqueio com aulas marcadas' ELSE 'Professor bloqueou a agenda' END,
+                    CASE WHEN conflito.total > 0 THEN 'Bloqueio com aulas marcadas' ELSE 'Novo bloqueio na agenda' END,
                     concat_ws(' · ', p.nome, to_char(b.data,'DD/MM'),
                         to_char(b.hora_inicio,'HH24:MI') || '–' || to_char(b.hora_fim,'HH24:MI'),
-                        CASE WHEN conflito.total > 0 THEN conflito.total || ' aula(s) no horário. Confira o mapa.' ELSE b.motivo END),
+                        CASE WHEN conflito.total = 1 THEN '1 aula coincide com o bloqueio. Confira o mapa.'
+                             WHEN conflito.total > 1 THEN conflito.total || ' aulas coincidem com o bloqueio. Confira o mapa.'
+                             ELSE b.motivo END),
                     min(h.ocorrido_em), b.data, NULL::int, conflito.total > 0, true, 'mapa'
                 FROM r4_auditoria h JOIN r4_bloqueios_agenda b ON b.id =
                     CASE WHEN h.entidade = 'r4_bloqueios_agenda' AND h.registro_id ~ '^[0-9]{1,18}$'
@@ -99,7 +101,7 @@ export async function GET() {
                             CASE WHEN a.hora_fim < coalesce(a.hora_inicio,a.horario) THEN interval '1 day' ELSE interval '0' END
                 ) conflito
                 WHERE h.entidade = 'r4_bloqueios_agenda' AND h.acao = 'insert' AND h.ocorrido_em >= now() - interval '7 days'
-                    AND h.ator LIKE '% · Professor · Conta %'
+                    AND b.origem = 'manual'
                     AND b.data = (h.ocorrido_em AT TIME ZONE 'America/Bahia')::date
                 GROUP BY coalesce(b.ocorrencia_id::text, b.id::text), p.nome, b.data, b.hora_inicio, b.hora_fim, b.motivo, conflito.total
                 UNION ALL
