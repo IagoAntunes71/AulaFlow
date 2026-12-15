@@ -37,34 +37,54 @@ export function recortarIntervalo(intervalo: { inicio: number; fim: number }) {
     return fim > inicio ? { inicio, fim } : null;
 }
 
-export function distribuirSobreposicoes<T extends { inicio: number; fim: number }>(
+export function distribuirSobreposicoes<T extends { inicio: number; fim: number; tipo: 'aula' | 'bloqueio' }>(
     itens: T[],
 ): (T & { faixa: number; totalFaixas: number })[] {
-    const ordenados = [...itens].sort((a, b) => a.inicio - b.inicio || b.fim - a.fim);
+    const ordenados = [...itens].sort((a, b) => a.inicio - b.inicio ||
+        Number(b.tipo === 'bloqueio') - Number(a.tipo === 'bloqueio') || b.fim - a.fim);
     const resultado: (T & { faixa: number; totalFaixas: number })[] = [];
-    let fins: number[] = [];
-    let grupo: typeof resultado = [];
 
-    function fecharGrupo() {
-        resultado.push(...grupo.map((item) => ({ ...item, totalFaixas: fins.length })));
-        grupo = [];
-        fins = [];
-    }
+    for (let inicio = 0; inicio < ordenados.length;) {
+        let limite = inicio + 1;
+        let fimGrupo = ordenados[inicio].fim;
+        while (limite < ordenados.length && ordenados[limite].inicio < fimGrupo) {
+            fimGrupo = Math.max(fimGrupo, ordenados[limite++].fim);
+        }
 
-    for (const item of ordenados) {
-        if (fins.every((fim) => fim <= item.inicio)) fecharGrupo();
-        const livre = fins.findIndex((fim) => fim <= item.inicio);
-        const faixa = livre === -1 ? fins.length : livre;
-        fins[faixa] = item.fim;
-        grupo.push({ ...item, faixa, totalFaixas: 1 });
+        const grupo = ordenados.slice(inicio, limite);
+        const fins = grupo.map(item => item.fim).sort((a, b) => a - b);
+        let encerrados = 0;
+        let totalFaixas = 1;
+        grupo.forEach((item, indice) => {
+            while (fins[encerrados] <= item.inicio) encerrados++;
+            totalFaixas = Math.max(totalFaixas, indice + 1 - encerrados);
+        });
+
+        const ocupacao = Array<number>(totalFaixas).fill(-Infinity);
+        const temBloqueio = grupo.some(item => item.tipo === 'bloqueio');
+        for (const item of grupo) {
+            const faixa = temBloqueio && item.tipo === 'aula'
+                ? ocupacao.findLastIndex(fim => fim <= item.inicio)
+                : ocupacao.findIndex(fim => fim <= item.inicio);
+            ocupacao[faixa] = item.fim;
+            resultado.push({ ...item, faixa, totalFaixas });
+        }
+        inicio = limite;
     }
-    fecharGrupo();
     return resultado;
+}
+
+export function posicaoHorizontalMapa(faixa: number, totalFaixas: number) {
+    const largura = 100 / totalFaixas;
+    const intervalo = 3 / totalFaixas;
+    return {
+        left: `calc(${faixa * largura}% + ${faixa * intervalo}px)`,
+        width: `calc(${largura}% - ${(totalFaixas - 1) * intervalo}px)`,
+    };
 }
 
 export function consolidarBloqueiosMapa(
     itens: { inicio: number; fim: number; bloqueio: BloqueioAdmin }[],
-    aulas: { inicio: number; fim: number }[],
 ) {
     type Item = (typeof itens)[number];
     const manuais = [...new Map(itens.filter(({ bloqueio }) => bloqueio.origem === 'manual').map((item) =>
@@ -72,21 +92,8 @@ export function consolidarBloqueiosMapa(
     const importados: Item[] = [];
     for (const item of itens.filter(({ bloqueio }) => bloqueio.origem !== 'manual').sort((a, b) => a.inicio - b.inicio)) {
         const anterior = importados.at(-1);
-        if (anterior && anterior.fim >= item.inicio) anterior.fim = Math.max(anterior.fim, item.fim);
+        if (anterior && anterior.fim > item.inicio) anterior.fim = Math.max(anterior.fim, item.fim);
         else importados.push({ ...item });
     }
-    const visiveis = importados.flatMap((item) => {
-        let partes = [item];
-        for (const outro of [...manuais, ...aulas]) {
-            partes = partes.flatMap((parte) => {
-                if (outro.fim <= parte.inicio || outro.inicio >= parte.fim) return [parte];
-                const restantes: Item[] = [];
-                if (parte.inicio < outro.inicio) restantes.push({ ...parte, fim: outro.inicio });
-                if (outro.fim < parte.fim) restantes.push({ ...parte, inicio: outro.fim });
-                return restantes;
-            });
-        }
-        return partes;
-    });
-    return [...manuais, ...visiveis];
+    return [...manuais, ...importados];
 }

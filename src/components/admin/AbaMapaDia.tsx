@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ArrowRightLeft,
     Ban,
+    Clock,
     Building2,
     Calendar,
     CalendarPlus,
@@ -44,6 +45,7 @@ import { filtrarMateriasVisiveis } from '@/lib/cliente-helpers';
 import { adicionarDiasISO, horaParaMinutos, minutosParaHora } from '@/lib/horarios-reforco';
 import {
     distribuirSobreposicoes,
+    posicaoHorizontalMapa,
     intervaloAula,
     intervaloBloqueio,
     relogioBahia,
@@ -66,12 +68,20 @@ import {
 } from './types';
 
 const LARGURA_COLUNA_MAPA = 272;
-const FUNDOS_SOLIDOS_MAPA: Record<string, string> = { ...FUNDOS_STATUS_MAPA_R4, confirmado: '#B2F29D', agendado: '#00E5FA' };
+const FUNDOS_SOLIDOS_MAPA: Record<string, string> = { ...FUNDOS_STATUS_MAPA_R4, confirmado: '#9EE88B', agendado: '#5CD5E6', realizado: '#A5D879' };
 
 function escurecerCorSolida(cor: string) {
     const canais = [1, 3, 5].map((indice) =>
         Math.round(Number.parseInt(cor.slice(indice, indice + 2), 16) * 0.85).toString(16).padStart(2, '0'));
     return '#' + canais.join('');
+}
+
+function garantirContrasteCard(cor: string) {
+    if (textoSobreCorMapa(escurecerCorSolida(cor)) !== '#fff') return cor;
+    return '#' + [1, 3, 5].map(indice => {
+        const valor = Number.parseInt(cor.slice(indice, indice + 2), 16);
+        return Math.round(valor * .45 + 255 * .55).toString(16).padStart(2, '0');
+    }).join('');
 }
 
 function obterHojeISO() {
@@ -256,7 +266,7 @@ export default function AbaMapaDia({
     const alturaGrade = (fimMapa - inicioMapa) * 52 / 60;
     const horasRegua = Array.from({ length: (fimMapa - inicioMapa) / 60 }, (_, i) => inicioMapa + i * 60);
     const posicao = (minuto: number) => (minuto - inicioMapa) * 52 / 60;
-    const alturaEvento = (inicio: number, fim: number) => Math.max((fim - inicio) * 52 / 60 - 2, 22);
+    const alturaEvento = (inicio: number, fim: number) => posicao(fim) - posicao(inicio);
     const podeAgendar = podeOperacao(cfg, roleUsuario, 'agenda');
     const podeVerOutrasAgendas = podeOperacao(cfg, roleUsuario, 'outrasAgendas');
     const ehProfessor = roleUsuario === 'professor';
@@ -521,14 +531,18 @@ export default function AbaMapaDia({
                 const intervalo = original && recortarIntervalo(original);
                 return intervalo ? [{ ...intervalo, bloqueio }] : [];
             }) : [];
+            const eventos = distribuirSobreposicoes([
+                ...consolidarBloqueiosMapa(bloqueiosVisiveis).map(item => ({ ...item, tipo: 'bloqueio' as const })),
+                ...aulasVisiveis.map(item => ({ ...item, tipo: 'aula' as const })),
+            ]);
             return {
                 prof,
                 data,
                 chave: prof.id + '-' + data,
                 aulas,
                 bloqueiosOriginais: bloqueiosVisiveis,
-                bloqueios: distribuirSobreposicoes(consolidarBloqueiosMapa(bloqueiosVisiveis, aulasVisiveis)),
-                aulasExibidas: distribuirSobreposicoes(aulasVisiveis),
+                bloqueios: eventos.filter(item => item.tipo === 'bloqueio'),
+                aulasExibidas: eventos.filter(item => item.tipo === 'aula'),
             };
         });
     }, [agendamentos, bloqueios, unidades, unidadeIdAtiva, dataGlobal, datasPorProfessor, ehProfessor, faixaDiasSemana,
@@ -1081,20 +1095,20 @@ export default function AbaMapaDia({
                                                 );
                                             })}
                                             {bloqueios.map(({ bloqueio, inicio, fim, faixa, totalFaixas }) => (
-                                                <button type="button" key={bloqueio.id + '-' + inicio} className={styles.bloqueio} disabled={bloqueio.origem !== 'manual'}
+                                                <button type="button" key={bloqueio.id + '-' + inicio} className={styles.bloqueio} data-fragmento={fim - inicio < 15} disabled={bloqueio.origem !== 'manual'}
                                                     style={{ top: posicao(inicio), height: alturaEvento(inicio, fim),
-                                                        left: `${faixa / totalFaixas * 100}%`, width: `${100 / totalFaixas}%` }}
+                                                        ...posicaoHorizontalMapa(faixa, totalFaixas) }}
                                                     title={`${bloqueio.origem === 'manual' ? formatarMotivoBloqueio(bloqueio.motivo) : 'Bloqueio de agenda'} · ${minutosParaHora(inicio)}–${minutosParaHora(fim)}`}
                                                     onClick={() => abrirDetalhesBloqueio(bloqueio, prof.nome)}>
-                                                    <span><Ban />{minutosParaHora(inicio)}–{minutosParaHora(fim)}</span>
+                                                    <span>{minutosParaHora(inicio)} - {minutosParaHora(fim)}</span>
                                                     <strong>BLOQUEIO</strong>
-                                                    <small>{bloqueio.motivo ? formatarMotivoBloqueio(bloqueio.motivo) : 'Indisponível'}</small>
+                                                    <small>{bloqueio.descricao?.trim() || (bloqueio.motivo ? formatarMotivoBloqueio(bloqueio.motivo) : 'Indisponível')}</small>
                                                 </button>
                                             ))}
                                             {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
                                                 const meta = obterMetaStatusR4(aula.status);
                                                 const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
-                                                const fundo = cor || FUNDOS_SOLIDOS_MAPA[meta.valor] || CORES_STATUS_R4[meta.valor] || '#DADEE5';
+                                                const fundo = garantirContrasteCard(cor || FUNDOS_SOLIDOS_MAPA[meta.valor] || CORES_STATUS_R4[meta.valor] || '#DADEE5');
                                                 const fundoModalidade = escurecerCorSolida(fundo);
                                                 const alunoCompleto = [aula.nome_aluno, aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ');
                                                 const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];
@@ -1105,21 +1119,21 @@ export default function AbaMapaDia({
                                                 const materiaCompleta = [disciplina, modalidade].filter(Boolean).join(' ');
                                                 const densidade = totalFaixas === 1 ? 'individual' : totalFaixas === 2 ? 'dupla' : 'grupo';
                                                 const horarioCompleto = formatarIntervaloCard(aula);
-                                                const horarioCompacto = horarioCompleto.split(' – ').map((hora) => hora.slice(0, 5)).join('–');
+                                                const horarioCompacto = horarioCompleto.split(' - ').map(horario => horario.slice(0, 5)).join('–');
                                                 const nomeCurto = primeiroNome || aula.nome_aluno;
                                                 const alunoDupla = [nomeCurto, serieResumida || aula.colegio_aluno].filter(Boolean).join(' · ');
                                                 return (
                                                     <button type="button" key={aula.id} className={styles.aula + ' antialiased tabular-nums'}
                                                         data-compacta={semana || prof.id === semanaExpandida} data-nome-resumido={!nomeCompleto} data-curta={fim - inicio < 60}
-                                                        data-status={meta.valor} data-densidade={densidade} data-arrastando={aulaArrastando?.id === aula.id}
+                                                        data-status={meta.valor} data-fragmento={fim - inicio < 15} data-densidade={densidade} data-arrastando={aulaArrastando?.id === aula.id}
                                                         aria-label={[alunoCompleto, materiaCompleta, horarioCompleto, aula.unidade_nome, textoR4(meta.rotulo)].filter(Boolean).join(' · ')}
                                                         style={{ top: posicao(inicio), height: alturaEvento(inicio, fim),
                                                             '--event': cor || CORES_MAPA_R4[meta.valor] || CORES_STATUS_R4[meta.valor],
                                                             backgroundColor: fundo,
-                                                            '--card-texto': textoSobreCorMapa(fundo) === '#fff' ? '#fff' : '#0F172A',
+                                                            '--card-texto': '#0F172A',
                                                             '--badge-aula': fundoModalidade,
                                                             '--texto-badge-aula': textoSobreCorMapa(fundoModalidade) === '#fff' ? '#fff' : '#0F172A',
-                                                            left: `calc(${faixa / totalFaixas * 100}% + 2px)`, width: `calc(${100 / totalFaixas}% - 4px)` } as CSSProperties}
+                                                            ...posicaoHorizontalMapa(faixa, totalFaixas) } as CSSProperties}
                                                         draggable={!ehProfessor && podeAgendar && meta.ocupaHorario}
                                                         onDragStart={(e) => iniciarArrasteAula(e, aula)}
                                                         onDragEnd={() => { setAulaArrastando(null); setAlvoDrop(null); }}
@@ -1127,7 +1141,7 @@ export default function AbaMapaDia({
                                                         onMouseLeave={() => setHoverCard(null)}
                                                         onClick={() => { setHoverCard(null); setAulaSelecionada(aula); }}>
                                                         {densidade === 'individual' ? <>
-                                                            <span className={styles.aulaHora}>{horarioCompleto}</span>
+                                                            <span className={styles.aulaHora}><Clock aria-hidden="true" />{horarioCompleto}</span>
                                                             <strong><User aria-hidden="true" /><span>{nomeCompleto ? alunoCompleto : alunoResumido}</span></strong>
                                                             <small><BookOpen aria-hidden="true" /><span>{materiaCompleta}</span></small>
                                                         </> : <>
@@ -1137,8 +1151,8 @@ export default function AbaMapaDia({
                                                                 <span>{disciplina}</span><b className={styles.modalidadeAula}>{modalidade}</b>
                                                             </small>
                                                         </>}
-                                                        {densidade !== 'grupo' && (densidade !== 'individual' || fim - inicio >= 60) && aula.unidade_nome && <small className={styles.unidadeAula}>
-                                                            {densidade === 'individual' && <Building2 aria-hidden="true" />}<span>{aula.unidade_nome}</span>
+                                                        {densidade === 'individual' && fim - inicio >= 60 && aula.unidade_nome && <small className={styles.unidadeAula}>
+                                                            <Building2 aria-hidden="true" /><span>{aula.unidade_nome}</span>
                                                         </small>}
                                                     </button>
                                                 );
