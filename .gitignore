@@ -71,4 +71,8 @@ pnpm-debug.log*
 /revisao-*.json
 /pendencias-*.json
 
+.idea/
 AGENTS.md
+migrar-supabase.mjs
+*.pdf
+git
