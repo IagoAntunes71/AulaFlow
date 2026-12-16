@@ -11,7 +11,7 @@ export const nomesModulos = {
     datas: 'Datas', professores: 'Professores', unidades: 'Unidades', whatsapp: 'WhatsApp',
     configuracoes: 'Configurações', 'controle-alunos': 'Controle dos Alunos', recepcao: 'Recepção', metas: 'Metas de feedback',
     portal: 'Portal do Aluno', 'portal-textos': 'Textos do Portal', 'portal-regras': 'Regras do Portal',
-    'fluxo-caixa': 'Fluxo de Caixa',
+    'painel-reforco': 'Painel do Reforço', 'fluxo-caixa': 'Fluxo de Caixa',
     'pix-fechamento': 'Pix e Fechamento',
 };
 const modulosAtivos = MODULOS_ADMIN.filter(modulo => !moduloAdminRetirado(modulo));

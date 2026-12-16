@@ -1,6 +1,6 @@
 import type { RoleSistema } from './admin-auth';
 
-export const MODULOS_ADMIN = ['mapa', 'agendamentos', 'alunos', 'textos', 'datas', 'professores', 'unidades', 'whatsapp', 'configuracoes', 'controle-alunos', 'recepcao', 'pix-fechamento', 'fluxo-caixa', 'metas', 'portal', 'portal-textos', 'portal-regras'] as const;
+export const MODULOS_ADMIN = ['painel-reforco', 'mapa', 'agendamentos', 'alunos', 'textos', 'datas', 'professores', 'unidades', 'whatsapp', 'configuracoes', 'controle-alunos', 'recepcao', 'pix-fechamento', 'fluxo-caixa', 'metas', 'portal', 'portal-textos', 'portal-regras'] as const;
 export type ModuloAdmin = (typeof MODULOS_ADMIN)[number];
 export type PaginaAdmin = 'inicio' | ModuloAdmin;
 

@@ -81,6 +81,7 @@ import AbaProfessores from './AbaProfessores';
 import { ConfiguracoesOperacaoR4, RelatorioOperacaoR4, useOperacaoR4 } from './OperacaoPainelR4';
 import PixFechamentoAdminR4 from './PixFechamentoAdminR4';
 import { ArrowDownUp, Wallet } from 'lucide-react';
+import PainelReforco from './PainelReforco';
 import FluxoCaixaR4 from './FluxoCaixaR4';
 import RecepcaoR4 from './RecepcaoR4';
 import EditorCoresInterface from './EditorCoresInterface';
@@ -272,7 +273,7 @@ export default function PainelAdmin({
     const erroPainel = estadoPainel?.erro;
     const consultaMapa = aba === 'mapa' ? datasMapa : '';
     const somenteReferencias = !professor && [
-        'portal', 'portal-regras', 'configuracoes', 'controle-alunos', 'fluxo-caixa',
+        'portal', 'portal-regras', 'configuracoes', 'controle-alunos', 'fluxo-caixa', 'painel-reforco',
         'pix-fechamento', 'metas', 'textos', 'portal-textos', 'whatsapp',
     ].includes(aba);
     const carregarDadosPerfil = autenticado && (!mapa || modalPerfilAberto);
@@ -710,6 +711,7 @@ export default function PainelAdmin({
         { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <ChartNoAxesCombined className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
         { id: 'pix-fechamento', rotulo: 'Pix e Fechamento', subtitulo: 'Conferência Pix, pacotes e fechamento', icone: <Wallet size={16} strokeWidth={1.5} /> },
+        { id: 'painel-reforco', rotulo: 'Painel do Reforço', subtitulo: 'Indicadores e série histórica', icone: <ChartNoAxesCombined size={16} /> },
         { id: 'fluxo-caixa', rotulo: 'Fluxo de Caixa', subtitulo: 'Entradas, saídas e faturas', icone: <ArrowDownUp size={16} strokeWidth={1.5} aria-hidden="true" /> },
         { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <MessageSquareCheck className="w-4 h-4" /> },
         {
@@ -756,7 +758,7 @@ export default function PainelAdmin({
     const itensVisiveis = itensMenuLateral.filter((item) => podeAcessarModulo(perfilAtual.role, item.id, perfilAtual.role !== 'admin' && operacao.permissoes[perfilAtual.role].fluxoCaixa));
 
     const itensPortal = itensVisiveis.filter((item) => MODULOS_PORTAL.includes(item.id));
-    const ordemPrincipal = ['inicio', 'mapa', 'recepcao', 'pix-fechamento', 'fluxo-caixa', 'alunos', 'professores', 'portal'];
+    const ordemPrincipal = ['inicio', 'painel-reforco', 'mapa', 'recepcao', 'pix-fechamento', 'fluxo-caixa', 'alunos', 'professores', 'portal'];
     const itensPrincipais = ordemPrincipal.flatMap((id) => itensVisiveis.filter((item) => item.id === id));
     const itensGestao = itensVisiveis.filter((item) =>
         item.id !== 'unidades' && MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
@@ -771,6 +773,7 @@ export default function PainelAdmin({
         'controle-alunos': { titulo: 'Controle dos Alunos' },
         'pix-fechamento': { titulo: 'Pix & Fechamento' },
         recepcao: { titulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção' },
+        'painel-reforco': { titulo: 'Painel do Reforço' },
         'fluxo-caixa': { titulo: 'Fluxo de Caixa' },
         metas: { titulo: 'Metas de feedback' },
         inicio: { titulo: 'Visão geral' },
@@ -1246,6 +1249,7 @@ export default function PainelAdmin({
                         {abaConfiguracoes === 'colegios' && <AdminColegios escuro={escuro} />}
                     </div>}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
+                    {aba === 'painel-reforco' && <PainelReforco escuro={escuro} nome={perfilAtual.nome} />}
                     {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
