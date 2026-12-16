@@ -23,6 +23,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
     const [ocupado, ocupar] = useState(false);
     const [erro, definirErro] = useState('');
     const [publicado, publicar] = useState(false);
+    const [confirmando, confirmar] = useState(false);
     const enviando = useRef(false);
     const campo = 'rounded-xl border border-slate-500/40 bg-transparent p-3 transition-all duration-150 focus:ring-2 focus:ring-sky-500/30';
 
@@ -102,7 +103,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
 
     return <>
         <button type="button" className={classeCartao ?? (acaoPortal + ' inline-flex items-center gap-2')}
-            onClick={() => { publicar(false); definirErro(''); abrir(true); }}>
+            onClick={() => { publicar(false); confirmar(false); definirErro(''); abrir(true); }}>
             {classeCartao ? <>
                 <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="rounded-lg bg-sky-500/10 p-2 text-[#0284C7] dark:text-[#38BDF8]"><Megaphone size={18} aria-hidden="true" /></span>
@@ -114,8 +115,28 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
             </> : <><Megaphone size={17} aria-hidden="true" /> Avisos da coordenação</>}
         </button>
         {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} centralizado fecharArredondado ocupado={ocupado} fechar={() => abrir(false)}>
-            {publicado ? <p role="status">Comunicado publicado.</p> :
-                <form className="grid gap-3" onSubmit={e => {e.preventDefault(); void enviar();}}>
+            {publicado ? <p role="status" className="py-3 text-center">Comunicado publicado.</p> : confirmando ?
+                <section aria-labelledby="confirmar-comunicado" className="grid gap-3 motion-safe:transition-opacity motion-safe:starting:opacity-0">
+                    <h3 id="confirmar-comunicado" className="font-bold">Confirma a publicação deste comunicado?</h3>
+                    <div className="grid gap-1 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm">
+                        <strong className="break-words">{titulo.trim()}</strong>
+                        <p>{publico === 'portal' ? 'Todas as famílias do Portal do Aluno' :
+                            publico === 'professores' ? 'Todos os professores' :
+                                selecionados.length === 1 ? 'Destinatário: ' + selecionados[0].nome :
+                                    selecionados.length + ' destinatários selecionados'}</p>
+                        {arquivo && <p className="truncate">{arquivo.name}</p>}
+                    </div>
+                    {erro && <p role="alert" className="text-sm">{erro}</p>}
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button type="button" autoFocus disabled={ocupado} className={acaoPortal}
+                            onClick={() => { confirmar(false); definirErro(''); }}>Voltar para revisar</button>
+                        <button type="button" disabled={ocupado} onClick={() => void enviar()}
+                            className="rounded-full bg-[#38BDF8] px-4 py-2 font-bold text-slate-950 motion-safe:transition-[background-color,scale] hover:bg-sky-400 motion-safe:active:scale-[0.98] disabled:opacity-50">
+                            {ocupado ? 'Publicando…' : 'Confirmar publicação'}
+                        </button>
+                    </div>
+                </section> :
+                <form className="grid gap-3" onSubmit={e => { e.preventDefault(); confirmar(true); }}>
                     <fieldset disabled={ocupado} className="grid gap-3">
                         <label className="grid gap-1 text-sm font-semibold">Destinatários
                             <select className={campo} value={publico} onChange={e => setPublico(e.target.value as Publico)}>
