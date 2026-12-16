@@ -6,7 +6,7 @@ import { sql } from '@/lib/db';
 export async function GET(req: Request) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return Response.json({ error: 'Sessão expirada.' }, { status: 401 });
-    if (sessao.role !== 'admin') return Response.json({ error: 'Acesso restrito.' }, { status: 403 });
+    if (sessao.role === 'professor') return Response.json({ error: 'Acesso restrito.' }, { status: 403 });
 
     const params = new URL(req.url).searchParams;
     const mes = params.get('mes') ?? '';

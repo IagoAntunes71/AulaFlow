@@ -45,13 +45,13 @@ function Secao({ id, titulo, children }: { id: string; titulo: string; children:
     </section>;
 }
 
-export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePortal?: boolean }) {
+export function ConfiguracoesOperacaoR4({ somentePortal = false, somenteLeitura = false }: { somentePortal?: boolean; somenteLeitura?: boolean }) {
     const operacao = useOperacaoR4();
-    if (somentePortal) return <ConfiguracoesPortalR4 {...operacao} />;
-    return <ConfiguracoesAdminR4 {...operacao} />;
+    if (somentePortal) return <ConfiguracoesPortalR4 {...operacao} somenteLeitura={somenteLeitura} />;
+    return <ConfiguracoesAdminR4 {...operacao} somenteLeitura={somenteLeitura} />;
 }
 
-function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<typeof useOperacaoR4>) {
+function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro, somenteLeitura }: ReturnType<typeof useOperacaoR4> & { somenteLeitura: boolean }) {
     const reduzir = useReducedMotion();
     const [aviso, setAviso] = useState('');
     const [salvando, setSalvando] = useState(false);
@@ -60,6 +60,7 @@ function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<type
     }
     async function salvar(e: FormEvent) {
         e.preventDefault();
+        if (somenteLeitura) return;
         setSalvando(true);
         try {
             const res = await fetch('/api/admin/operacao', { method: 'PUT',
@@ -79,18 +80,18 @@ function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<type
                     <span className="font-medium">Antecedência mínima para desmarcar sem cobrança</span>
                     <span className="relative block max-w-40">
                         <input className={campo + ' w-full pr-16 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500'}
-                            type="number" min={0} max={168} value={cfg.antecedencia} onChange={(e) => alterar('antecedencia', Number(e.target.value))} />
+                            type="number" readOnly={somenteLeitura} min={0} max={168} value={cfg.antecedencia} onChange={(e) => alterar('antecedencia', Number(e.target.value))} />
                         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs opacity-70">horas</span>
                     </span>
                     <span className="text-xs opacity-80">Prazo aplicado no Portal do Aluno, previsto também para as respostas do WhatsApp após a integração.</span>
                 </label>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--r4-borda)] pt-3">
+                {!somenteLeitura && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--r4-borda)] pt-3">
                     <Link className="inline-flex items-center gap-1 rounded text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500" href="/admin/whatsapp">
                         Abrir configuração do WhatsApp <ArrowUpRight size={14} aria-hidden="true" />
                     </Link>
                     <motion.button whileTap={reduzir ? undefined : { scale: 0.97 }} className={acao + ' focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500'}
                         type="submit" disabled={salvando}>{salvando ? 'Salvando.' : 'Salvar configurações'}</motion.button>
-                </div>
+                </div>}
             </div>
         </Secao>
         {aviso && <p role="status">{aviso}</p>}

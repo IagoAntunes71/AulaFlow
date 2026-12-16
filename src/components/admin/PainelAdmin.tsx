@@ -18,7 +18,7 @@ import Image from 'next/image';
 import { padraoEscolarR4 } from '../padrao-escolar-r4';
 import { useRouter } from 'next/navigation';
 import type { SessaoAdmin } from '@/lib/admin-auth';
-import { enderecoAdmin, MODULOS_GESTAO, MODULOS_PORTAL, podeAcessarModulo } from '@/lib/admin-navegacao';
+import { enderecoAdmin, MODULOS_GESTAO, MODULOS_OPERACAO, MODULOS_PORTAL, MODULOS_VISAO_GERAL, podeAcessarModulo, type PaginaAdmin } from '@/lib/admin-navegacao';
 import { BarraLayoutR4, LayoutR4Context, useEditorLayoutR4 } from './EditorLayoutR4';
 import { CardsLayoutR4, TextosLivresR4, TextoLayoutR4 } from './ConteudoLayoutR4';
 import InicioAdminR4, { type ResumoSemana } from './InicioAdminR4';
@@ -758,11 +758,7 @@ export default function PainelAdmin({
     const itensVisiveis = itensMenuLateral.filter((item) => podeAcessarModulo(perfilAtual.role, item.id, perfilAtual.role !== 'admin' && operacao.permissoes[perfilAtual.role].fluxoCaixa));
 
     const itensPortal = itensVisiveis.filter((item) => MODULOS_PORTAL.includes(item.id));
-    const ordemPrincipal = ['inicio', 'painel-reforco', 'mapa', 'recepcao', 'pix-fechamento', 'fluxo-caixa', 'alunos', 'professores', 'portal'];
-    const itensPrincipais = ordemPrincipal.flatMap((id) => itensVisiveis.filter((item) => item.id === id));
-    const itensGestao = itensVisiveis.filter((item) =>
-        item.id !== 'unidades' && MODULOS_GESTAO.includes(item.id) && !ordemPrincipal.includes(item.id)
-    );
+    const ordenarMenu = (ordem: readonly PaginaAdmin[]) => ordem.flatMap(id => itensVisiveis.filter(item => item.id === id));
     const noPortal = MODULOS_PORTAL.includes(aba);
 
     const metaAbaAtual: Record<AbaAdmin, { titulo: string }> = {
@@ -890,12 +886,12 @@ export default function PainelAdmin({
     }
 
     function renderConteudoSidebar(recolhida = false) {
-        const principais = itensPrincipais;
         const filtrar = (item: (typeof itensVisiveis)[number]) => (textoR4(item.rotulo) + ' ' + textoR4(item.subtitulo))
             .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes(buscaSidebar.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase());
         const grupos = [
-            ['Visão geral', principais.filter(item => item.id !== 'portal')],
-            ['Operação', principais.filter(item => item.id === 'portal')],
+            ['Visão geral', ordenarMenu(MODULOS_VISAO_GERAL)],
+            ['Gestão da agenda', ordenarMenu(MODULOS_GESTAO)],
+            ['Operação', ordenarMenu(MODULOS_OPERACAO)],
         ] as const;
         return <div className="r4-sidebar-shell">
             <div className="r4-sidebar-scroll overflow-x-hidden! overflow-y-auto! [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!" onScroll={() => setDicaSidebar(undefined)}>
@@ -937,20 +933,23 @@ export default function PainelAdmin({
                     <nav aria-label="Módulos" className="grid gap-3">
                         {grupos.map(([rotulo, itens]) => {
                             const visiveis = itens.filter(filtrar);
+                            if (rotulo === 'Gestão da agenda' && visiveis.length && !recolhida) {
+                                return <div key={rotulo}><button type="button" className="r4-sidebar-grupo w-full text-left"
+                                    aria-expanded={gestaoSidebar || !!buscaSidebar} onClick={() => setGestaoSidebar(!gestaoSidebar)}>
+                                    {rotulo} <span aria-hidden="true">{gestaoSidebar || buscaSidebar ? '-' : '+'}</span>
+                                </button>
+                                    <AnimatePresence initial={false}>{(gestaoSidebar || !!buscaSidebar) && <motion.div
+                                        initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                                        transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 32 }} className="overflow-hidden">
+                                        {visiveis.map(item => renderItemMenu(item, false))}
+                                    </motion.div>}</AnimatePresence>
+                                </div>;
+                            }
                             return visiveis.length > 0 && <div key={rotulo} className="grid gap-1">
                                 {!recolhida && <p className="r4-sidebar-grupo">{rotulo}</p>}
                                 {visiveis.map(item => renderItemMenu(item, recolhida))}
                             </div>;
                         })}
-                        {itensGestao.some(filtrar) && (recolhida ? itensGestao.filter(filtrar).map(item => renderItemMenu(item, true)) :
-                            <div><button type="button" className="r4-sidebar-grupo w-full text-left" aria-expanded={gestaoSidebar || !!buscaSidebar}
-                                onClick={() => setGestaoSidebar(!gestaoSidebar)}>Gestão da agenda <span aria-hidden="true">{gestaoSidebar || buscaSidebar ? '−' : '+'}</span></button>
-                                <AnimatePresence initial={false}>{(gestaoSidebar || !!buscaSidebar) && <motion.div initial={{ height: 0, opacity: 0 }}
-                                    animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                                    transition={reduzirSidebar ? { duration: 0 } : { type: 'spring', stiffness: 380, damping: 32 }} className="overflow-hidden">
-                                    {itensGestao.filter(filtrar).map(item => renderItemMenu(item, false))}
-                                </motion.div>}</AnimatePresence>
-                            </div>)}
                     </nav></LayoutGroup>
             </div>
             <div className="r4-sidebar-rodape">
@@ -1156,7 +1155,7 @@ export default function PainelAdmin({
                                 </section>}
                             </InicioAdminR4>
                     )}
-                    {noPortal && admin && <nav aria-label="Portal do Aluno" className="flex flex-wrap gap-1 border-b border-[var(--r4-borda)] pb-2 mb-5">
+                    {noPortal && <nav aria-label="Portal do Aluno" className="flex flex-wrap gap-1 border-b border-[var(--r4-borda)] pb-2 mb-5">
                         {itensPortal.map((item) => <Link key={item.id} href={enderecoAdmin(item.id)}
                             {...editorLayout.item("portal_aba_" + item.id, "portal_abas", item.rotulo)}
                             aria-current={aba === item.id ? 'page' : undefined}
@@ -1164,7 +1163,7 @@ export default function PainelAdmin({
                             {item.icone}<TextoLayoutR4 id={"portal_aba_" + item.id} campo="titulo" texto={item.rotulo} />
                         </Link>)}
                     </nav>}
-                    {aba === 'portal' && admin && <section className="space-y-4" {...editorLayout.item('portal_chave', 'portal_conteudo', 'Acesso das famílias')}>
+                    {aba === 'portal' && <section className="space-y-4" {...editorLayout.item('portal_chave', 'portal_conteudo', 'Acesso das famílias')}>
                         {admin && <div className={`border rounded-2xl p-5 space-y-4 ${clsCard}`}>
                                     <div className="flex items-start justify-between gap-3">
                                         <div className="flex items-center gap-2.5">
@@ -1234,9 +1233,9 @@ export default function PainelAdmin({
                             <Link href="/" target="_blank" rel="noopener" className={`border rounded-xl p-4 font-semibold ${clsCard}`}>Abrir portal como aluno ↗</Link>
                         </div>
                     </section>}
-                    {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
-                    {aba === 'configuracoes' && admin && <div className="grid gap-4">
-                        <div role="group" aria-label="Seções de configurações" className="flex flex-wrap gap-2">
+                    {aba === 'portal-regras' && <ConfiguracoesOperacaoR4 somentePortal somenteLeitura={!admin} />}
+                    {aba === 'configuracoes' && <div className="grid gap-4">
+                        {admin && <div role="group" aria-label="Seções de configurações" className="flex flex-wrap gap-2">
                             {(['operacao', 'colegios'] as const).map(secao => <motion.button
                                 key={secao} type="button" aria-pressed={abaConfiguracoes === secao}
                                 whileTap={reduzirSidebar ? undefined : { scale: 0.97 }}
@@ -1244,13 +1243,13 @@ export default function PainelAdmin({
                                 onClick={() => setAbaConfiguracoes(secao)}>
                                 {secao === 'operacao' ? 'Operação' : 'Colégios'}
                             </motion.button>)}
-                        </div>
-                        <div hidden={abaConfiguracoes !== 'operacao'}><ConfiguracoesOperacaoR4 /></div>
-                        {abaConfiguracoes === 'colegios' && <AdminColegios escuro={escuro} />}
+                        </div>}
+                        <div hidden={admin && abaConfiguracoes !== 'operacao'}><ConfiguracoesOperacaoR4 somenteLeitura={!admin} /></div>
+                        {admin && abaConfiguracoes === 'colegios' && <AdminColegios escuro={escuro} />}
                     </div>}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'painel-reforco' && <PainelReforco operacao={operacao} escuro={escuro} nome={perfilAtual.nome} />}
-                    {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} />}
+                    {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} somenteLeitura={perfilAtual.role !== 'admin' && !operacao.permissoes[perfilAtual.role].fluxoCaixa} />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
                             escuro={escuro} classes={classesCompartilhadas} atualizarAgenda={carregarDados} />}

@@ -20,17 +20,17 @@ const dataValida = (data: unknown): data is string => {
 };
 const jsonPrivado = (dados: unknown) => NextResponse.json(dados, { headers: { 'Cache-Control': 'private, no-store' } });
 
-async function autorizar() {
+async function autorizar(somenteConsulta = false) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return erro('Sessão expirada.', 401);
     const cfg = await lerOperacaoR4();
-    if (!podeOperacao(cfg, sessao.role, 'fluxoCaixa')) return erro('Seu perfil não pode acessar o Fluxo de Caixa.', 403);
+    if (!(somenteConsulta && sessao.role === 'atendimento') && !podeOperacao(cfg, sessao.role, 'fluxoCaixa')) return erro('Seu perfil não pode acessar o Fluxo de Caixa.', 403);
     return { operador: sessao.nome + ' · Conta ' + sessao.id, cfg };
 }
 
 export async function GET(req: NextRequest) {
     try {
-        const auth = await autorizar();
+        const auth = await autorizar(true);
         if (auth instanceof NextResponse) return auth;
         const params = req.nextUrl.searchParams;
         const arquivo = params.get('arquivo');

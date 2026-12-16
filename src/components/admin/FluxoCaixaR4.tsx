@@ -22,7 +22,7 @@ const valoresOrdenacao = (l: LancamentoCaixa) => [l.descritivo, l.data, rotuloSt
 
 export const ENDERECO_CAIXA = '/api/admin/fluxo-caixa';
 
-export default function FluxoCaixaR4({ escuro }: { escuro: boolean }) {
+export default function FluxoCaixaR4({ escuro, somenteLeitura = false }: { escuro: boolean; somenteLeitura?: boolean }) {
     const reduzir = useReducedMotion();
     const [mes, setMes] = useState(() => obterAgoraBahia().dataISO.slice(0, 7));
     const [lista, setLista] = useState<LancamentoCaixa[]>([]);
@@ -178,8 +178,8 @@ export default function FluxoCaixaR4({ escuro }: { escuro: boolean }) {
                 <h2>Lançamentos <small>{carregando ? '' : filtrado.length}</small></h2>
                 <span className={css.soImprimir}>Fluxo de Caixa · {periodo}</span>
                 <div className={css.acoes}>
-                    <button type="button" className={css.primario} onClick={() => novo('entrada')}><Plus size={16} />Lançar Entrada</button>
-                    <button type="button" onClick={() => novo('saida')}><Plus size={16} />Lançar Saída</button>
+                    <button type="button" className={css.primario} disabled={somenteLeitura} onClick={() => novo('entrada')}><Plus size={16} />Lançar Entrada</button>
+                    <button type="button" disabled={somenteLeitura} onClick={() => novo('saida')}><Plus size={16} />Lançar Saída</button>
                 </div>
             </div>
             {erro && <p className={css.erro} role="alert">{erro} <button type="button" onClick={recarregar}>Atualizar</button></p>}
@@ -192,17 +192,17 @@ export default function FluxoCaixaR4({ escuro }: { escuro: boolean }) {
                         </button>
                     </th>)}</tr></thead>
                     <tbody>
-                        {filtrado.map(l => <tr key={l.id} onClick={() => setAberto(l)}>
-                            <td><button type="button" className={css.descritivo} onClick={e => { e.stopPropagation(); setAberto(l); }}>
+                        {filtrado.map(l => <tr key={l.id} onClick={somenteLeitura ? undefined : () => setAberto(l)}>
+                            <td><button type="button" className={css.descritivo} disabled={somenteLeitura} onClick={e => { e.stopPropagation(); setAberto(l); }}>
                                 <span className={css.sinal} data-tipo={l.tipo} aria-hidden>{l.tipo === 'entrada' ? '+' : '−'}</span>
                                 <span><small>{l.fonte}</small><strong>{l.descritivo}</strong></span>
                             </button></td>
                             <td>{dataCurta(l.data)}<small>{dataCurta(l.criacao)}</small></td>
                             <td><button type="button" className={css.badge} data-status={l.status}
-                                onClick={e => { e.stopPropagation(); setAberto(l); }}>{rotuloStatus[l.status]}</button><small>{metodo(l)}</small></td>
+                                disabled={somenteLeitura} onClick={e => { e.stopPropagation(); setAberto(l); }}>{rotuloStatus[l.status]}</button><small>{metodo(l)}</small></td>
                             <td>{servicos(l)}</td><td>{l.aulas.length}</td><td>{l.parcelas}</td>
                             <td><span className={css.valor} data-tipo={l.tipo}>{assinatura(l)}</span>
-                                {l.id.startsWith('manual:') && <button type="button" className={css.lixeira}
+                                {!somenteLeitura && l.id.startsWith('manual:') && <button type="button" className={css.lixeira}
                                     aria-label={'Excluir ' + l.descritivo} disabled={excluindo} onClick={e => { e.stopPropagation(); void excluir(l); }}>
                                     <Trash2 size={15} /></button>}</td>
                         </tr>)}

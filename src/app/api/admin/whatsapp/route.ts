@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { garantirHistoricoAgendamento } from '@/lib/agendamento-historico';
-import { lerSessaoAdmin, verificarAdminAutenticado } from '@/lib/admin-auth';
+import { lerSessaoAdmin } from '@/lib/admin-auth';
 import {
     enviarTextoParaGrupo,
     formatarDestinoApi,
@@ -43,8 +43,9 @@ async function carregarPainelWhatsApp() {
 }
 
 export async function GET() {
-    if (!(await verificarAdminAutenticado())) {
-        return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
+    const sessao = await lerSessaoAdmin();
+    if (sessao?.role !== 'admin') {
+        return NextResponse.json({ error: 'Não autorizado.' }, { status: sessao ? 403 : 401 });
     }
 
     try {
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
     }
 
-    if (sessao.role === 'professor') return NextResponse.json({ error: 'Não autorizado.' }, { status: 403 });
+    if (sessao.role !== 'admin') return NextResponse.json({ error: 'Não autorizado.' }, { status: 403 });
     try {
         await garantirTabelaConfigWhatsApp();
         const body = await req.json();

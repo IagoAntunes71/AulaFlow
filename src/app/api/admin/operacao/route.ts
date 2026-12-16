@@ -18,7 +18,6 @@ export async function GET(req: NextRequest) {
         const painel = req.nextUrl.searchParams.get('painel');
         if (!painel) return NextResponse.json({ cfg });
         if (!['metas', 'alunos', 'recepcao'].includes(painel)) return erro('Consulta inválida.', 400);
-        if (painel === 'metas' && sessao.role === 'atendimento') return erro('Não autorizado.', 403);
         if (painel === 'recepcao' && sessao.role === 'professor' && !cfg.exibirRepasses) return erro('Repasses ocultos.', 403);
         const hoje = obterAgoraBahia().dataISO;
         const mes = req.nextUrl.searchParams.get('mes') || hoje.slice(0, 7);

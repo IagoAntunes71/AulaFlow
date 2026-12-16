@@ -108,8 +108,8 @@ function RotuloCor({ rotulo, valor, estado, hexParcial, atualizar, editarHex, re
     </article>;
 }
 
-export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
-    cfg: OperacaoR4; setCfg: Dispatch<SetStateAction<OperacaoR4>>; carregado: boolean; erro: string;
+export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro, somenteLeitura = false }: {
+    cfg: OperacaoR4; setCfg: Dispatch<SetStateAction<OperacaoR4>>; carregado: boolean; erro: string; somenteLeitura?: boolean;
 }) {
     const id = useId();
     const reduzir = useReducedMotion();
@@ -205,7 +205,7 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
 
     async function salvar(evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
-        if (envio.current || !sujo) return;
+        if (somenteLeitura || envio.current || !sujo) return;
         const problema = horarioInvalido ? { aba: 'agenda', texto: 'O último horário deve ser posterior ao primeiro.' }
             : prazoInvalido ? { aba: 'pedagogico', texto: 'Informe um prazo inteiro entre 0 e 3650 dias.' }
             : antecedenciaInvalida ? { aba: 'pedagogico', texto: 'Informe uma antecedência inteira entre 0 e 168 horas.' }
@@ -382,7 +382,7 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
                     aria-labelledby={`${id}-aba-${chave}`} aria-hidden={aba !== chave} inert={aba !== chave}
                     tabIndex={aba === chave ? 0 : undefined}>
                     <AnimatePresence initial={false}>
-                        {aba === chave && <motion.fieldset key={chave} className={css.conteudo} disabled={salvando} aria-busy={salvando}
+                        {aba === chave && <motion.fieldset key={chave} className={css.conteudo} disabled={somenteLeitura || salvando} aria-busy={salvando}
                             initial={{ opacity: 0, y: reduzir ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: reduzir ? 0 : -4 }} transition={transicao}>
                             <div className={css.paineis}>{conteudo[chave]}</div>
@@ -391,7 +391,7 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
                 </div>)}
             </div>
             <AnimatePresence initial={false}>
-                {sujo && <motion.div className={css.salvamento} initial={{ opacity: 0, y: reduzir ? 0 : 24 }}
+                {!somenteLeitura && sujo && <motion.div className={css.salvamento} initial={{ opacity: 0, y: reduzir ? 0 : 24 }}
                     animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduzir ? 0 : 24 }} transition={transicao}>
                     <span role="status" className={css.pendencia}><i aria-hidden="true" />Você possui alterações não salvas</span>
                     <div className={css.acoes}>
