@@ -3,9 +3,9 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CalendarDays, ArrowLeft, ArrowUpRight, ChartNoAxesCombined } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { CalendarDays, ArrowLeft, ArrowUpRight, ChartNoAxesCombined, ChevronDown, CalendarCheck, CalendarX, UsersRound, GraduationCap, BookOpen, Building2 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 type Status = { valor: string; rotulo: string; total: number; minutos: number };
 type Unidade = { nome: string; total: number };
@@ -29,6 +29,74 @@ const metricas = [
     { chave: 'comCobranca', titulo: 'Desmarcadas com cobrança', cor: '#ca8a04' },
     { chave: 'semCobranca', titulo: 'Desmarcadas sem cobrança', cor: '#e26d78' },
 ] as const;
+
+const mesesCurtos = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const mesCompleto = new Intl.DateTimeFormat('pt-BR', { month: 'long', timeZone: 'UTC' });
+const iconesMetricas = { total: CalendarDays, realizadas: CalendarCheck, comCobranca: CalendarX, semCobranca: CalendarX };
+
+function SeletorMes({ mes, atual, selecionar }: { mes: string; atual: string; selecionar: (mes: string) => void }) {
+    const [aberto, setAberto] = useState(false);
+    const [ano, setAno] = useState(mes.slice(0, 4));
+    const area = useRef<HTMLDivElement>(null);
+    const botao = useRef<HTMLButtonElement>(null);
+    const reduzir = useReducedMotion();
+    const rotulo = mesCompleto.format(new Date(mes + '-01T12:00:00Z'));
+
+    useEffect(() => {
+        if (!aberto) return;
+        function fecharFora(event: PointerEvent) {
+            if (event.target instanceof Node && !area.current?.contains(event.target)) setAberto(false);
+        }
+        document.addEventListener('pointerdown', fecharFora);
+        return () => document.removeEventListener('pointerdown', fecharFora);
+    }, [aberto]);
+
+    function escolher(valor: string) {
+        selecionar(valor);
+        setAberto(false);
+        botao.current?.focus();
+    }
+
+    return <div ref={area} className="relative" onKeyDown={event => {
+        if (!aberto || event.key !== 'Escape') return;
+        event.stopPropagation();
+        setAberto(false);
+        botao.current?.focus();
+    }}>
+        <button ref={botao} type="button" aria-expanded={aberto} aria-controls="r4-seletor-mes"
+            aria-label={'Mês de referência: ' + rotulo + ' de ' + mes.slice(0, 4)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-lg font-semibold capitalize hover:bg-sky-500/10 motion-safe:transition-colors"
+            onClick={() => { setAno(mes.slice(0, 4)); setAberto(!aberto); }}>
+            <CalendarDays size={20} className="text-[var(--pr-link)]" aria-hidden="true" />
+            {rotulo} de {mes.slice(0, 4)}
+            <ChevronDown size={15} aria-hidden="true" className={`text-[var(--pr-sec)] motion-safe:transition-transform ${aberto ? 'rotate-180' : ''}`} />
+        </button>
+        <AnimatePresence>
+            {aberto && <motion.div id="r4-seletor-mes" role="group" aria-label="Escolher mês e ano"
+                initial={reduzir ? false : { opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }}
+                exit={reduzir ? undefined : { opacity: 0, y: -5 }} transition={{ duration: reduzir ? 0 : 0.16 }}
+                className="absolute left-0 top-full z-30 mt-1 w-60 rounded-xl border border-[var(--pr-borda)] bg-[var(--pr-card)] p-3 shadow-xl">
+                <select aria-label="Ano de referência" value={ano} onChange={event => setAno(event.target.value)}
+                    className="mb-2 w-full rounded-lg border border-[var(--pr-borda)] bg-[var(--pr-card)] px-2 py-1.5 text-sm">
+                    {Array.from({ length: 100 }, (_, i) => 2000 + i).map(valor => <option key={valor}>{valor}</option>)}
+                </select>
+                <div className="grid grid-cols-4 gap-1">
+                    {mesesCurtos.map((nome, i) => {
+                        const valor = ano + '-' + String(i + 1).padStart(2, '0');
+                        return <button key={nome} type="button" aria-pressed={valor === mes} onClick={() => escolher(valor)}
+                            className="rounded-lg py-2 text-sm hover:bg-sky-500/10 aria-pressed:bg-sky-700 aria-pressed:text-white motion-safe:transition-colors">
+                            {nome}
+                        </button>;
+                    })}
+                </div>
+                <button type="button" onClick={() => escolher(atual)}
+                    className="mt-2 rounded-lg px-2 py-1 text-sm font-semibold text-[var(--pr-link)] hover:bg-sky-500/10 motion-safe:transition-colors">
+                    Este mês
+                </button>
+            </motion.div>}
+        </AnimatePresence>
+    </div>;
+}
 
 function horas(minutos: number) {
     return `${Math.floor(minutos / 60)} h ${minutos % 60} min`;
@@ -222,14 +290,9 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                         <ChartNoAxesCombined size={23} className="text-[var(--pr-link)]" aria-hidden="true" />
                         {historico ? 'Série Histórica' : 'Painel do Reforço'}
                     </h1>
-                    {!historico && <label className="mt-3 inline-flex items-center gap-2 text-sm font-medium">
-                        <CalendarDays size={16} aria-hidden="true" /> Mês de referência
-                        <input type="month" value={mes} min="2000-01" max="2099-12"
-                            className={`rounded-lg border border-[var(--pr-borda)] bg-[var(--pr-card)] px-2 py-1.5 ${escuro ? '[color-scheme:dark]' : ''}`}
-                            onChange={event => {
-                                if (event.target.validity.valid && event.target.value) router.push(`${rota}?mes=${event.target.value}`);
-                            }} />
-                    </label>}
+                    {!historico && <div className="mt-1 -ml-2">
+                        <SeletorMes mes={mes} atual={atual} selecionar={valor => router.push(rota + '?mes=' + valor)} />
+                    </div>}
                 </div>
                 <Link className={acao} href={historico ? `${rota}?mes=${mes}` : `${rota}?mes=${mes}&visao=historico`}>
                     {historico ? <><ArrowLeft size={16} /> Visão mensal</> : <>Série Histórica <ArrowUpRight size={16} /></>}
@@ -244,9 +307,15 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
             {dados && <motion.div key={consulta} initial={reduzirMovimento ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: reduzirMovimento ? 0 : 0.25 }} className="space-y-5">
                 <div className={`grid gap-5 ${mensal ? 'lg:grid-cols-2' : ''}`}>
-                    <Card titulo={`Olá, ${nome}`} className="relative overflow-hidden">
-                        <div className="relative z-10 grid grid-cols-2 gap-4 sm:pr-40">
-                            {(mensal ? metricas.slice(0, 2) : metricas).map(m => <div key={m.chave} className="border-l-2 pl-3" style={{ borderColor: m.cor }}>
+                    <Card titulo={`Olá, ${nome}`} className="relative min-h-40 lg:pr-44 xl:pr-56">
+                        <div className="relative z-10 grid grid-cols-2 gap-x-4 gap-y-5">
+                            {(mensal ? metricas.slice(0, 2) : metricas).map(m => {
+                                const Icone = iconesMetricas[m.chave];
+                                return <div key={m.chave} className="flex items-start gap-2.5">
+                                <span className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ backgroundColor: m.cor }}>
+                                    <Icone size={18} aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
                                 <div className="text-sm text-[var(--pr-sec)]">{m.titulo}</div>
                                 <div className="text-2xl font-bold tabular-nums">{numero.format(mensal
                                     ? m.chave === 'total' ? total : realizado?.total ?? 0
@@ -254,16 +323,26 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                                 {mensal && <div className="text-xs text-[var(--pr-sec)]">{m.chave === 'total'
                                     ? horas(mensal.status.reduce((s, item) => s + item.minutos, 0))
                                     : `${horas(realizado?.minutos ?? 0)} · ${percentual.format(total ? (realizado?.total ?? 0) / total : 0)}`}</div>}
-                            </div>)}
+                                </div>
+                            </div>;
+                            })}
                         </div>
-                        <Image src="/painel-reforco.webp" alt="" width={160} height={145} className="absolute bottom-0 right-3 hidden max-h-full w-40 object-contain object-bottom sm:block" />
+                        <Image src="/painel-reforco.webp" alt="" width={224} height={168} className="pointer-events-none absolute -top-8 right-1 hidden h-auto w-44 object-contain lg:block xl:w-56" />
                     </Card>
                     {mensal && <Card titulo="Indicadores do mês">
-                        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                            {([['alunos', 'Alunos'], ['professores', 'Professores'], ['materias', 'Matérias'], ['unidades', 'Unidades']] as const).map(([chave, rotulo]) =>
-                                <div key={chave} className="rounded-xl border border-[var(--pr-borda)] p-3">
-                                    <dt className="text-xs text-[var(--pr-sec)]">{rotulo}</dt>
-                                    <dd className="mt-1 text-xl font-bold tabular-nums">{numero.format(mensal.indicadores[chave])}</dd>
+                        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+                            {([
+                                ['alunos', 'Alunos', UsersRound], ['professores', 'Professores', GraduationCap],
+                                ['materias', 'Matérias', BookOpen], ['unidades', 'Unidades', Building2],
+                            ] as const).map(([chave, rotulo, Icone]) =>
+                                <div key={chave} className="flex items-center gap-2.5 rounded-xl py-2">
+                                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-500/10 text-[var(--pr-link)]">
+                                        <Icone size={18} aria-hidden="true" />
+                                    </span>
+                                    <div className="min-w-0">
+                                        <dt className="text-xs text-[var(--pr-sec)]">{rotulo}</dt>
+                                        <dd className="text-xl font-bold tabular-nums">{numero.format(mensal.indicadores[chave])}</dd>
+                                    </div>
                                 </div>)}
                         </dl>
                     </Card>}
