@@ -5,6 +5,7 @@ import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { podeOperacao } from '@/lib/operacao-r4';
+import { limiteImagemAviso, prepararImagemAviso, storageAviso } from '@/lib/imagem-aviso-coordenacao';
 
 const json = (dados: object, status = 200) => Response.json(dados, { status, headers: { 'Cache-Control': 'private, no-store' } });
 const podePublicar = async (role: 'admin' | 'atendimento' | 'professor') => role !== 'professor' &&
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return json({}, 401);
     if (sessao.role === 'professor') {
-        const [aviso] = await sql`SELECT a.id,a.titulo,a.mensagem FROM r4_avisos_coordenacao a
+        const [aviso] = await sql`SELECT a.id,a.titulo,a.mensagem, to_jsonb(a)->>'imagem' = 'true' AS imagem FROM r4_avisos_coordenacao a
             WHERE (a.publico='professores' OR (a.publico='especificos' AND ${sessao.id}=ANY(a.contas_professores)))
               AND NOT EXISTS (SELECT 1 FROM r4_avisos_professores_lidos l WHERE l.aviso_id=a.id AND l.conta_id=${sessao.id})
             ORDER BY a.criado_em,a.id LIMIT 1`;
@@ -41,8 +42,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
     const sessao = await lerSessaoAdmin();
     if (!sessao) return json({}, 401);
-    const dados = await req.json().catch(() => null);
     if (sessao.role === 'professor') {
+        const dados = await req.json().catch(() => null);
         if (dados?.acao !== 'ler' || typeof dados.id !== 'string' || !uuid.test(dados.id)) return json({}, 403);
         await sql`INSERT INTO r4_avisos_professores_lidos(conta_id,aviso_id)
             SELECT ${sessao.id},a.id FROM r4_avisos_coordenacao a WHERE a.id=${dados.id}::uuid
@@ -51,10 +52,34 @@ export async function POST(req: Request) {
         return json({ ok: true });
     }
     if (!await podePublicar(sessao.role)) return json({ error: 'Acesso restrito.' }, 403);
+    const multipart = req.headers.get('content-type')?.startsWith('multipart/form-data');
+    if (multipart && Number(req.headers.get('content-length')) > limiteImagemAviso + 32768) {
+        return json({ error: 'A imagem ultrapassa o limite permitido.' }, 413);
+    }
+    const formulario = multipart ? await req.formData().catch(() => null) : null;
+    const dados = multipart ? {} : await req.json().catch(() => null);
+    if (multipart && !formulario) return json({ error: 'Formulário inválido.' }, 400);
+    if (formulario) {
+        dados.titulo = formulario.get('titulo');
+        dados.publico = formulario.get('publico');
+        try { dados.destinatarios = JSON.parse(String(formulario.get('destinatarios') ?? '[]')); }
+        catch { return json({ error: 'Destinatários inválidos.' }, 400); }
+    }
+    const arquivo = formulario?.get('imagem');
+    if (formulario && (!(arquivo instanceof File) || arquivo.size > limiteImagemAviso || arquivo.size < 16 || arquivo.type !== 'image/webp')) {
+        return json({ error: 'Envie uma imagem WebP de até 750 KB.' }, 400);
+    }
+    const imagem = arquivo instanceof File ? await arquivo.arrayBuffer() : undefined;
+    if (imagem) {
+        const bytes = Buffer.from(imagem);
+        if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP') {
+            return json({ error: 'O arquivo não é uma imagem WebP válida.' }, 400);
+        }
+    }
     const titulo = typeof dados?.titulo === 'string' ? dados.titulo.trim() : '';
     const mensagem = typeof dados?.mensagem === 'string' ? dados.mensagem.trim() : '';
     const publico = dados?.publico ?? 'portal';
-    if (!titulo || titulo.length > 80 || !mensagem || mensagem.length > 1500 ||
+    if (!titulo || titulo.length > 80 || (!mensagem && !imagem) || mensagem.length > 1500 ||
         !['portal','professores','especificos'].includes(publico)) return json({ error: 'Confira o público, título e mensagem.' }, 400);
 
     let contasAlunos: number[] = [];
@@ -78,9 +103,21 @@ export async function POST(req: Request) {
         contasProfessores = equipe.map(item => Number(item.id));
     }
     const id = randomUUID();
-    await sql`INSERT INTO r4_avisos_coordenacao(id,titulo,mensagem,operador,publico,contas_alunos,contas_professores)
-        VALUES (${id},${titulo},${mensagem},${sessao.nome + ' · Conta ' + sessao.id},${publico},
-            ${contasAlunos}::int[],${contasProfessores}::int[])`;
+    let enviado = false;
+    try {
+        await prepararImagemAviso();
+        if (imagem) {
+            const upload = await storageAviso(id, 'POST', imagem);
+            if (!upload.ok) return json({ error: 'Não foi possível enviar a imagem. Confira o Storage de comunicados.' }, 503);
+            enviado = true;
+        }
+        await sql`INSERT INTO r4_avisos_coordenacao(id,titulo,mensagem,operador,publico,contas_alunos,contas_professores,imagem)
+            VALUES (${id},${titulo},${mensagem},${sessao.nome + ' · Conta ' + sessao.id},${publico},
+                ${contasAlunos}::int[],${contasProfessores}::int[],${Boolean(imagem)})`;
+    } catch {
+        if (enviado) await storageAviso(id, 'DELETE').catch(() => {});
+        return json({ error: 'Não foi possível publicar. Confira a configuração do Storage.' }, 503);
+    }
     if (publico === 'portal' || contasAlunos.length) after(() => despacharPushAluno('coordenacao:' + id));
     return json({ ok: true });
 }

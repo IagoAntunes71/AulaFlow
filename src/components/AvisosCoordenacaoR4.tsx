@@ -19,6 +19,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
     const [aberto, abrir] = useState(false);
     const [titulo, definirTitulo] = useState('');
     const [mensagem, definirMensagem] = useState('');
+    const [arquivo, definirArquivo] = useState<File>();
     const [ocupado, ocupar] = useState(false);
     const [erro, definirErro] = useState('');
     const [publicado, publicar] = useState(false);
@@ -53,14 +54,42 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
         ocupar(true);
         definirErro('');
         try {
+            let envio: RequestInit;
+            if (arquivo) {
+                if (arquivo.size > 10_000_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type)) {
+                    throw new Error('Selecione uma imagem JPG, PNG ou WebP de até 10 MB.');
+                }
+                const bitmap = await createImageBitmap(arquivo);
+                const canvas = document.createElement('canvas');
+                const escala = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+                canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+                canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+                const contexto = canvas.getContext('2d');
+                contexto?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close();
+                if (!contexto) throw new Error('Não foi possível preparar a imagem.');
+                const imagem = await new Promise<Blob | null>(resolver => canvas.toBlob(resolver, 'image/webp', .8));
+                if (imagem?.type !== 'image/webp' || imagem.size > 750_000) {
+                    throw new Error('Não foi possível compactar a imagem. Tente um arquivo menor.');
+                }
+                const dados = new FormData();
+                dados.set('titulo', titulo);
+                dados.set('publico', publico);
+                dados.set('destinatarios', JSON.stringify(selecionados));
+                dados.set('imagem', imagem, 'comunicado.webp');
+                envio = { body: dados };
+            } else {
+                envio = { headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ titulo, mensagem, publico, destinatarios: selecionados }) };
+            }
             const resposta = await fetch('/api/admin/avisos-coordenacao', {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ titulo, mensagem, publico, destinatarios: selecionados }),
+                method: 'POST', ...envio,
             });
             if (!resposta.ok) throw new Error((await resposta.json()).error);
             publicar(true);
             definirTitulo('');
             definirMensagem('');
+            definirArquivo(undefined);
             setSelecionados([]);
             setBusca('');
         } catch (falha) {
@@ -123,11 +152,18 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                     <label className="grid gap-1 text-sm font-semibold">Título
                         <input className={campo} required maxLength={80} value={titulo} onChange={e => definirTitulo(e.target.value)} />
                     </label>
-                    <label className="grid gap-1 text-sm font-semibold">Mensagem
+                    {arquivo ? <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 p-3 text-sm">
+                        <span className="min-w-0 truncate">{arquivo.name}</span>
+                        <button type="button" disabled={ocupado} onClick={() => definirArquivo(undefined)}
+                            className="rounded-lg px-2 py-1 motion-safe:transition-colors hover:bg-sky-500/10">Remover</button>
+                    </div> : <><label className="grid gap-1 text-sm font-semibold">Mensagem
                         <textarea className={campo} required rows={5} maxLength={1500} value={mensagem} onChange={e => definirMensagem(e.target.value)} />
-                    </label>
+                    </label><label className="grid gap-1 text-sm font-semibold">Ou anexar imagem
+                        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={ocupado}
+                            className={campo} onChange={e => definirArquivo(e.target.files?.[0])} />
+                    </label></>}
                     {erro && <p role="alert" className="text-sm">{erro}</p>}
-                    <button type="submit" disabled={ocupado || !titulo.trim() || !mensagem.trim() || (publico === 'especificos' && !selecionados.length)}
+                    <button type="submit" disabled={ocupado || !titulo.trim() || (!arquivo && !mensagem.trim()) || (publico === 'especificos' && !selecionados.length)}
                         className="rounded-full bg-[#38BDF8] px-4 py-3 font-bold text-slate-950 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] disabled:opacity-50">
                         {ocupado ? 'Publicando…' : 'Publicar comunicado'}
                     </button>

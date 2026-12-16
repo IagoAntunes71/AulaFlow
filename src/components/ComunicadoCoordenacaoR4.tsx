@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import LogoR4 from './LogoR4';
 
-export type Comunicado = { id: string; titulo: string; mensagem: string };
+export type Comunicado = { id: string; titulo: string; mensagem: string; imagem?: boolean | null };
 
 export default function ComunicadoCoordenacaoR4({ aviso, confirmar, erro }: {
     aviso: Comunicado; confirmar: () => Promise<void>; erro?: string;
@@ -38,7 +38,13 @@ export default function ComunicadoCoordenacaoR4({ aviso, confirmar, erro }: {
             <div className="[&_img]:size-16"><LogoR4 compacto /></div>
             <p className="text-lg font-black text-[#C85A32]">COMUNICADO DA COORDENAÇÃO</p>
             <h2 id={titulo} className="w-full break-words text-xl font-bold text-white">{aviso.titulo}</h2>
-            <p className="w-full whitespace-pre-line break-words text-sm leading-relaxed text-slate-200">{aviso.mensagem}</p>
+            {aviso.imagem ? <a href={'/api/avisos-coordenacao/imagem?id=' + encodeURIComponent(aviso.id)}
+                target="_blank" rel="noopener" aria-label="Abrir arte do comunicado em tamanho completo"
+                className="block w-full overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400 motion-safe:transition-opacity hover:opacity-90">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={'/api/avisos-coordenacao/imagem?id=' + encodeURIComponent(aviso.id)}
+                    alt={aviso.titulo} className="h-auto w-full" />
+            </a> : <p className="w-full whitespace-pre-line break-words text-sm leading-relaxed text-slate-200">{aviso.mensagem}</p>}
             {erro && <p role="alert" className="text-sm text-slate-200">{erro}</p>}
             <button type="button" autoFocus disabled={ocupado} onClick={() => void fechar()}
                 className="mt-2 rounded-full bg-[#38BDF8] px-8 py-2.5 font-semibold text-[#0B0F19] transition-all duration-150 hover:brightness-110 motion-safe:active:scale-[0.98] disabled:opacity-60">
