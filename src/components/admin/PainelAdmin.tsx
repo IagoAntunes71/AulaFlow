@@ -39,7 +39,6 @@ import {
     Settings2,
     ChartNoAxesCombined,
     MessageSquareCheck,
-    ListChecks,
     Fingerprint,
     Lock,
     Mail,
@@ -707,7 +706,6 @@ export default function PainelAdmin({
         { id: 'inicio', rotulo: 'Início', subtitulo: 'Visão geral e atalhos', icone: <LayoutGrid className="w-4 h-4" /> },
         { id: 'portal', rotulo: 'Portal do Aluno', subtitulo: 'Acesso, textos e automação', icone: <LibraryBig className="w-4 h-4" /> },
         { id: 'portal-textos', rotulo: 'Textos do Portal', subtitulo: 'Conteúdo exibido às famílias', icone: <FileText className="w-4 h-4" /> },
-        { id: 'portal-regras', rotulo: 'Regras e automação', subtitulo: 'Antecedência e confirmação', icone: <ListChecks className="w-4 h-4" /> },
         { id: 'configuracoes', rotulo: 'Configurações', subtitulo: 'Agenda e permissões', icone: <Settings2 className="w-4 h-4" /> },
         { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <ChartNoAxesCombined className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
@@ -1226,7 +1224,7 @@ export default function PainelAdmin({
                                 </div>}
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {itensPortal.filter((item) => item.id !== 'portal').map((item) => <Link key={item.id} href={enderecoAdmin(item.id)}
-                                className={`border rounded-xl p-4 grid gap-2 ${clsCard}`}>
+                                className={`border rounded-xl p-4 grid gap-2 motion-safe:transition-shadow hover:shadow-md ${clsCard}`}>
                                 <span className="text-sm font-bold inline-flex gap-2 items-center">{item.icone}{item.rotulo}</span>
                                 <small>{item.subtitulo}</small>
                             </Link>)}
