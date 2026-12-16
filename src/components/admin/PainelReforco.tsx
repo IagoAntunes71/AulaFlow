@@ -315,7 +315,7 @@ export default function PainelReforco({ escuro, nome, operacao }: { escuro: bool
             {dados && <motion.div key={consulta} initial={reduzirMovimento ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: reduzirMovimento ? 0 : 0.25 }} className="space-y-5">
                 <div className={`grid gap-5 ${mensal ? 'lg:grid-cols-2' : ''}`}>
-                    <Card titulo={`Olá, ${nome}`} className="relative min-h-40 lg:pr-44 xl:pr-56">
+                    <Card titulo={`Olá, ${nome}`} className={`relative min-h-40 ${historico ? 'lg:pr-72 xl:pr-96' : 'lg:pr-44 xl:pr-56'}`}>
                         <div className="relative z-10 grid grid-cols-2 gap-x-4 gap-y-5">
                             {(mensal ? metricas.slice(0, 2) : metricas).map(m => {
                                 const Icone = iconesMetricas[m.chave];
@@ -336,7 +336,10 @@ export default function PainelReforco({ escuro, nome, operacao }: { escuro: bool
                             </div>;
                             })}
                         </div>
-                        <Image src="/painel-reforco.webp" alt="" width={224} height={168} className="pointer-events-none absolute -top-8 right-1 hidden h-auto w-44 object-contain lg:block xl:w-56" />
+                        <Image src="/painel-reforco.webp" alt="" width={320} height={240}
+                            className={`pointer-events-none absolute hidden h-auto object-contain lg:block ${historico
+                                ? 'right-12 top-1/2 w-56 -translate-y-1/2 xl:right-16 xl:w-72'
+                                : '-top-8 right-1 w-44 xl:w-56'}`} />
                     </Card>
                     {mensal && <Card titulo="Indicadores do mês">
                         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
