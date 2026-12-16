@@ -81,7 +81,7 @@ import DiretorioProfessoresR4 from './DiretorioProfessoresR4';
 import AbaProfessores from './AbaProfessores';
 import { ConfiguracoesOperacaoR4, RelatorioOperacaoR4, useOperacaoR4 } from './OperacaoPainelR4';
 import PixFechamentoAdminR4 from './PixFechamentoAdminR4';
-import { Wallet } from 'lucide-react';
+import { ArrowDownUp, Wallet } from 'lucide-react';
 import FluxoCaixaR4 from './FluxoCaixaR4';
 import RecepcaoR4 from './RecepcaoR4';
 import EditorCoresInterface from './EditorCoresInterface';
@@ -708,7 +708,7 @@ export default function PainelAdmin({
         { id: 'controle-alunos', rotulo: 'Controle dos Alunos', subtitulo: 'Acompanhe frequência e retenção', icone: <ChartNoAxesCombined className="w-4 h-4" /> },
         { id: 'recepcao', rotulo: perfilAtual.role === 'professor' ? 'Meus repasses' : 'Recepção', subtitulo: 'Aulas e agenda financeira', icone: <ClipboardCheck size={16} strokeWidth={1.5} /> },
         { id: 'pix-fechamento', rotulo: 'Pix e Fechamento', subtitulo: 'Conferência Pix, pacotes e fechamento', icone: <Wallet size={16} strokeWidth={1.5} /> },
-        { id: 'fluxo-caixa', rotulo: 'Fluxo de Caixa', subtitulo: 'Entradas, saídas e faturas', icone: <Wallet size={16} /> },
+        { id: 'fluxo-caixa', rotulo: 'Fluxo de Caixa', subtitulo: 'Entradas, saídas e faturas', icone: <ArrowDownUp size={16} strokeWidth={1.5} aria-hidden="true" /> },
         { id: 'metas', rotulo: 'Metas de feedback', subtitulo: 'Acompanhe registros e pendências', icone: <MessageSquareCheck className="w-4 h-4" /> },
         {
             id: 'mapa',
