@@ -36,10 +36,32 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
     const [salvando, setSalvando] = useState(false);
     const [configurandoPush, setConfigurandoPush] = useState(false);
     const [mensagemPush, setMensagemPush] = useState('');
+    const [pushAtivo, setPushAtivo] = useState<boolean | null>(null);
     const reduzir = useReducedMotion();
 
     const avisoAtual = itens.find(aviso => aviso.modal && !aviso.lido);
     const aberto = listaAberta || Boolean(avisoAtual);
+    useEffect(() => {
+        if (!aberto) return;
+        let vigente = true;
+        async function consultarInscricao() {
+            try {
+                const inscricao = await inscricaoEquipe();
+                const estado = inscricao && typeof Notification !== 'undefined' && Notification.permission === 'granted'
+                    ? await chamadaPush({ acao: 'status', endpoint: inscricao.endpoint })
+                    : null;
+                if (vigente) setPushAtivo(estado?.ativo === true);
+            } catch {
+                if (vigente) setPushAtivo(null);
+            }
+        }
+        void consultarInscricao();
+        window.addEventListener('focus', consultarInscricao);
+        return () => {
+            vigente = false;
+            window.removeEventListener('focus', consultarInscricao);
+        };
+    }, [aberto]);
     const atualId = avisoAtual?.id;
     const tocar = useCallback(() => {
         const contexto = somEquipe;
@@ -65,8 +87,10 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
             somEquipe ??= new AudioContext();
             await somEquipe.resume();
             setSomAtivo(somEquipe.state === 'running');
+            return somEquipe.state === 'running';
         } catch {
             setSomAtivo(false);
+            return false;
         }
     }, []);
 
@@ -177,9 +201,11 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
                 await chamadaPush({ acao: 'teste', endpoint: inscricao.endpoint });
             } else {
                 await ativarPushEquipe();
+                setPushAtivo(true);
             }
             setMensagemPush(testar ? 'Notificação de teste enviada.' : 'Avisos em segundo plano ativados neste aparelho.');
         } catch (erro) {
+            if (!testar) setPushAtivo(null);
             setMensagemPush(erro instanceof Error ? erro.message : 'Não foi possível configurar os avisos.');
         } finally {
             setConfigurandoPush(false);
@@ -205,11 +231,18 @@ export default function AvisosEquipeR4({ escuro }: { escuro: boolean }) {
                         onClick={() => setListaAberta(false)}><X size={16} /></button>}
                 </header>
                 <div className="space-y-2 border-b border-sky-500/20 px-5 py-3">
+                    {pushAtivo && <p role="status" className="text-xs font-semibold">Avisos com a aba fechada ativos neste aparelho.</p>}
                     <div className="flex flex-wrap gap-2">
-                        <button type="button" className={secundario} disabled={configurandoPush}
-                            onClick={() => void configurarPush(false)}>Ativar avisos com a aba fechada</button>
+                        {!pushAtivo && <button type="button" className={secundario} disabled={configurandoPush}
+                            onClick={() => void configurarPush(false)}>Ativar avisos com a aba fechada</button>}
                         <button type="button" className={secundario} disabled={configurandoPush}
                             onClick={() => void configurarPush(true)}>Testar notificação</button>
+                        <button type="button" className={secundario} onClick={async () => {
+                            if (await ativarSom()) {
+                                if (atualId) somTocado.current = atualId;
+                                tocar();
+                            } else setMensagemPush('O navegador não liberou o áudio.');
+                        }}>Testar som do painel</button>
                     </div>
                     {mensagemPush && <p role="status" className="text-xs">{mensagemPush}</p>}
                 </div>

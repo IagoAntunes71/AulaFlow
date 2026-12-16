@@ -38,7 +38,7 @@ export async function GET(req: Request) {
 
         const [aviso] = await sql`UPDATE r4_avisos_equipe_horarios SET push_em = now()
             WHERE dia = ${agora.dataISO}::date AND minuto = ${minuto} AND push_em IS NULL
-            RETURNING pendentes`;
+            RETURNING pendentes, push_em::text AS tentativa`;
         if (!aviso) return Response.json({ enviados: 0, jaProcessado: true });
 
         const hora = String(Math.floor(minuto / 60)).padStart(2, '0') + ':30';
@@ -52,6 +52,11 @@ export async function GET(req: Request) {
         const enviados = resultados.filter(r => r.status === 'fulfilled' && r.value).length;
         const falhas = resultados.filter(r => r.status === 'rejected').length;
         if (falhas) console.error('[avisos-equipe/push] Falhas', { falhas, enviados });
+        if (!enviados && falhas) {
+            await sql`UPDATE r4_avisos_equipe_horarios SET push_em = NULL
+                WHERE dia = ${agora.dataISO}::date AND minuto = ${minuto} AND push_em = ${aviso.tentativa}::timestamptz`;
+            return Response.json({ enviados, falhas }, { status: 503 });
+        }
         return Response.json({ enviados, falhas });
     } catch (erro) {
         console.error('[avisos-equipe/push]', (erro as { code?: string }).code);
