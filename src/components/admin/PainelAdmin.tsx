@@ -1243,7 +1243,7 @@ export default function PainelAdmin({
                             </motion.button>)}
                         </div>
                         <div hidden={abaConfiguracoes !== 'operacao'}><ConfiguracoesOperacaoR4 /></div>
-                        {abaConfiguracoes === 'colegios' && <AdminColegios />}
+                        {abaConfiguracoes === 'colegios' && <AdminColegios escuro={escuro} />}
                     </div>}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} />}
