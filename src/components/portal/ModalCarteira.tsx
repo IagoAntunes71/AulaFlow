@@ -17,8 +17,8 @@ const dataAula = (data: string) => {
         .formatToParts(instante).filter((parte) => parte.type !== 'literal').map((parte) => parte.value.replace('.', '')).join(' ');
 };
 
-export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocupado = false, rotuloFechar = 'Fechar', fecharArredondado = false }: {
-    titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode | ((sair: () => void) => ReactNode); ocupado?: boolean; rotuloFechar?: string; fecharArredondado?: boolean;
+export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocupado = false, rotuloFechar = 'Fechar', fecharArredondado = false, centralizado = false }: {
+    titulo: string; subtitulo?: string; escuro: boolean; fechar: () => void; children: ReactNode | ((sair: () => void) => ReactNode); ocupado?: boolean; rotuloFechar?: string; fecharArredondado?: boolean; centralizado?: boolean;
 }) {
     const reduzido = useReducedMotion();
     const ref = useRef<HTMLDialogElement>(null);
@@ -40,15 +40,15 @@ export function ModalCarteira({ titulo, subtitulo, escuro, fechar, children, ocu
     return <dialog ref={ref} tabIndex={-1} aria-label={titulo}
         onCancel={(e) => { e.preventDefault(); sair(); }}
         onClick={(e) => { if (e.target === e.currentTarget) sair(); }}
-        className={`outline-none fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border border-slate-500/30 p-0 shadow-2xl transition-[translate,opacity] duration-300 motion-reduce:transition-none backdrop:bg-black/60 backdrop:backdrop-blur-[16px] ${aberto ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'} ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'}`}>
+        className={`outline-none fixed max-w-lg overflow-y-auto border border-slate-500/30 p-0 shadow-2xl transition-[translate,opacity] duration-300 motion-reduce:transition-none backdrop:bg-black/60 backdrop:backdrop-blur-[16px] ${centralizado ? 'inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] rounded-[28px]' : 'inset-x-0 bottom-0 top-auto mx-auto mb-0 max-h-[90dvh] w-full rounded-t-[28px]'} ${aberto ? 'translate-y-0 opacity-100' : centralizado ? 'motion-safe:translate-y-2 opacity-0' : 'translate-y-full opacity-0'} ${escuro ? 'bg-[#151E32] text-slate-100' : 'bg-white text-slate-900'}`}>
         <div className="grid gap-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <motion.button type="button" aria-label="Fechar gaveta" disabled={ocupado} onClick={sair}
+            {!centralizado && <motion.button type="button" aria-label="Fechar gaveta" disabled={ocupado} onClick={sair}
                 drag={ocupado ? false : 'y'} dragConstraints={{ top: 0, bottom: 0 }}
                 dragElastic={reduzido ? 0 : 0.2} dragMomentum={false}
                 onDragEnd={(_, info) => { if (info.offset.y > 45) sair(); }}
                 className="grid h-7 w-full touch-none place-items-center">
                 <span className="h-1 w-10 rounded-full bg-current opacity-30" />
-            </motion.button>
+            </motion.button>}
             <header className="flex items-start justify-between gap-3">
                 <div><h2 className="text-lg font-bold">{titulo}</h2>{subtitulo && <p className="text-sm opacity-80">{subtitulo}</p>}</div>
                 <button type="button" aria-label="Fechar" className={acaoPortal + ' grid size-10 shrink-0 place-items-center rounded-full'} onClick={sair}><X size={18} /></button>

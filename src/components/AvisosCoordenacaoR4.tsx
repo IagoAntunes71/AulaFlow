@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Megaphone, X } from 'lucide-react';
+import { ImagePlus, Megaphone, X } from 'lucide-react';
 import { ModalCarteira } from './portal/ModalCarteira';
 import { acaoPortal } from './portal/NavegacaoPortal';
 
@@ -113,7 +113,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                 <span className="block text-xs opacity-80">Publique comunicados gerais ou direcionados com notificação na tela de bloqueio.</span>
             </> : <><Megaphone size={17} aria-hidden="true" /> Avisos da coordenação</>}
         </button>
-        {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} fecharArredondado ocupado={ocupado} fechar={() => abrir(false)}>
+        {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} centralizado fecharArredondado ocupado={ocupado} fechar={() => abrir(false)}>
             {publicado ? <p role="status">Comunicado publicado.</p> :
                 <form className="grid gap-3" onSubmit={e => {e.preventDefault(); void enviar();}}>
                     <fieldset disabled={ocupado} className="grid gap-3">
@@ -158,9 +158,13 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                             className="rounded-lg px-2 py-1 motion-safe:transition-colors hover:bg-sky-500/10">Remover</button>
                     </div> : <><label className="grid gap-1 text-sm font-semibold">Mensagem
                         <textarea className={campo} required rows={5} maxLength={1500} value={mensagem} onChange={e => definirMensagem(e.target.value)} />
-                    </label><label className="grid gap-1 text-sm font-semibold">Ou anexar imagem
-                        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={ocupado}
-                            className={campo} onChange={e => definirArquivo(e.target.files?.[0])} />
+                    </label><label className="block">
+                        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={ocupado} aria-label="Anexar imagem"
+                            className="peer sr-only" onChange={e => definirArquivo(e.target.files?.[0])} />
+                        <span className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-sky-500/40 bg-sky-500/5 px-3 py-2.5 text-sm motion-safe:transition-colors hover:bg-sky-500/10 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500 peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                            <ImagePlus size={19} className="shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+                            <span><strong className="block">Anexar imagem</strong><small className="opacity-75">JPG, PNG ou WebP</small></span>
+                        </span>
                     </label></>}
                     {erro && <p role="alert" className="text-sm">{erro}</p>}
                     <button type="submit" disabled={ocupado || !titulo.trim() || (!arquivo && !mensagem.trim()) || (publico === 'especificos' && !selecionados.length)}
