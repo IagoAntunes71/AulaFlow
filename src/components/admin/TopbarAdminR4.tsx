@@ -7,10 +7,6 @@ import Link from 'next/link';
 import NotificacoesAdminR4, { useNotificacoesAdminR4 } from './NotificacoesAdminR4';
 import { useEffect, useId, useRef, useState } from 'react';
 
-const cores = [
-    ['Azul R4 (Padrão)', '#0284c7'], ['Esmeralda', '#047857'], ['Índigo', '#4f46e5'],
-    ['Âmbar', '#a16207'], ['Coral', '#be4752'],
-] as const;
 const dicas = [
     ['Gerenciar horários no Mapa do Dia', 'Selecione a data e a unidade. Abra o cartão de uma aula para conferir os horários e as ações disponíveis.'],
     ['Confirmar, remarcar e lançar pagamentos na Recepção', 'Localize a aula na Recepção e confira aluno, valor e horário antes de registrar a ação.'],
@@ -25,8 +21,6 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     const [popover, abrir] = useState<'perfil' | 'notificacoes' | null>(null);
     const [painel, mostrar] = useState<'aparencia' | 'ajuda' | 'saida' | null>(null);
     const notificacoes = useNotificacoesAdminR4(!sidebar, popover === 'notificacoes', String(contaId ?? email ?? nome));
-    const [cor, colorir] = useState(0);
-    const [salva, salvar] = useState(0);
     const [temaOriginal, memorizarTema] = useState(escuro);
     const [saindo, ocupar] = useState(false);
     const [erro, avisar] = useState('');
@@ -39,34 +33,9 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     const reduzir = useReducedMotion();
     const mola = reduzir ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 28 } as const;
     const toque = reduzir ? undefined : { scale: 0.94 };
-    const controle = 'rounded-full border border-current/15 px-3 py-2 text-sm font-semibold hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-offset-2';
+    const controle = 'rounded-full border border-current/15 px-3 py-2 text-sm font-semibold motion-safe:transition-colors hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-offset-2';
     const linha = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm motion-safe:transition-transform [@media(hover:hover)]:hover:translate-x-0.5 hover:bg-sky-500/10 focus-visible:outline-2';
     const superficie = escuro ? 'bg-[#131c2b] text-slate-100' : 'bg-white text-slate-900';
-
-    useEffect(() => {
-        try {
-            const valor = Number(localStorage.getItem('r4-admin-accent'));
-            if (Number.isInteger(valor) && cores[valor]) { colorir(valor); salvar(valor); }
-        } catch {}
-    }, []);
-
-    useEffect(() => {
-        const atualizar = (evento: Event) => { const valor = (evento as CustomEvent<number>).detail; colorir(valor); salvar(valor); };
-        window.addEventListener('r4-acento-salvo', atualizar);
-        return () => window.removeEventListener('r4-acento-salvo', atualizar);
-    }, []);
-
-    useEffect(() => {
-        const adminRoot = raiz.current?.closest<HTMLElement>('.r4-admin');
-        if (!adminRoot) return;
-        if (cor === 0) {
-            adminRoot.style.removeProperty('--color-accent');
-            delete adminRoot.dataset.acentoTopbar;
-        } else {
-            adminRoot.style.setProperty('--color-accent', cores[cor][1]);
-            adminRoot.dataset.acentoTopbar = 'personalizado';
-        }
-    }, [cor]);
 
     useEffect(() => {
         if (!popover) return;
@@ -97,7 +66,6 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
     function fechar(confirmar = false) {
         if (saindo) return;
         if (painel === 'aparencia' && !confirmar) {
-            colorir(salva);
             if (escuro !== temaOriginal) alternarTema();
         }
         mostrar(null);
@@ -179,20 +147,10 @@ export default function TopbarAdminR4({ nome, email, foto, escuro, admin, perfil
                                 </motion.button>)}
                             </div>
                         </section>
-                        <section className="grid gap-2 border-t border-current/10 pt-4"><h3 className="font-semibold">Cor de destaque</h3><p className="text-sm opacity-75">Escolha a cor principal da plataforma</p>
-                            <div className="flex flex-wrap gap-3">{cores.map(([rotulo, valor], i) => <motion.button key={rotulo} type="button"
-                                aria-label={rotulo} title={rotulo} aria-pressed={cor === i} whileTap={reduzir ? undefined : { scale: 0.9 }}
-                                onClick={() => colorir(i)} className="relative size-10 rounded-full border border-current/10" style={{ backgroundColor: valor }}>
-                                {cor === i && <motion.span layoutId={reduzir ? undefined : 'corTopbarAtiva'} transition={mola} className="absolute -inset-1 grid place-items-center rounded-full border-2 border-current text-white"><Check size={16} /></motion.span>}
-                            </motion.button>)}</div>
-                        </section>
                         <footer className="flex flex-wrap justify-end gap-2">
-                            <button type="button" className={controle + ' mr-auto'} onClick={() => { colorir(0); if (!escuro) alternarTema(); }}>Restaurar padrão</button>
+                            <button type="button" className={controle + ' mr-auto'} onClick={() => { if (!escuro) alternarTema(); }}>Restaurar padrão</button>
                             <button type="button" className={controle} onClick={() => fechar()}>Cancelar</button>
-                            <button type="button" className={controle + ' r4-acao'} onClick={() => {
-                                try { localStorage.setItem('r4-admin-accent', String(cor)); } catch {}
-                                salvar(cor); window.dispatchEvent(new CustomEvent("r4-acento-salvo", { detail: cor })); fechar(true);
-                            }}>Salvar preferências</button>
+                            <button type="button" className={controle + ' r4-acao'} onClick={() => fechar(true)}>Salvar preferências</button>
                         </footer>
                     </>}
                     {painel === 'ajuda' && <ol className="grid gap-2">{dicas.map(([titulo, texto], i) => <li key={titulo} className="rounded-xl border border-current/10 bg-current/5 p-3">
