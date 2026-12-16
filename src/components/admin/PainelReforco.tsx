@@ -38,35 +38,97 @@ function rotuloMes(mes: string) {
     return nomeMes.format(new Date(mes + '-01T12:00:00Z')).replace('.', '');
 }
 
+function DicaGrafico({ rotulo, valor }: { rotulo: string; valor: string }) {
+    return <div aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1/2 z-10 w-max max-w-full -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-center text-xs text-white shadow-md ring-1 ring-white/15">
+        <strong className="block">{rotulo}</strong>
+        <span className="tabular-nums text-sky-200">{valor}</span>
+    </div>;
+}
+
 function Radar({ unidades }: { unidades: Unidade[] }) {
+    const reduzir = useReducedMotion();
+    const [ativo, setAtivo] = useState<number>();
     const eixos = Math.max(3, unidades.length);
     const maximo = Math.max(1, ...unidades.map(u => u.total));
     const ponto = (i: number, escala: number) => {
         const angulo = i * 2 * Math.PI / eixos - Math.PI / 2;
-        return [100 + Math.cos(angulo) * 76 * escala, 100 + Math.sin(angulo) * 76 * escala];
+        return [100 + Math.cos(angulo) * 68 * escala, 100 + Math.sin(angulo) * 68 * escala];
     };
     const poligono = (escala: (i: number) => number) =>
         Array.from({ length: eixos }, (_, i) => ponto(i, escala(i)).join(',')).join(' ');
+    const selecionada = ativo === undefined ? undefined : unidades[ativo];
 
-    return (
-        <svg viewBox="0 0 200 200" className="mx-auto w-full max-w-64" role="img" aria-label="Radar de aulas realizadas por unidade">
+    return <div className="relative mx-auto w-full max-w-80">
+        <svg viewBox="-52 -8 304 216" className="w-full" role="group" aria-label="Radar de aulas realizadas por unidade"
+            onPointerLeave={() => setAtivo(undefined)}>
             {[0.25, 0.5, 0.75, 1].map(escala => <polygon key={escala} points={poligono(() => escala)} fill="none" stroke="currentColor" strokeOpacity=".22" />)}
             {Array.from({ length: eixos }, (_, i) => {
                 const [x, y] = ponto(i, 1);
                 return <line key={i} x1="100" y1="100" x2={x} y2={y} stroke="currentColor" strokeOpacity=".22" />;
             })}
-            <polygon points={poligono(i => (unidades[i]?.total ?? 0) / maximo)} fill="#38bdf8" fillOpacity=".35" stroke="#0284c7" strokeWidth="2" />
+            <motion.g initial={reduzir ? false : { scale: 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: reduzir ? 0 : 0.45 }} style={{ transformOrigin: '100px 100px' }}>
+                <polygon points={poligono(i => (unidades[i]?.total ?? 0) / maximo)} fill="#38bdf8" fillOpacity=".35" stroke="#0284c7" strokeWidth="2" />
+                {unidades.map((u, i) => {
+                    const [x, y] = ponto(i, u.total / maximo);
+                    return <circle key={i} cx={x} cy={y} r={ativo === i ? 6 : 4} fill="#0284c7" />;
+                })}
+            </motion.g>
             {unidades.map((u, i) => {
                 const [x, y] = ponto(i, u.total / maximo);
-                const [rotuloX, rotuloY] = ponto(i, 1.17);
-                return <g key={i}>
-                    <circle cx={x} cy={y} r="4" fill="#0284c7" />
-                    <text x={rotuloX} y={rotuloY} dominantBaseline="middle" textAnchor="middle" fill="currentColor" fontSize="10">{i + 1}</text>
-                    <title>{u.nome} · {numero.format(u.total)}</title>
+                const [lx, ly] = ponto(i, 1.28);
+                return <g key={i} role="button" tabIndex={0} aria-label={u.nome + ': ' + numero.format(u.total) + ' aulas realizadas'}
+                    className="cursor-pointer focus-visible:outline-none focus-visible:fill-sky-500"
+                    onPointerEnter={() => setAtivo(i)} onPointerLeave={e => { if (e.pointerType === 'mouse') setAtivo(undefined); }}
+                    onFocus={() => setAtivo(i)} onBlur={() => setAtivo(undefined)}
+                    onClick={() => setAtivo(i)} onKeyDown={e => {
+                        if (e.key === 'Escape') setAtivo(undefined);
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAtivo(i); }
+                    }}>
+                    <circle cx={x} cy={y} r="10" fill="transparent" />
+                    <text x={lx} y={ly} dominantBaseline="middle" textAnchor={lx < 90 ? 'end' : lx > 110 ? 'start' : 'middle'}
+                        fill={ativo === i ? '#0284c7' : 'currentColor'} fontSize="10">{u.nome}</text>
                 </g>;
             })}
         </svg>
-    );
+        {selecionada && <DicaGrafico rotulo={selecionada.nome} valor={numero.format(selecionada.total) + ' aulas realizadas'} />}
+    </div>;
+}
+
+function Rosca({ status, total }: { status: Status[]; total: number }) {
+    const reduzir = useReducedMotion();
+    const [ativo, setAtivo] = useState<number>();
+    const raio = 42;
+    const ponto = (angulo: number) => [50 + raio * Math.cos(angulo), 50 + raio * Math.sin(angulo)].join(' ');
+    const selecionado = ativo === undefined ? undefined : status[ativo];
+
+    return <div className="relative mx-auto w-36 shrink-0" onPointerLeave={() => setAtivo(undefined)}>
+        <svg viewBox="0 0 100 100" className="w-full" role="group" aria-label="Distribuição das aulas por status">
+            <circle cx="50" cy="50" r={raio} stroke="var(--pr-borda)" strokeWidth="13" fill="none" />
+            {status.map((item, i) => {
+                if (!item.total || !total) return null;
+                const anteriores = status.slice(0, i).reduce((soma, anterior) => soma + anterior.total, 0);
+                const inicio = 2 * Math.PI * anteriores / total - Math.PI / 2;
+                const amplitude = 2 * Math.PI * item.total / total;
+                const fim = inicio + amplitude;
+                const caminho = 'M ' + ponto(inicio) + ' A 42 42 0 ' + Number(amplitude > Math.PI) + ' 1 ' + ponto(Math.min(fim, inicio + 2 * Math.PI - 0.0001));
+                return <motion.path key={item.valor} d={caminho} fill="none" stroke={cores[i % cores.length]}
+                    strokeWidth={ativo === i ? 15 : 13} initial={reduzir ? false : { pathLength: 0, opacity: 0 }}
+                    animate={{ pathLength: 1, opacity: ativo === undefined || ativo === i ? 1 : 0.55 }}
+                    transition={{ pathLength: { duration: reduzir ? 0 : 0.45 }, opacity: { duration: reduzir ? 0 : 0.15 } }}
+                    tabIndex={0} role="button" aria-label={item.rotulo + ': ' + numero.format(item.total)}
+                    className="cursor-pointer focus-visible:outline-none"
+                    onPointerEnter={() => setAtivo(i)} onPointerLeave={e => { if (e.pointerType === 'mouse') setAtivo(undefined); }}
+                    onFocus={() => setAtivo(i)} onBlur={() => setAtivo(undefined)}
+                    onClick={() => setAtivo(i)} onKeyDown={e => {
+                        if (e.key === 'Escape') setAtivo(undefined);
+                        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAtivo(i); }
+                    }} />;
+            })}
+            <text x="50" y="51" dominantBaseline="middle" textAnchor="middle" fill="currentColor" fontSize="15" fontWeight="700">{numero.format(total)}</text>
+        </svg>
+        {selecionado && <DicaGrafico rotulo={selecionado.rotulo} valor={numero.format(selecionado.total) + ' aulas'} />}
+    </div>;
 }
 
 function Card({ titulo, children, className = '' }: { titulo: string; children: ReactNode; className?: string }) {
@@ -77,10 +139,12 @@ function Card({ titulo, children, className = '' }: { titulo: string; children: 
 }
 
 function Serie({ meses, metrica }: { meses: Mes[]; metrica: typeof metricas[number] }) {
+    const reduzir = useReducedMotion();
+    const [ativo, setAtivo] = useState<Mes>();
     const pico = Math.max(1, ...meses.map(m => m[metrica.chave]));
     const passo = Math.max(1, Math.ceil(pico / 4));
     return <Card titulo={metrica.titulo}>
-        <div className="overflow-x-auto pb-2">
+        <div className="relative" onPointerLeave={() => setAtivo(undefined)}><div className="overflow-x-auto pb-2">
             <div className="grid grid-cols-[3rem_1fr]" style={{ minWidth: 48 + meses.length * 58 }}>
                 <div className="flex h-40 flex-col justify-between pr-2 text-right text-xs tabular-nums text-[var(--pr-sec)]">
                     {[4, 3, 2, 1, 0].map(i => <span key={i}>{numero.format(i * passo)}</span>)}
@@ -91,15 +155,22 @@ function Serie({ meses, metrica }: { meses: Mes[]; metrica: typeof metricas[numb
                     </div>
                     {meses.map(m => <div key={m.mes} className="relative min-w-0 flex-1 text-center">
                         <div className="flex h-40 items-end justify-center">
-                            <div role="img" aria-label={`${rotuloMes(m.mes)} · ${numero.format(m[metrica.chave])}`}
-                                title={`${rotuloMes(m.mes)} · ${numero.format(m[metrica.chave])}`}
-                                className="w-full max-w-20 rounded-t-md motion-safe:transition-opacity hover:opacity-75"
-                                style={{ height: `${100 * m[metrica.chave] / (passo * 4)}%`, backgroundColor: metrica.cor }} />
+                            <button type="button" aria-label={rotuloMes(m.mes) + ': ' + numero.format(m[metrica.chave])}
+                                className="flex h-full w-full items-end justify-center rounded-md hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-sky-500"
+                                onPointerEnter={() => setAtivo(m)} onFocus={() => setAtivo(m)} onBlur={() => setAtivo(undefined)}
+                                onClick={() => setAtivo(m)} onKeyDown={e => { if (e.key === 'Escape') setAtivo(undefined); }}>
+                                <motion.span className="block w-full max-w-20 origin-bottom rounded-t-md"
+                                    initial={reduzir ? false : { scaleY: 0 }} animate={{ scaleY: 1 }}
+                                    transition={{ duration: reduzir ? 0 : 0.45 }}
+                                    style={{ height: (100 * m[metrica.chave] / (passo * 4)) + '%', backgroundColor: metrica.cor }} />
+                            </button>
                         </div>
                         <div className="mt-2 text-xs capitalize text-[var(--pr-sec)]">{rotuloMes(m.mes)}</div>
                     </div>)}
                 </div>
             </div>
+        </div>
+        {ativo && <DicaGrafico rotulo={rotuloMes(ativo.mes)} valor={numero.format(ativo[metrica.chave])} />}
         </div>
     </Card>;
 }
@@ -110,7 +181,7 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
     const reduzirMovimento = useReducedMotion();
     const atual = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', month: '2-digit', timeZone: 'America/Sao_Paulo' }).format(new Date());
     const mesParam = params.get('mes') ?? '';
-    const mes = /^20d{2}-(0[1-9]|1[0-2])$/.test(mesParam) ? mesParam : atual;
+    const mes = /^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(mesParam) ? mesParam : atual;
     const historico = params.get('visao') === 'historico';
     const consulta = historico ? 'visao=historico' : `mes=${mes}`;
     const [resposta, setResposta] = useState<{ consulta: string; dados?: Dados; erro?: boolean }>();
@@ -139,13 +210,6 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
     const total = mensal?.status.reduce((s, item) => s + item.total, 0) ?? 0;
     const realizado = mensal?.status.find(item => item.valor === 'realizado');
     const desmarcadas = mensal?.status.filter(item => item.valor.startsWith('desmarcado_')).reduce((s, item) => s + item.total, 0) ?? 0;
-    let acumulado = 0;
-    const segmentos = mensal?.status.flatMap((s, i) => {
-        if (!s.total) return [];
-        const inicio = acumulado;
-        acumulado += 100 * s.total / total;
-        return [`${cores[i % cores.length]} ${inicio}% ${acumulado}%`];
-    });
     const acao = 'inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--pr-borda)] bg-[var(--pr-card)] px-4 py-2.5 text-sm font-semibold text-[var(--pr-link)] motion-safe:transition-colors hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-sky-500';
 
     return (
@@ -208,10 +272,7 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                     <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
                         <Card titulo="Status das aulas">
                             <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                                <div className="mx-auto grid size-32 shrink-0 place-items-center rounded-full" aria-hidden="true"
-                                    style={{ background: total ? `conic-gradient(${segmentos?.join(',')})` : 'var(--pr-borda)' }}>
-                                    <span className="grid size-24 place-items-center rounded-full bg-[var(--pr-card)] text-xl font-bold tabular-nums">{numero.format(total)}</span>
-                                </div>
+                                <Rosca status={mensal.status} total={total} />
                                 <dl className="grid flex-1 grid-cols-2 gap-x-4">
                                     {mensal.status.map((s, i) => <div className="flex items-start justify-between gap-2 border-b border-[var(--pr-borda)] py-2 text-xs" key={s.valor}>
                                         <dt className="flex items-baseline gap-1.5 text-[var(--pr-sec)]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cores[i % cores.length] }} />{s.rotulo}</dt>
@@ -225,7 +286,7 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                                 <Radar unidades={mensal.unidades} />
                                 <ol className="space-y-1.5">
                                     {mensal.unidades.map((u, i) => <li key={i} className="flex justify-between gap-3 rounded-lg border border-[var(--pr-borda)] px-3 py-1.5 text-sm">
-                                        <span><span className="mr-2 text-xs text-[var(--pr-sec)]">{i + 1}.</span>{u.nome}</span>
+                                        <span>{u.nome}</span>
                                         <strong className="tabular-nums">{numero.format(u.total)}</strong>
                                     </li>)}
                                 </ol>
