@@ -19,6 +19,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
     const [aberto, abrir] = useState(false);
     const [titulo, definirTitulo] = useState('');
     const [mensagem, definirMensagem] = useState('');
+    const [validoAte, definirValidoAte] = useState('');
     const [arquivo, definirArquivo] = useState<File>();
     const [ocupado, ocupar] = useState(false);
     const [erro, definirErro] = useState('');
@@ -76,12 +77,13 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                 const dados = new FormData();
                 dados.set('titulo', titulo);
                 dados.set('publico', publico);
+                dados.set('validoAte', validoAte);
                 dados.set('destinatarios', JSON.stringify(selecionados));
                 dados.set('imagem', imagem, 'comunicado.webp');
                 envio = { body: dados };
             } else {
                 envio = { headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ titulo, mensagem, publico, destinatarios: selecionados }) };
+                    body: JSON.stringify({ titulo, mensagem, publico, validoAte, destinatarios: selecionados }) };
             }
             const resposta = await fetch('/api/admin/avisos-coordenacao', {
                 method: 'POST', ...envio,
@@ -90,6 +92,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
             publicar(true);
             definirTitulo('');
             definirMensagem('');
+            definirValidoAte('');
             definirArquivo(undefined);
             setSelecionados([]);
             setBusca('');
@@ -126,6 +129,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                                 selecionados.length === 1 ? 'Destinatário: ' + selecionados[0].nome :
                                     selecionados.length + ' destinatários selecionados'}</p>
                         {arquivo && <p className="truncate">{arquivo.name}</p>}
+                        {validoAte && <p>Exibição automática no Portal até {validoAte.split('-').reverse().join('/')}</p>}
                     </div>
                     {erro && <p role="alert" className="text-sm">{erro}</p>}
                     <div className="flex flex-wrap justify-end gap-2">
@@ -174,6 +178,9 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                     <label className="grid gap-1 text-sm font-semibold">Título
                         <input className={campo} required={!arquivo} maxLength={80} value={titulo} onChange={e => definirTitulo(e.target.value)} />
                     </label>
+                    {publico !== 'professores' && <label className="grid gap-1 text-sm font-semibold">Validade no Portal (opcional)
+                        <input className={campo} type="date" value={validoAte} onChange={e => definirValidoAte(e.target.value)} />
+                    </label>}
                     {arquivo ? <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 p-3 text-sm">
                         <span className="min-w-0 truncate">{arquivo.name}</span>
                         <button type="button" disabled={ocupado} onClick={() => definirArquivo(undefined)}

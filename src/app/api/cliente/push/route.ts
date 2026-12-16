@@ -5,9 +5,17 @@ import { avisoCoordenacaoPendente, contaPushAluno, endpointPushAlunoValido } fro
 
 const json = (dados: object, status = 200) => Response.json(dados, {status, headers: {'Cache-Control':'private, no-store'}});
 
-export async function GET() {
+export async function GET(req: Request) {
     const conta = await contaPushAluno();
     if (!conta) return json({},401);
+    if (new URL(req.url).searchParams.get('historico') === '1') {
+        const avisos = await sql`SELECT a.id,a.titulo,a.mensagem,a.criado_em, to_jsonb(a)->>'imagem' = 'true' AS imagem,
+            l.aviso_id IS NOT NULL AS lido
+            FROM r4_avisos_coordenacao a LEFT JOIN r4_avisos_coordenacao_lidos l ON l.aviso_id = a.id AND l.responsavel_id = ${conta}
+            WHERE a.publico='portal' OR (a.publico='especificos' AND ${conta}=ANY(a.contas_alunos))
+            ORDER BY a.criado_em DESC,a.id DESC LIMIT 50`;
+        return json({ avisos });
+    }
     return json({ chave: configuracaoPush()?.publicKey ?? null, aviso: await avisoCoordenacaoPendente(conta) });
 }
 

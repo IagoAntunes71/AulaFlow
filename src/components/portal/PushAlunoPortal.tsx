@@ -5,11 +5,10 @@ import { useEffect, useRef, useState } from 'react';
 import OnboardingPushR4 from '../pwa/OnboardingPushR4';
 import CentralNotificacoes from './CentralNotificacoes';
 import { Bell } from 'lucide-react';
-import ComunicadoCoordenacaoR4 from '../ComunicadoCoordenacaoR4';
+import ComunicadoCoordenacaoR4, { type Comunicado } from '../ComunicadoCoordenacaoR4';
 import { acaoPortal } from './NavegacaoPortal';
 
 const rota = '/api/cliente/push';
-type Aviso = {id:string; titulo:string; mensagem:string};
 
 async function comPrazo<T>(operacao: Promise<T>, etapa: string): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -52,7 +51,9 @@ const mapear = (preferencias: Record<string,boolean>) => ({
 export default function PushAlunoPortal({ preferencias, escuro, mostrarControle, conta, pushCredito, abrirFeedback }: {
     preferencias:Record<string,boolean>; escuro:boolean; mostrarControle:boolean; conta:string; pushCredito:boolean; abrirFeedback:(id:string)=>void;
 }) {
-    const [aviso, atualizar] = useState<Aviso|null>(null);
+    const [aviso, atualizar] = useState<Comunicado|null>(null);
+    const [historicoAberto, setHistoricoAberto] = useState<Comunicado | null>(null);
+    const visivel = historicoAberto ?? aviso;
     const [erro, avisar] = useState('');
     const [ativo, ativar] = useState<boolean | null>(null);
     const [adiado, adiar] = useState(false);
@@ -77,7 +78,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle,
         function aoVoltar() { if (!document.hidden) void carregar(); }
         document.addEventListener('visibilitychange',aoVoltar);
         return () => { controle.abort(); clearInterval(timer); window.removeEventListener('focus',carregar); document.removeEventListener('visibilitychange',aoVoltar); };
-    },[revisao]);
+    },[revisao, conta]);
 
     useEffect(() => {
         let vigente = true;
@@ -170,8 +171,14 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle,
     }
 
     async function fecharAviso() {
-        if (!aviso) return;
-        try { await salvar({acao:'ler',id:aviso.id}); atualizar(null); avisar(''); revisar(v=>v+1); }
+        if (!visivel) return;
+        try {
+            await salvar({acao:'ler',id:visivel.id});
+            atualizar(atual => atual?.id === visivel.id ? null : atual);
+            setHistoricoAberto(null);
+            avisar('');
+            revisar(v=>v+1);
+        }
         catch { avisar('Não foi possível registrar a leitura. Tente fechar novamente.'); incrementarReabertura(v=>v+1); }
     }
 
@@ -196,6 +203,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle,
         </div>;
     return <>
         <CentralNotificacoes conta={conta} escuro={escuro} pushAtivo={pushCredito} abrirFeedback={abrirFeedback}
+            abrirComunicado={item => { avisar(''); setHistoricoAberto(item); }}
             lembretePush={ativo === false && <div className="mb-2 grid gap-2 rounded-xl bg-sky-500/10 p-2">
                 {ativarNesteAparelho(true)}
                 {erro && !aviso && <p role="status" className="text-xs">{erro}</p>}
@@ -203,7 +211,7 @@ export default function PushAlunoPortal({ preferencias, escuro, mostrarControle,
         {onboarding && <OnboardingPushR4 escuro={escuro} ocupado={ocupado} mensagem={erro}
             ativar={() => void configurar()} adiar={() => adiar(true)} />}
         {controle && localControle ? createPortal(controle, localControle) : controle}
-        {aviso && ativo !== null && !onboarding && <ComunicadoCoordenacaoR4 key={aviso.id + ':' + reabrir} aviso={aviso}
+        {visivel && (historicoAberto || (ativo !== null && !onboarding)) && <ComunicadoCoordenacaoR4 key={visivel.id + ':' + reabrir} aviso={visivel}
             confirmar={fecharAviso} erro={erro} />}
     </>;
 }

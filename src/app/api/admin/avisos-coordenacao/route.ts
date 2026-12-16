@@ -5,6 +5,7 @@ import { sql } from '@/lib/db';
 import { lerSessaoAdmin } from '@/lib/admin-auth';
 import { lerOperacaoR4 } from '@/lib/operacao-r4-db';
 import { podeOperacao } from '@/lib/operacao-r4';
+import { obterAgoraBahia } from '@/lib/horarios-reforco';
 import { limiteImagemAviso, prepararImagemAviso, storageAviso } from '@/lib/imagem-aviso-coordenacao';
 
 const json = (dados: object, status = 200) => Response.json(dados, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     if (formulario) {
         dados.titulo = formulario.get('titulo');
         dados.publico = formulario.get('publico');
+        dados.validoAte = formulario.get('validoAte');
         try { dados.destinatarios = JSON.parse(String(formulario.get('destinatarios') ?? '[]')); }
         catch { return json({ error: 'Destinatários inválidos.' }, 400); }
     }
@@ -77,6 +79,10 @@ export async function POST(req: Request) {
         }
     }
     const titulo = typeof dados?.titulo === 'string' ? dados.titulo.trim() : '';
+    const validoAte = dados?.validoAte || null;
+    if (validoAte !== null && (typeof validoAte !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(validoAte) ||
+        !Number.isFinite(Date.parse(validoAte)) || new Date(validoAte).toISOString().slice(0, 10) !== validoAte ||
+        validoAte < obterAgoraBahia().dataISO)) return json({ error: 'Informe uma validade de hoje em diante.' }, 400);
     const mensagem = typeof dados?.mensagem === 'string' ? dados.mensagem.trim() : '';
     const publico = dados?.publico ?? 'portal';
     if ((!imagem && (!titulo || !mensagem)) || titulo.length > 80 || mensagem.length > 1500 ||
@@ -111,9 +117,9 @@ export async function POST(req: Request) {
             if (!upload.ok) return json({ error: 'Não foi possível enviar a imagem. Confira o Storage de comunicados.' }, 503);
             enviado = true;
         }
-        await sql`INSERT INTO r4_avisos_coordenacao(id,titulo,mensagem,operador,publico,contas_alunos,contas_professores,imagem)
+        await sql`INSERT INTO r4_avisos_coordenacao(id,titulo,mensagem,operador,publico,contas_alunos,contas_professores,imagem,valido_ate)
             VALUES (${id},${titulo},${mensagem},${sessao.nome + ' · Conta ' + sessao.id},${publico},
-                ${contasAlunos}::int[],${contasProfessores}::int[],${Boolean(imagem)})`;
+                ${contasAlunos}::int[],${contasProfessores}::int[],${Boolean(imagem)},${validoAte}::date)`;
     } catch {
         if (enviado) await storageAviso(id, 'DELETE').catch(() => {});
         return json({ error: 'Não foi possível publicar. Confira a configuração do Storage.' }, 503);

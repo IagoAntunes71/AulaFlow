@@ -7,10 +7,15 @@ export async function contaPushAluno() {
 }
 
 export async function avisoCoordenacaoPendente(conta: number) {
-    const [aviso] = await sql`SELECT id,titulo,mensagem, to_jsonb(a)->>'imagem' = 'true' AS imagem FROM r4_avisos_coordenacao a
+    const [aviso] = await sql`WITH ultimo AS (
+        SELECT id,titulo,mensagem, to_jsonb(a)->>'imagem' = 'true' AS imagem,
+            (to_jsonb(a)->>'valido_ate')::date AS valido_ate
+        FROM r4_avisos_coordenacao a
         WHERE (a.publico='portal' OR (a.publico='especificos' AND ${conta}=ANY(a.contas_alunos)))
-        AND NOT EXISTS (SELECT 1 FROM r4_avisos_coordenacao_lidos l WHERE l.responsavel_id=${conta} AND l.aviso_id=a.id)
-        ORDER BY criado_em,id LIMIT 1`;
+        ORDER BY criado_em DESC,id DESC LIMIT 1
+    ) SELECT id,titulo,mensagem,imagem FROM ultimo u
+        WHERE (u.valido_ate IS NULL OR u.valido_ate >= (now() AT TIME ZONE 'America/Bahia')::date)
+        AND NOT EXISTS (SELECT 1 FROM r4_avisos_coordenacao_lidos l WHERE l.responsavel_id=${conta} AND l.aviso_id=u.id)`;
     return aviso ?? null;
 }
 

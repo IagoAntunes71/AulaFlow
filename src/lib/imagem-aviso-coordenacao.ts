@@ -5,7 +5,9 @@ export const limiteImagemAviso = 750_000;
 
 let preparo: Promise<unknown> | undefined;
 export function prepararImagemAviso() {
-    preparo ??= sql`ALTER TABLE r4_avisos_coordenacao ADD COLUMN IF NOT EXISTS imagem boolean NOT NULL DEFAULT false`
+    preparo ??= sql`ALTER TABLE r4_avisos_coordenacao
+        ADD COLUMN IF NOT EXISTS imagem boolean NOT NULL DEFAULT false,
+        ADD COLUMN IF NOT EXISTS valido_ate date`
         .catch(erro => { preparo = undefined; throw erro; });
     return preparo;
 }
