@@ -48,10 +48,7 @@ function Secao({ id, titulo, children }: { id: string; titulo: string; children:
 export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePortal?: boolean }) {
     const operacao = useOperacaoR4();
     if (somentePortal) return <ConfiguracoesPortalR4 {...operacao} />;
-    return <div className="grid gap-4">
-        <ConfiguracoesAdminR4 {...operacao} />
-        <ConfiguracoesPortalR4 {...operacao} />
-    </div>;
+    return <ConfiguracoesAdminR4 {...operacao} />;
 }
 
 function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<typeof useOperacaoR4>) {

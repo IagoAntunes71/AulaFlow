@@ -124,6 +124,7 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
     const sujo = carregado && (JSON.stringify(atual) !== JSON.stringify(cfg) || Object.keys(hexParcial).length > 0);
     const horarioInvalido = atual.ultimaHora <= atual.primeiraHora;
     const prazoInvalido = atual.prazoFeedback !== null && (!Number.isInteger(atual.prazoFeedback) || atual.prazoFeedback < 0 || atual.prazoFeedback > 3650);
+    const antecedenciaInvalida = !Number.isInteger(atual.antecedencia) || atual.antecedencia < 0 || atual.antecedencia > 168;
     const duracao = atual.ultimaHora - atual.primeiraHora;
     const inicioMapa = 8;
     const fimMapa = Math.max(21, atual.ultimaHora + 1);
@@ -207,6 +208,7 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
         if (envio.current || !sujo) return;
         const problema = horarioInvalido ? { aba: 'agenda', texto: 'O último horário deve ser posterior ao primeiro.' }
             : prazoInvalido ? { aba: 'pedagogico', texto: 'Informe um prazo inteiro entre 0 e 3650 dias.' }
+            : antecedenciaInvalida ? { aba: 'pedagogico', texto: 'Informe uma antecedência inteira entre 0 e 168 horas.' }
             : Object.keys(hexParcial).length ? { aba: 'status', texto: 'Confira os códigos HEX antes de salvar.' } : null;
         if (problema) {
             selecionarAba(abas.findIndex(({ id }) => id === problema.aba), true);
@@ -220,7 +222,7 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
         try {
             const resposta = await fetch('/api/admin/operacao', {
                 method: 'PUT', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ cfg: atual, escopo: 'agenda' }),
+                body: JSON.stringify({ cfg: atual, escopo: 'agenda', salvarAntecedencia: atual.antecedencia !== cfg.antecedencia }),
             });
             const dados = await resposta.json();
             if (!resposta.ok) throw new Error(dados.error || 'Falha ao salvar as configurações.');
@@ -317,6 +319,20 @@ export default function ConfiguracoesAdminR4({ cfg, setCfg, carregado, erro }: {
                     <button type="button" className={css.pilula} onClick={() => alterar('prazoFeedback', null)} disabled={atual.prazoFeedback === null}>
                         <X size={14} aria-hidden="true" /> Limpar
                     </button>
+                </div>
+            </div>
+            <div className={css.prazo}>
+                <label htmlFor={id + '-antecedencia'}>Antecedência mínima para desmarcar sem cobrança</label>
+                <p id={id + '-ajuda-antecedencia'}>Prazo para a família cancelar uma aula sem cobrança.</p>
+                <div>
+                    <span className={css.campoPrazo}>
+                        <input id={id + '-antecedencia'} className={css.campo + ' motion-safe:transition-colors'}
+                            type="number" min={0} max={168} step={1} required
+                            value={Number.isNaN(atual.antecedencia) ? '' : atual.antecedencia}
+                            aria-invalid={antecedenciaInvalida} aria-describedby={id + '-ajuda-antecedencia'}
+                            onChange={e => alterar('antecedencia', e.target.valueAsNumber)} />
+                        <span aria-hidden="true">horas</span>
+                    </span>
                 </div>
             </div>
         </Cartao>,

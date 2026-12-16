@@ -287,7 +287,7 @@ export async function PUT(req: Request) {
             : corpo.escopo === 'portal'
             ? { ...anterior, antecedencia: corpo.cfg?.antecedencia }
             : corpo.escopo === 'agenda'
-                ? { ...corpo.cfg, antecedencia: anterior.antecedencia }
+                ? { ...corpo.cfg, antecedencia: corpo.salvarAntecedencia === true ? corpo.cfg?.antecedencia : anterior.antecedencia }
                 : corpo.cfg;
         const cfg = validarOperacao(entrada);
         if (!cfg) return erro('Confira os valores antes de salvar.', 400);
