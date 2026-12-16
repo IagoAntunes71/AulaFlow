@@ -124,7 +124,7 @@ function Detalhes({
     const [topicos, setTopicos] = useState(() => lerEvolucao(inicial.feedback_professor || ''));
     const [jornada, setJornada] = useState<{
         aulaIniciadaEm?: string; podeIniciar?: boolean;
-        evolucao?: { destino: string | null; enviado_para?: string; estado?: string; erro?: string; envio_interrompido?: boolean };
+        evolucao?: { tem_destino: boolean; estado?: string; envio_interrompido?: boolean };
         historicoAluno?: { id: number; data: string; materia: string; professor?: string; evolucao?: string }[];
     }>({});
     const [anexos, setAnexos] = useState<Anexo[]>([]);
@@ -142,7 +142,7 @@ function Detalhes({
     const url = '/api/admin/agendamentos?id=' + inicial.id;
     const { cfg } = useOperacaoR4();
     const professor = roleUsuario === 'professor';
-    const podeEditarFeedback = !origemControle && permissaoFeedback;
+    const podeEditarFeedback = !origemControle && permissaoFeedback && (!professor || !aula.feedback_professor?.trim());
     const podeEditar = !aula.excluido_em && podeOperacao(cfg, roleUsuario, 'agenda') && (!professor || acessoAgenda);
     const podeAnexar = !aula.excluido_em && podeOperacao(cfg, roleUsuario, 'anexos') && (!professor || acessoAnexo);
     const status = normalizarStatusAulaR4(aula.status);
@@ -329,7 +329,7 @@ function Detalhes({
             (tela === 'anexos' && podeEditar)) ? 'editar' : 'detalhes');
     const desabilitado = ocupado || carregando;
 
-    const vaiEnviarFeedback = Boolean(jornada.evolucao?.destino);
+    const vaiEnviarFeedback = Boolean(jornada.evolucao?.tem_destino);
     const realizando = confirmacao === 'realizar';
 
     function fecharConfirmacao() {
@@ -465,7 +465,7 @@ function Detalhes({
                                         if (!ocupado) void salvar({ acao: 'iniciarAula' }, 'Início da aula registrado.');
                                     }} />
                                 )}
-                                <Linha titulo="Feedback da Aula" icone={<MessageSquare />} onClick={() => abrir('feedback')} />
+                                <Linha titulo={aula.feedback_professor?.trim() ? 'Ver feedback' : 'Feedback da Aula'} icone={<MessageSquare />} onClick={() => abrir('feedback')} />
                                 {aula.aluno_id && <Linha titulo="Histórico do aluno" icone={<History />} onClick={() => abrir('historicoAluno')} />}
                             </>}
                             {!professor && <Linha titulo={textoR4("Histórico do atendimento")} icone={<History />} onClick={() => abrir('historico')} />}
@@ -509,19 +509,17 @@ function Detalhes({
                             )) : <li>Nenhuma aula realizada anterior encontrada.</li>}
                         </ol>
                     )}
-                    {tela === 'feedback' && jornada.evolucao && <section className={css.nota + ' space-y-2'}>
-                        <p><strong>WhatsApp do responsável</strong> {jornada.evolucao.destino ? '+' + jornada.evolucao.destino : 'Sem número válido cadastrado'}</p>
+                    {tela === 'feedback' && jornada.evolucao && (jornada.evolucao.estado || !jornada.evolucao.tem_destino) && <section className={css.nota + ' space-y-2'}>
+                        {!jornada.evolucao.tem_destino && <p>WhatsApp do responsável indisponível para envio.</p>}
                         {jornada.evolucao.estado && <p role="status">
                             {jornada.evolucao.envio_interrompido ? 'Envio interrompido' : ({
                                 pendente: 'Envio pendente', enviando: 'Enviando ao CRM', entregue: 'Entregue',
                                 enviado_ao_crm: 'Enviado ao CRM', erro: 'Falha no envio',
                             } as Record<string, string>)[jornada.evolucao.estado]}
-                            {jornada.evolucao.enviado_para && ' · +' + jornada.evolucao.enviado_para}
-                            {jornada.evolucao.erro && ' · ' + jornada.evolucao.erro}
                         </p>}
                         {(jornada.evolucao.envio_interrompido || ['erro', 'pendente'].includes(jornada.evolucao.estado || '')) && (
                             <button type="button" className={css.secundario + ' transition-all duration-150 ease-out active:scale-[0.98]'}
-                                disabled={ocupado || !jornada.evolucao.destino}
+                                disabled={ocupado || !jornada.evolucao.tem_destino}
                                 onClick={() => void salvar({ acao: 'reenviarEvolucao' }, '')}>Tentar enviar novamente</button>
                         )}
                     </section>}
@@ -693,11 +691,11 @@ function Detalhes({
                 </footer>}
             </div>
             {confirmacao && (
-                <dialog ref={dialogoConfirmacao} className={css.dialogo + (gaveta ? ' ' + classeGavetaProfessor : '') + ' max-w-[400px] transition-all duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}
+                <dialog ref={dialogoConfirmacao} className={css.dialogo + (gaveta && realizando ? ' ' + classeGavetaProfessor : '') + ' max-w-[400px] motion-safe:transition-[opacity,scale] duration-150 ease-out motion-safe:starting:open:scale-95 motion-safe:starting:open:opacity-0'}
                     data-tema={escuro ? 'escuro' : 'claro'} aria-labelledby="r4-confirmacao-aula-titulo"
                     aria-describedby="r4-confirmacao-aula-descricao"
                     onCancel={(e) => { e.preventDefault(); e.stopPropagation(); fecharConfirmacao(); }}>
-                    {gaveta && <AlcaGavetaProfessor fechar={fecharConfirmacao} ocupado={ocupado} />}
+                    {gaveta && realizando && <AlcaGavetaProfessor fechar={fecharConfirmacao} ocupado={ocupado} />}
                     <div className={css.interno}>
                         <header className={css.cabecalho}>
                             <span className={css.icone} aria-hidden="true">{realizando ? <Calendar /> : <MessageSquare />}</span>
@@ -712,6 +710,7 @@ function Detalhes({
                                     : vaiEnviarFeedback
                                         ? 'O feedback será salvo na aula e enviado ao WhatsApp do responsável.'
                                         : 'O feedback será salvo na aula. O envio por WhatsApp depende de um número válido no cadastro.'}
+                                {!realizando && professor && <strong className="mt-2 block">Após confirmar, você não poderá alterar o feedback.</strong>}
                             </p>
                         </div>
                         <footer className={css.rodape}>

@@ -17,7 +17,7 @@ export const contatoEvolucao = sql`
 
 export async function dadosEvolucao(id: number) {
     const [dados] = await sql`
-        SELECT contato.destino, e.destino AS enviado_para, e.estado, e.erro,
+        SELECT contato.destino IS NOT NULL AS tem_destino, e.estado,
             e.estado = 'enviando' AND e.atualizado_em < now() - interval '2 minutes' AS envio_interrompido
         FROM agendamentos a ${contatoEvolucao}
         LEFT JOIN r4_evolucao_envios e ON e.agendamento_id = a.id AND e.versao = a.evolucao_versao

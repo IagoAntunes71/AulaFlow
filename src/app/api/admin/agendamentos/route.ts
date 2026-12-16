@@ -398,9 +398,13 @@ async function alunoAtendidoPor(sessao: SessaoAdmin, aluno: number) {
 }
 
 async function feedbackPermitido(sessao: SessaoAdmin, aula: Record<string, unknown>, prazo: number | null) {
-    return sessao.role === 'professor' && !aula.excluido_em &&
+    return sessao.role === 'professor' && !aula.excluido_em && !feedbackRegistrado(aula) &&
         professorDaAula(await professorVinculado(sessao), { id: Number(aula.professor_id), grupo_professor: String(aula.professor_grupo_professor || '') }) &&
         (prazo === null || obterAgoraBahia().dataISO <= adicionarDiasISO(String(aula.data_iso), prazo));
+}
+
+function feedbackRegistrado(aula: Record<string, unknown>) {
+    return Boolean(String(aula.feedback_professor ?? '').trim()) || Number(aula.evolucao_versao ?? 0) > 0;
 }
 
 async function listarConflitosAgenda(professor: number, alunos: number[], datas: string[],
@@ -702,6 +706,9 @@ export async function PATCH(req: NextRequest) {
             return iniciadas.length ? NextResponse.json({ sucesso: true }) : erro('Esta aula já começou ou está indisponível.', 409);
         }
         if ('feedback_professor' in body) {
+            if (sessao.role === 'professor' && feedbackRegistrado(aula)) {
+                return erro('Este feedback já foi registrado e não pode ser alterado.', 409);
+            }
             if (!(await feedbackPermitido(sessao, aula, cfg.prazoFeedback))) return erro('O prazo para editar este feedback terminou.', 403);
             if (cfg.permissoes.professor.feedbackRealiza && body.feedback_professor.trim() &&
                 ['confirmado', 'agendado', 'reservado', 'pendente'].includes(aula.status)) status = 'realizado';
@@ -799,6 +806,9 @@ export async function PATCH(req: NextRequest) {
                   AND to_char(a.hora_fim, 'HH24:MI') IS NOT DISTINCT FROM ${aula.fim}
               ))
               AND a.versao_whatsapp = ${aula.versao_whatsapp}
+              AND (${!('feedback_professor' in body)} OR (
+                  coalesce(a.feedback_professor, '') !~ '[^[:space:]]' AND coalesce(a.evolucao_versao, 0) = 0
+              ))
               AND (${!estruturada} OR a.evolucao_versao = ${aula.evolucao_versao ?? 0})
             RETURNING a.id, a.status, a.evolucao_versao
             ), envio AS (
