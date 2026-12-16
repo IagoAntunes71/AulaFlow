@@ -718,10 +718,15 @@ export default function FichaAlunosR4({ contas, atualizarPainel, contextoAgenda 
         window.addEventListener(eventoPacotesR4, atualizarSaldo);
         return () => window.removeEventListener(eventoPacotesR4, atualizarSaldo);
     }, []);
-    const base = useConsulta<Base>('/api/admin/ficha-aluno', revisao);
+    const base = useConsulta<Base>('/api/admin/ficha-aluno?semSaldos=1', revisao);
+    const saldos = useConsulta<{ saldos: Record<number, Aluno['saldoPacote']> }>(
+        !id && modo === 'alunos' && base?.dados ? '/api/admin/ficha-aluno?saldos=1' : '', revisao);
     const entradaAlunos = useModuleEntryLoading(!base && !id);
     const dados = useConsulta<{ aluno: Ficha; podeEditarControle: boolean; contatos: Contato[]; unidades: { id: number; nome: string }[]; historico: EventoFicha[] }>(id ? '/api/admin/ficha-aluno?id=' + id + (secao === 'contatos' ? '&contatos=1' : secao === 'historico' ? '&historico=1' : '') : '', revisao);
-    const alunos = base?.dados?.alunos || [];
+    const lista = base?.dados?.alunos;
+    const saldosPorAluno = saldos?.dados?.saldos;
+    const alunos = useMemo(() => !saldosPorAluno ? lista ?? [] :
+        (lista ?? []).map(aluno => ({ ...aluno, saldoPacote: saldosPorAluno[aluno.id] })), [lista, saldosPorAluno]);
     const aluno = dados?.dados?.aluno;
     useTituloAbaR4(id ? (aluno?.id === id ? aluno.nome_aluno : 'Perfil de aluno') : modo === 'alunos' ? 'Alunos' : 'Contas do Portal');
     const atualizar = () => { setRevisao((r) => r + 1); void atualizarPainel(); };

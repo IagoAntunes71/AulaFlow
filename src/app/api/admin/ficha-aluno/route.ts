@@ -73,6 +73,11 @@ export async function GET(req: NextRequest) {
         }
         const id = Number(req.nextUrl.searchParams.get('id') || 0);
         if (!id) {
+            if (req.nextUrl.searchParams.get('saldos') === '1') {
+                const ids = await sql`SELECT id FROM alunos`;
+                const saldos = await buscarSaldosPacotes(ids.map(a => Number(a.id)), obterAgoraBahia().dataISO);
+                return NextResponse.json({ saldos: Object.fromEntries(saldos) });
+            }
             await garantirHistoricoAgendamento();
             const alunos = await sql`WITH ultima_unidade AS (
                 SELECT DISTINCT ON (ag.aluno_id) ag.aluno_id, u.nome
@@ -90,8 +95,9 @@ export async function GET(req: NextRequest) {
             const podeEditar = podeOperacao(cfg, sessao.role, 'editarAlunos');
             const podeCriar = podeEditar && (sessao.role === 'admin' || cfg.recepcaoCadastra);
             const colegios = podeCriar ? await sql`SELECT nome FROM colegios WHERE aprovado ORDER BY nome, id` : [];
-            const saldos = await buscarSaldosPacotes(alunos.map(a => Number(a.id)), obterAgoraBahia().dataISO);
-            return NextResponse.json({ alunos: alunos.map(a => ({ ...a, saldoPacote: saldos.get(Number(a.id)) })), podeEditar, podeCriar, colegios: colegios.map(c => String(c.nome)),
+            const saldos = req.nextUrl.searchParams.get('semSaldos') === '1' ? null
+                : await buscarSaldosPacotes(alunos.map(a => Number(a.id)), obterAgoraBahia().dataISO);
+            return NextResponse.json({ alunos: saldos ? alunos.map(a => ({ ...a, saldoPacote: saldos.get(Number(a.id)) })) : alunos, podeEditar, podeCriar, colegios: colegios.map(c => String(c.nome)),
                 podeAdministrar: sessao.role === 'admin' });
         }
         if (!idValido(id)) return erro('Aluno inválido.', 400);

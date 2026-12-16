@@ -213,6 +213,8 @@ export default function PainelAdmin({
     const [professores, setProfessores] = useState<ProfessorAdmin[]>([]);
     const [responsaveis, setResponsaveis] = useState<ResponsavelContaAdmin[]>([]);
     const [alunos, setAlunos] = useState<AlunoAdmin[]>([]);
+    const [totalAlunos, setTotalAlunos] = useState<number | undefined>();
+    const [abaConfiguracoes, setAbaConfiguracoes] = useState<'operacao' | 'colegios'>('operacao');
     const [datasLiberadas, setDatasLiberadas] = useState<DataAdmin[]>([]);
     const [agendamentos, setAgendamentos] = useState<AgendamentoAdmin[]>([]);
     const [bloqueios, setBloqueios] = useState<BloqueioAdmin[]>([]);
@@ -306,6 +308,7 @@ export default function PainelAdmin({
             }
             else if (mesConsulta) params.set('mesProfessor', mesConsulta);
             else if (inicio) params.set('escopo', 'inicio');
+            else if (aba === 'alunos') params.set('escopo', 'alunos');
             else if (somenteReferencias) params.set('escopo', 'referencias');
             const url = '/api/admin/painel?' + params;
             const res = await fetch(url, { cache: 'no-store', signal });
@@ -342,6 +345,7 @@ export default function PainelAdmin({
             setUnidades(json.unidades || []);
             setProfessores(json.professores || []);
             setAlunos(json.alunos || []);
+            setTotalAlunos(typeof json.totalAlunos === 'number' ? json.totalAlunos : undefined);
             setResponsaveis(json.responsaveis || []);
             setDatasLiberadas(json.datasLiberadas || []);
             setAgendamentos(json.agendamentos || []);
@@ -359,7 +363,7 @@ export default function PainelAdmin({
         } finally {
             if (!silencioso && !signal?.aborted) setCarregandoDados(false);
         }
-    }, [mapa, mesConsulta, consultaMapa, somenteReferencias, inicio]);
+    }, [mapa, mesConsulta, consultaMapa, somenteReferencias, inicio, aba]);
 
     useEffect(() => {
         if (!autenticado) return;
@@ -720,7 +724,7 @@ export default function PainelAdmin({
             id: 'alunos',
             rotulo: 'Alunos',
             subtitulo: 'Responsáveis, WhatsApp e PIN',
-            badge: alunos.length,
+            badge: totalAlunos,
             icone: <Users className="w-4 h-4" />,
         },
         {
@@ -1230,7 +1234,19 @@ export default function PainelAdmin({
                         </div>
                     </section>}
                     {aba === 'portal-regras' && admin && <ConfiguracoesOperacaoR4 somentePortal />}
-                    {aba === 'configuracoes' && admin && <ConfiguracoesOperacaoR4 />}
+                    {aba === 'configuracoes' && admin && <div className="grid gap-4">
+                        <div role="group" aria-label="Seções de configurações" className="flex flex-wrap gap-2">
+                            {(['operacao', 'colegios'] as const).map(secao => <motion.button
+                                key={secao} type="button" aria-pressed={abaConfiguracoes === secao}
+                                whileTap={reduzirSidebar ? undefined : { scale: 0.97 }}
+                                className="rounded-full border border-sky-500/25 px-4 py-2 text-sm font-semibold motion-safe:transition-colors hover:bg-sky-500/10 aria-pressed:bg-sky-500/15"
+                                onClick={() => setAbaConfiguracoes(secao)}>
+                                {secao === 'operacao' ? 'Operação' : 'Colégios'}
+                            </motion.button>)}
+                        </div>
+                        <div hidden={abaConfiguracoes !== 'operacao'}><ConfiguracoesOperacaoR4 /></div>
+                        {abaConfiguracoes === 'colegios' && <AdminColegios />}
+                    </div>}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
                     {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
@@ -1533,10 +1549,6 @@ export default function PainelAdmin({
                                 <AbaAlunos contaId={contaId} responsaveis={responsaveis} classes={classesCompartilhadas}
                                     onRecarregarDadosAction={async () => { await carregarDados(); atualizarFicha?.(); }} />
                             } />
-                            {admin && <details className="rounded-xl border p-3">
-                                <summary className="cursor-pointer text-sm font-semibold">Gerenciar colégios</summary>
-                                <div className="mt-3"><AdminColegios aoUnificar={carregarDados} /></div>
-                            </details>}
                         </div>
                     )}
 

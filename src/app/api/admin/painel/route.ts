@@ -46,13 +46,14 @@ export async function GET(req: NextRequest) {
     const referencias = datasMapa.length === 0 && !mesProfessor && escopo === 'referencias';
     const inicio = datasMapa.length === 0 && !mesProfessor && escopo === 'inicio';
     const semDetalhes = referencias || inicio;
+    const fichaAlunos = escopo === 'alunos' && !datasMapa.length && !mesProfessor;
     const inicioMes = mesProfessor ? mesProfessor + '-01' : null;
 
     try {
         if (!referencias) await garantirHistoricoAgendamento();
-        const cfg = semDetalhes ? null : await lerOperacaoR4();
+        const cfg = semDetalhes && sessao.role === 'admin' ? null : await lerOperacaoR4();
         const outrasAgendas = cfg ? podeOperacao(cfg, sessao.role, 'outrasAgendas') : false;
-        const todosAlunos = cfg ? podeOperacao(cfg, sessao.role, 'todosAlunos') : false;
+        const todosAlunos = sessao.role === 'admin' || Boolean(cfg && podeOperacao(cfg, sessao.role, 'todosAlunos'));
         const modoChaveMestra = await obterModoChaveMestra();
         const statusChaveMestra = avaliarStatusChaveMestra(modoChaveMestra);
 
@@ -71,6 +72,7 @@ export async function GET(req: NextRequest) {
             resumoSemanaRaw,
             distribuicoes,
             perfilMapa,
+            contagemAlunos,
         ] = await Promise.all([
             sql`
         SELECT id, nome, ativa, unidade_presencial_id
@@ -170,7 +172,7 @@ export async function GET(req: NextRequest) {
         ))
         ORDER BY COALESCE(NULLIF(trim(r.nome), ''), NULLIF(trim(al.responsavel_nome), ''), al.nome_aluno) ASC, al.nome_aluno ASC
       `,
-            mapa || semDetalhes ? [] : sql`
+            mapa || semDetalhes || fichaAlunos ? [] : sql`
         SELECT
           id,
           to_char(data, 'YYYY-MM-DD') AS data,
@@ -180,7 +182,7 @@ export async function GET(req: NextRequest) {
         ORDER BY data DESC
         LIMIT 90
       `,
-            semDetalhes ? [] : sql`
+            semDetalhes || fichaAlunos ? [] : sql`
         SELECT
           a.id,
           a.unidade_id,
@@ -265,7 +267,7 @@ export async function GET(req: NextRequest) {
         ORDER BY a.data DESC, COALESCE(a.hora_inicio, a.horario) ASC
         LIMIT ${mesProfessor || datasMapa.length ? null : 250}
       `,
-            semDetalhes ? [] : sql`
+            semDetalhes || fichaAlunos ? [] : sql`
                 SELECT
                     b.id,
                     b.professor_id,
@@ -290,7 +292,7 @@ export async function GET(req: NextRequest) {
                   ))
                 ORDER BY b.data ASC, b.hora_inicio ASC
       `,
-            mapa || referencias ? [] : sql`
+            mapa || referencias || fichaAlunos ? [] : sql`
                 WITH semana AS (
                     SELECT date_trunc('week', now() AT TIME ZONE 'America/Bahia')::date AS inicio
                 ), dias AS (
@@ -318,6 +320,7 @@ export async function GET(req: NextRequest) {
             `,
             mapa ? consultarDistribuicaoUnidades(datasMapa) : [],
             mapa && sessao.id > 0 ? sql`SELECT foto_url FROM admins_sistema WHERE id = ${sessao.id}` : [],
+            todosAlunos ? sql`SELECT count(*)::int AS total FROM alunos WHERE coalesce(ativo, true)` : [],
         ]);
 
         const listaAlunos = alunosRaw as {
@@ -369,6 +372,7 @@ export async function GET(req: NextRequest) {
             professores: professores.map((p) => ({ ...p, materias: (p.materias ?? []).filter((m: string) => !materiaAposentada(m)) })),
             responsaveis: listaResponsaveis,
             alunos: listaAlunos,
+            totalAlunos: contagemAlunos[0]?.total ?? (semDetalhes ? null : listaAlunos.length),
             datasLiberadas,
             agendamentos: sessao.role === 'professor' ? agendamentos.map((aula) => {
                 return unidadeOnline(aula.unidade_nome) ? aula :
