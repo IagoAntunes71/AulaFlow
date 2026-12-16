@@ -1,5 +1,7 @@
 'use client';
 
+import { fundoStatusMapa, textoSobreCorMapa } from '@/lib/visual-mapa';
+import type { OperacaoR4 } from '@/lib/operacao-r4';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -14,20 +16,20 @@ type DadosMensais = {
     status: Status[];
     indicadores: Record<'alunos' | 'professores' | 'materias' | 'unidades', number>;
     unidades: Unidade[];
-    professores: { id: number; nome: string; total: number; realizadas: number }[];
+    materias: Unidade[];
 };
 type Dados = DadosMensais | { historico: Mes[] };
 
 const rota = '/admin/painel-reforco';
-const cores = ['#0ea5e9', '#6366f1', '#0d9488', '#eab308', '#f97372', '#64748b', '#0284c7', '#818cf8', '#0891b2'];
+const statusExibidos = new Set(['agendado', 'confirmado', 'realizado', 'desmarcado_com_cobranca', 'desmarcado_sem_cobranca', 'cancelado']);
 const numero = new Intl.NumberFormat('pt-BR');
 const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const metricas = [
-    { chave: 'total', titulo: 'Agendamentos', cor: '#0284c7' },
-    { chave: 'realizadas', titulo: 'Aulas realizadas', cor: '#0d9488' },
-    { chave: 'comCobranca', titulo: 'Desmarcadas com cobrança', cor: '#ca8a04' },
-    { chave: 'semCobranca', titulo: 'Desmarcadas sem cobrança', cor: '#e26d78' },
+    { chave: 'total', titulo: 'Agendamentos' },
+    { chave: 'realizadas', titulo: 'Aulas realizadas' },
+    { chave: 'comCobranca', titulo: 'Desmarcadas com cobrança' },
+    { chave: 'semCobranca', titulo: 'Desmarcadas sem cobrança' },
 ] as const;
 
 const mesesCurtos = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -163,7 +165,7 @@ function Radar({ unidades }: { unidades: Unidade[] }) {
     </div>;
 }
 
-function Rosca({ status, total }: { status: Status[]; total: number }) {
+function Rosca({ status, total, corStatus }: { status: Status[]; total: number; corStatus: (status: string) => string }) {
     const reduzir = useReducedMotion();
     const [ativo, setAtivo] = useState<number>();
     const raio = 42;
@@ -180,7 +182,7 @@ function Rosca({ status, total }: { status: Status[]; total: number }) {
                 const amplitude = 2 * Math.PI * item.total / total;
                 const fim = inicio + amplitude;
                 const caminho = 'M ' + ponto(inicio) + ' A 42 42 0 ' + Number(amplitude > Math.PI) + ' 1 ' + ponto(Math.min(fim, inicio + 2 * Math.PI - 0.0001));
-                return <motion.path key={item.valor} d={caminho} fill="none" stroke={cores[i % cores.length]}
+                return <motion.path key={item.valor} d={caminho} fill="none" stroke={corStatus(item.valor)}
                     strokeWidth={ativo === i ? 15 : 13} initial={reduzir ? false : { pathLength: 0, opacity: 0 }}
                     animate={{ pathLength: 1, opacity: ativo === undefined || ativo === i ? 1 : 0.55 }}
                     transition={{ pathLength: { duration: reduzir ? 0 : 0.45 }, opacity: { duration: reduzir ? 0 : 0.15 } }}
@@ -206,7 +208,7 @@ function Card({ titulo, children, className = '' }: { titulo: string; children: 
     </section>;
 }
 
-function Serie({ meses, metrica }: { meses: Mes[]; metrica: typeof metricas[number] }) {
+function Serie({ meses, metrica, cor }: { meses: Mes[]; metrica: typeof metricas[number]; cor: string }) {
     const reduzir = useReducedMotion();
     const [ativo, setAtivo] = useState<Mes>();
     const pico = Math.max(1, ...meses.map(m => m[metrica.chave]));
@@ -230,7 +232,7 @@ function Serie({ meses, metrica }: { meses: Mes[]; metrica: typeof metricas[numb
                                 <motion.span className="block w-full max-w-20 origin-bottom rounded-t-md"
                                     initial={reduzir ? false : { scaleY: 0 }} animate={{ scaleY: 1 }}
                                     transition={{ duration: reduzir ? 0 : 0.45 }}
-                                    style={{ height: (100 * m[metrica.chave] / (passo * 4)) + '%', backgroundColor: metrica.cor }} />
+                                    style={{ height: (100 * m[metrica.chave] / (passo * 4)) + '%', backgroundColor: cor }} />
                             </button>
                         </div>
                         <div className="mt-2 text-xs capitalize text-[var(--pr-sec)]">{rotuloMes(m.mes)}</div>
@@ -243,7 +245,7 @@ function Serie({ meses, metrica }: { meses: Mes[]; metrica: typeof metricas[numb
     </Card>;
 }
 
-export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome: string }) {
+export default function PainelReforco({ escuro, nome, operacao }: { escuro: boolean; nome: string; operacao: OperacaoR4 }) {
     const router = useRouter();
     const params = useSearchParams();
     const reduzirMovimento = useReducedMotion();
@@ -277,7 +279,13 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
     const agregados = dados && 'historico' in dados ? dados.historico : undefined;
     const total = mensal?.status.reduce((s, item) => s + item.total, 0) ?? 0;
     const realizado = mensal?.status.find(item => item.valor === 'realizado');
-    const desmarcadas = mensal?.status.filter(item => item.valor.startsWith('desmarcado_')).reduce((s, item) => s + item.total, 0) ?? 0;
+    const statusVisiveis = mensal?.status.filter(item => statusExibidos.has(item.valor)) ?? [];
+    const totalVisivel = statusVisiveis.reduce((soma, item) => soma + item.total, 0);
+    const corStatus = (status: string) => fundoStatusMapa(status, operacao.status[status]?.cor);
+    const corMetrica = {
+        total: corStatus('agendado'), realizadas: corStatus('realizado'),
+        comCobranca: corStatus('desmarcado_com_cobranca'), semCobranca: corStatus('desmarcado_sem_cobranca'),
+    };
     const acao = 'inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--pr-borda)] bg-[var(--pr-card)] px-4 py-2.5 text-sm font-semibold text-[var(--pr-link)] motion-safe:transition-colors hover:border-sky-500 focus-visible:outline-2 focus-visible:outline-sky-500';
 
     return (
@@ -311,8 +319,9 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                         <div className="relative z-10 grid grid-cols-2 gap-x-4 gap-y-5">
                             {(mensal ? metricas.slice(0, 2) : metricas).map(m => {
                                 const Icone = iconesMetricas[m.chave];
+                                const cor = corMetrica[m.chave];
                                 return <div key={m.chave} className="flex items-start gap-2.5">
-                                <span className="grid size-9 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ backgroundColor: m.cor }}>
+                                <span className="grid size-9 shrink-0 place-items-center rounded-xl shadow-sm" style={{ backgroundColor: cor, color: textoSobreCorMapa(cor) }}>
                                     <Icone size={18} aria-hidden="true" />
                                 </span>
                                 <div className="min-w-0">
@@ -351,10 +360,10 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                     <div className="grid gap-5 xl:grid-cols-[1fr_1.2fr]">
                         <Card titulo="Status das aulas">
                             <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-                                <Rosca status={mensal.status} total={total} />
+                                <Rosca status={statusVisiveis} total={totalVisivel} corStatus={corStatus} />
                                 <dl className="grid flex-1 grid-cols-2 gap-x-4">
-                                    {mensal.status.map((s, i) => <div className="flex items-start justify-between gap-2 border-b border-[var(--pr-borda)] py-2 text-xs" key={s.valor}>
-                                        <dt className="flex items-baseline gap-1.5 text-[var(--pr-sec)]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: cores[i % cores.length] }} />{s.rotulo}</dt>
+                                    {statusVisiveis.map((s) => <div className="flex items-start justify-between gap-2 border-b border-[var(--pr-borda)] py-2 text-xs" key={s.valor}>
+                                        <dt className="flex items-baseline gap-1.5 text-[var(--pr-sec)]"><span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: corStatus(s.valor) }} />{s.rotulo}</dt>
                                         <dd className="font-semibold tabular-nums">{numero.format(s.total)}</dd>
                                     </div>)}
                                 </dl>
@@ -372,29 +381,28 @@ export default function PainelReforco({ escuro, nome }: { escuro: boolean; nome:
                             </div> : <p className="text-sm text-[var(--pr-sec)]">Nenhuma unidade no período.</p>}
                         </Card>
                     </div>
-                    <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
-                        <Card titulo="Ocupação por professor">
-                            {mensal.professores.length ? <div className="overflow-x-auto">
-                                <table className="w-full text-sm">
-                                    <thead><tr><th scope="col" className="text-left">Professor</th><th scope="col" className="px-3 text-right">Agendamentos</th><th scope="col" className="text-right">Realizadas</th></tr></thead>
-                                    <tbody>{mensal.professores.map(p => <tr key={p.id} className="border-t border-[var(--pr-borda)]">
-                                        <th scope="row" className="py-2 text-left font-medium">{p.nome}</th>
-                                        <td className="px-3 text-right tabular-nums">{numero.format(p.total)}</td>
-                                        <td className="text-right tabular-nums">{numero.format(p.realizadas)}</td>
-                                    </tr>)}</tbody>
-                                </table>
-                            </div> : <p className="text-sm text-[var(--pr-sec)]">Nenhum agendamento no período.</p>}
-                        </Card>
-                        <Card titulo="Aulas desmarcadas">
-                            <div className="text-3xl font-bold tabular-nums">{percentual.format(total ? desmarcadas / total : 0)}</div>
-                            <p className="mt-2 text-sm text-[var(--pr-sec)]">{numero.format(desmarcadas)} de {numero.format(total)} agendamentos, com ou sem cobrança.</p>
-                        </Card>
-                    </div>
+                    <Card titulo="Aulas por matéria">
+                        {mensal.materias.length ? <dl className="space-y-3">
+                            {mensal.materias.map(({ nome, total }) => <div key={nome}
+                                className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_4ch] items-center gap-3 rounded-lg p-1 text-sm motion-safe:transition-colors hover:bg-sky-500/10">
+                                <dt className="break-words">{nome}</dt>
+                                <dd className="contents">
+                                    <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-[var(--pr-borda)]">
+                                        <motion.div className="h-full origin-left rounded-full bg-sky-500"
+                                            initial={reduzirMovimento ? false : { scaleX: 0 }} animate={{ scaleX: 1 }}
+                                            transition={{ duration: reduzirMovimento ? 0 : 0.45 }}
+                                            style={{ width: (100 * total / mensal.materias[0].total) + '%' }} />
+                                    </div>
+                                    <span className="text-right font-semibold tabular-nums">{numero.format(total)}</span>
+                                </dd>
+                            </div>)}
+                        </dl> : <p className="text-sm text-[var(--pr-sec)]">Nenhuma matéria no período.</p>}
+                    </Card>
                 </>}
                 {agregados && (agregados.length ? <>
-                    {metricas.slice(0, 2).map(m => <Serie key={m.chave} meses={agregados} metrica={m} />)}
+                    {metricas.slice(0, 2).map(m => <Serie key={m.chave} meses={agregados} metrica={m} cor={corMetrica[m.chave]} />)}
                     <div className="grid gap-5 xl:grid-cols-2">
-                        {metricas.slice(2).map(m => <Serie key={m.chave} meses={agregados} metrica={m} />)}
+                        {metricas.slice(2).map(m => <Serie key={m.chave} meses={agregados} metrica={m} cor={corMetrica[m.chave]} />)}
                     </div>
                     <Card titulo="Relatórios mensais">
                         <div className="overflow-x-auto">

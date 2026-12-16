@@ -36,7 +36,7 @@ import {
     User,
     X,
 } from 'lucide-react';
-import { CORES_MAPA_R4, FUNDOS_STATUS_MAPA_R4, textoSobreCorMapa } from '@/lib/visual-mapa';
+import { CORES_MAPA_R4, escurecerCorSolida, fundoStatusMapa, textoSobreCorMapa } from '@/lib/visual-mapa';
 import { RoleSistema } from '@/lib/admin-auth';
 import {
     obterMetaStatusR4,
@@ -68,22 +68,6 @@ import {
 } from './types';
 
 const LARGURA_COLUNA_MAPA = 272;
-const FUNDOS_SOLIDOS_MAPA: Record<string, string> = { ...FUNDOS_STATUS_MAPA_R4, confirmado: '#9EE88B', agendado: '#5CD5E6', realizado: '#A5D879' };
-
-function escurecerCorSolida(cor: string) {
-    const canais = [1, 3, 5].map((indice) =>
-        Math.round(Number.parseInt(cor.slice(indice, indice + 2), 16) * 0.85).toString(16).padStart(2, '0'));
-    return '#' + canais.join('');
-}
-
-function garantirContrasteCard(cor: string) {
-    if (textoSobreCorMapa(escurecerCorSolida(cor)) !== '#fff') return cor;
-    return '#' + [1, 3, 5].map(indice => {
-        const valor = Number.parseInt(cor.slice(indice, indice + 2), 16);
-        return Math.round(valor * .45 + 255 * .55).toString(16).padStart(2, '0');
-    }).join('');
-}
-
 function obterHojeISO() {
     return relogioBahia().data;
 }
@@ -1108,7 +1092,7 @@ export default function AbaMapaDia({
                                             {aulasExibidas.map(({ aula, inicio, fim, faixa, totalFaixas }) => {
                                                 const meta = obterMetaStatusR4(aula.status);
                                                 const cor = corAluno ? corAgendaAluno(aula.cor_agenda) : cfg.status[meta.valor]?.cor;
-                                                const fundo = garantirContrasteCard(cor || FUNDOS_SOLIDOS_MAPA[meta.valor] || CORES_STATUS_R4[meta.valor] || '#DADEE5');
+                                                const fundo = fundoStatusMapa(meta.valor, cor);
                                                 const fundoModalidade = escurecerCorSolida(fundo);
                                                 const alunoCompleto = [aula.nome_aluno, aula.serie_aluno, aula.colegio_aluno].filter(Boolean).join(' · ');
                                                 const primeiroNome = aula.nome_aluno.trim().replace(/^(?:#\s*|\[novo\]\s*)+/i, '').split(/\s+/)[0];

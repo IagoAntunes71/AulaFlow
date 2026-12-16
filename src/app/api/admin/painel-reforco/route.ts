@@ -36,7 +36,7 @@ export async function GET(req: Request) {
             return Response.json({ historico: [...meses.values()] }, { headers: { 'Cache-Control': 'private, no-store' } });
         }
 
-        const [statusBrutos, [indicadores], [unidades, professores]] = await Promise.all([
+        const [statusBrutos, [indicadores], [unidades, materiasBrutas]] = await Promise.all([
             sql`SELECT status, count(*)::int AS total,
                 coalesce(sum(coalesce(
                     CASE WHEN hora_fim > coalesce(hora_inicio, horario)
@@ -44,7 +44,6 @@ export async function GET(req: Request) {
                     nullif(duracao_minutos, 0), 100)), 0)::int AS minutos
                 FROM (${janela}) a GROUP BY status`,
             sql`SELECT count(DISTINCT aluno_id)::int AS alunos, count(DISTINCT professor_id)::int AS professores,
-                array_agg(DISTINCT materia) FILTER (WHERE materia IS NOT NULL) AS materias,
                 count(DISTINCT coalesce(u.unidade_presencial_id, a.unidade_id))::int AS unidades
                 FROM (${janela}) a LEFT JOIN unidades u ON u.id = a.unidade_id`,
             sql.transaction([
@@ -57,10 +56,8 @@ export async function GET(req: Request) {
                 FROM unidades u FULL JOIN realizadas r ON r.unidade_id = u.id
                 WHERE r.total IS NOT NULL OR (u.ativa AND u.unidade_presencial_id IS NULL)
                 ORDER BY 1`,
-                sql`SELECT p.id, p.nome, count(*)::int AS total,
-                    count(*) FILTER (WHERE lower(btrim(a.status)) IN ('realizado', 'concluido'))::int AS realizadas
-                    FROM (${janela}) a JOIN professores p ON p.id = a.professor_id
-                    GROUP BY p.id, p.nome ORDER BY total DESC, p.nome LIMIT 12`,
+                sql`SELECT materia, count(*)::int AS total
+                    FROM (${janela}) a WHERE materia IS NOT NULL GROUP BY materia`,
             ]),
         ]);
 
@@ -69,9 +66,14 @@ export async function GET(req: Request) {
             const linha = status.find(meta => meta.valor === normalizarStatusAulaR4(item.status));
             if (linha) { linha.total += item.total; linha.minutos += item.minutos; }
         }
-        const materiasBrutas: string[] | null = indicadores.materias;
-        const materias = new Set((materiasBrutas ?? []).map(materiaBase).filter(Boolean));
-        return Response.json({ status, indicadores: { ...indicadores, materias: materias.size }, unidades, professores }, { headers: { 'Cache-Control': 'private, no-store' } });
+        const totaisPorMateria = new Map<string, number>();
+        for (const item of materiasBrutas) {
+            const nome = materiaBase(item.materia);
+            if (nome) totaisPorMateria.set(nome, (totaisPorMateria.get(nome) ?? 0) + item.total);
+        }
+        const materias = Array.from(totaisPorMateria, ([nome, total]) => ({ nome, total }))
+            .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'));
+        return Response.json({ status, indicadores: { ...indicadores, materias: materias.length }, unidades, materias }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch (error) {
         console.error('Falha ao consultar o Painel do Reforço', (error as { code?: string }).code);
         return Response.json({ error: 'Não foi possível carregar os indicadores.' }, { status: 503 });

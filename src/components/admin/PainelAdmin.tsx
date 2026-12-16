@@ -1249,7 +1249,7 @@ export default function PainelAdmin({
                         {abaConfiguracoes === 'colegios' && <AdminColegios escuro={escuro} />}
                     </div>}
                     {aba === 'controle-alunos' && <RetencaoAlunosR4 />}
-                    {aba === 'painel-reforco' && <PainelReforco escuro={escuro} nome={perfilAtual.nome} />}
+                    {aba === 'painel-reforco' && <PainelReforco operacao={operacao} escuro={escuro} nome={perfilAtual.nome} />}
                     {aba === 'fluxo-caixa' && <FluxoCaixaR4 escuro={escuro} />}
                     {aba === 'pix-fechamento' && <PixFechamentoAdminR4 escuro={escuro} />}
                     {aba === 'recepcao' && <RecepcaoR4 perfil={perfilAtual.role} unidades={unidades} professores={professores} alunos={alunos}
