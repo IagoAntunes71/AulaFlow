@@ -117,7 +117,8 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                 <span className="block text-xs opacity-80">Publique comunicados gerais ou direcionados com notificação na tela de bloqueio.</span>
             </> : <><Megaphone size={17} aria-hidden="true" /> Avisos da coordenação</>}
         </button>
-        {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} centralizado fecharArredondado ocupado={ocupado} fechar={() => abrir(false)}>
+        {aberto && <ModalCarteira titulo="Avisos da coordenação" escuro={escuro} centralizado fecharArredondado
+            rotuloFechar={confirmando && !publicado ? null : undefined} ocupado={ocupado} fechar={() => abrir(false)}>
             {publicado ? <p role="status" className="py-3 text-center">Comunicado publicado.</p> : confirmando ?
                 <section aria-labelledby="confirmar-comunicado" className="grid gap-3 motion-safe:transition-opacity motion-safe:starting:opacity-0">
                     <h3 id="confirmar-comunicado" className="font-bold">Confirma a publicação deste comunicado?</h3>
@@ -132,11 +133,12 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                         {validoAte && <p>Exibição automática no Portal até {validoAte.split('-').reverse().join('/')}</p>}
                     </div>
                     {erro && <p role="alert" className="text-sm">{erro}</p>}
-                    <div className="flex flex-wrap justify-end gap-2">
-                        <button type="button" autoFocus disabled={ocupado} className={acaoPortal}
+                    <div className="mx-auto grid w-full max-w-md grid-cols-2 gap-2 pt-1">
+                        <button type="button" autoFocus disabled={ocupado}
+                            className={acaoPortal + ' min-h-11 rounded-xl! px-2! text-center motion-safe:active:scale-[0.98]'}
                             onClick={() => { confirmar(false); definirErro(''); }}>Voltar para revisar</button>
                         <button type="button" disabled={ocupado} onClick={() => void enviar()}
-                            className="rounded-full bg-[#38BDF8] px-4 py-2 font-bold text-slate-950 motion-safe:transition-[background-color,scale] hover:bg-sky-400 motion-safe:active:scale-[0.98] disabled:opacity-50">
+                            className="min-h-11 rounded-xl bg-[#38BDF8] px-2 py-2 text-center text-sm font-bold text-slate-950 motion-safe:transition-[background-color,scale] hover:bg-sky-400 motion-safe:active:scale-[0.98] disabled:opacity-50">
                             {ocupado ? 'Publicando…' : 'Confirmar publicação'}
                         </button>
                     </div>
