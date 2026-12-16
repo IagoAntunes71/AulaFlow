@@ -47,7 +47,11 @@ function Secao({ id, titulo, children }: { id: string; titulo: string; children:
 
 export function ConfiguracoesOperacaoR4({ somentePortal = false }: { somentePortal?: boolean }) {
     const operacao = useOperacaoR4();
-    return somentePortal ? <ConfiguracoesPortalR4 {...operacao} /> : <ConfiguracoesAdminR4 {...operacao} />;
+    if (somentePortal) return <ConfiguracoesPortalR4 {...operacao} />;
+    return <div className="grid gap-4">
+        <ConfiguracoesAdminR4 {...operacao} />
+        <ConfiguracoesPortalR4 {...operacao} />
+    </div>;
 }
 
 function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<typeof useOperacaoR4>) {
@@ -72,18 +76,8 @@ function ConfiguracoesPortalR4({ cfg, setCfg, carregado, erro }: ReturnType<type
     }
     if (!carregado) return <p role="status">{erro || 'Carregando configurações…'}</p>;
     return <form onSubmit={salvar} className="flex flex-col gap-4">
-        <Secao id="automacao" titulo="Central de automação">
+        <Secao id="automacao" titulo="Desmarcação de aulas">
             <div className="grid gap-4">
-                <label className="r4-painel-secundario flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
-                    <span className="grid gap-1">
-                        <strong>Envio automático de mensagens</strong>
-                        <span className="w-fit rounded-full bg-sky-500/10 px-2 py-0.5 text-xs">Aguardando integração</span>
-                    </span>
-                    <span className="relative inline-flex shrink-0">
-                        <input type="checkbox" role="switch" aria-label="Envio automático de mensagens" disabled className="peer sr-only" />
-                        <span aria-hidden="true" className="relative h-6 w-11 rounded-full border border-[var(--r4-borda)] bg-slate-500/25 after:absolute after:left-1 after:top-[3px] after:size-4 after:rounded-full after:bg-slate-400 after:content-[''] motion-safe:after:transition-transform peer-checked:after:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-500" />
-                    </span>
-                </label>
                 <label className="grid gap-1 text-sm">
                     <span className="font-medium">Antecedência mínima para desmarcar sem cobrança</span>
                     <span className="relative block max-w-40">

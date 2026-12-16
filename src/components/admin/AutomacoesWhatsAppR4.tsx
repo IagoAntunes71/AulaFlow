@@ -4,7 +4,6 @@ import { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import AvisosCoordenacaoR4 from '../AvisosCoordenacaoR4';
-import { ConfiguracoesOperacaoR4 } from './OperacaoPainelR4';
 import { ArrowLeft, ArrowRight, Bell, FileText, MessageSquare, X, Zap } from 'lucide-react';
 import inicioCss from './InicioAdmin.module.css';
 import {
@@ -111,10 +110,7 @@ export default function AutomacoesWhatsAppR4({ className, escuro }: { className:
             <div className="space-y-4 p-4 sm:p-6">
                 {erro && <p role="alert" className="rounded-lg bg-rose-500/10 p-3 text-sm">{erro}</p>}
                 {aviso && <p role="status" className="rounded-lg bg-emerald-500/10 p-3 text-sm">{aviso}</p>}
-                {aberto && <div hidden={Boolean(evento)}>
-                    <ConfiguracoesOperacaoR4 somentePortal />
-                </div>}
-                {!evento && <h3 className="border-t border-[var(--r4-borda)] pt-4 text-sm font-semibold">Fluxos e modelos de mensagens</h3>}
+                {!evento && <h3 className="text-sm font-semibold">Fluxos e modelos de mensagens</h3>}
                 {!evento && <>
                     {ocupado && !modelos && <InlineLoadingState title="Carregando automações…" />}
                     {!ocupado && !modelos && <button className={principal} type="button" onClick={() => void carregar()}>Tentar novamente</button>}
