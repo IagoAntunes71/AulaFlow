@@ -119,7 +119,8 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                 <section aria-labelledby="confirmar-comunicado" className="grid gap-3 motion-safe:transition-opacity motion-safe:starting:opacity-0">
                     <h3 id="confirmar-comunicado" className="font-bold">Confirma a publicação deste comunicado?</h3>
                     <div className="grid gap-1 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm">
-                        <strong className="break-words">{titulo.trim()}</strong>
+                        {titulo.trim() ? <strong className="break-words">{titulo.trim()}</strong> :
+                            <span className="opacity-75">Comunicado com imagem</span>}
                         <p>{publico === 'portal' ? 'Todas as famílias do Portal do Aluno' :
                             publico === 'professores' ? 'Todos os professores' :
                                 selecionados.length === 1 ? 'Destinatário: ' + selecionados[0].nome :
@@ -171,7 +172,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                         </>}
                     </fieldset>
                     <label className="grid gap-1 text-sm font-semibold">Título
-                        <input className={campo} required maxLength={80} value={titulo} onChange={e => definirTitulo(e.target.value)} />
+                        <input className={campo} required={!arquivo} maxLength={80} value={titulo} onChange={e => definirTitulo(e.target.value)} />
                     </label>
                     {arquivo ? <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 p-3 text-sm">
                         <span className="min-w-0 truncate">{arquivo.name}</span>
@@ -188,7 +189,7 @@ export default function AvisosCoordenacaoR4({escuro, classeCartao}: {escuro: boo
                         </span>
                     </label></>}
                     {erro && <p role="alert" className="text-sm">{erro}</p>}
-                    <button type="submit" disabled={ocupado || !titulo.trim() || (!arquivo && !mensagem.trim()) || (publico === 'especificos' && !selecionados.length)}
+                    <button type="submit" disabled={ocupado || (!arquivo && (!titulo.trim() || !mensagem.trim())) || (publico === 'especificos' && !selecionados.length)}
                         className="rounded-full bg-[#38BDF8] px-4 py-3 font-bold text-slate-950 transition-all duration-150 ease-out hover:brightness-110 hover:shadow-md active:scale-[0.98] disabled:opacity-50">
                         {ocupado ? 'Publicando…' : 'Publicar comunicado'}
                     </button>

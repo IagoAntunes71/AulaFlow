@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     const titulo = typeof dados?.titulo === 'string' ? dados.titulo.trim() : '';
     const mensagem = typeof dados?.mensagem === 'string' ? dados.mensagem.trim() : '';
     const publico = dados?.publico ?? 'portal';
-    if (!titulo || titulo.length > 80 || (!mensagem && !imagem) || mensagem.length > 1500 ||
+    if ((!imagem && (!titulo || !mensagem)) || titulo.length > 80 || mensagem.length > 1500 ||
         !['portal','professores','especificos'].includes(publico)) return json({ error: 'Confira o público, título e mensagem.' }, 400);
 
     let contasAlunos: number[] = [];

@@ -27,29 +27,42 @@ export default function ComunicadoCoordenacaoR4({ aviso, confirmar, erro }: {
         finally { enviando.current = false; setOcupado(false); }
     }
 
+    const tituloAviso = aviso.titulo.trim();
+    const imagem = aviso.imagem ? '/api/avisos-coordenacao/imagem?id=' + encodeURIComponent(aviso.id) : null;
+
     return <dialog ref={dialogo} aria-labelledby={titulo}
         onCancel={e => { e.preventDefault(); void fechar(); }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-3xl border-2 border-[#38BDF8] bg-[#151E32] px-6 py-7 text-white shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-md motion-safe:transition-[opacity,scale] motion-safe:duration-300 motion-safe:starting:opacity-0 motion-safe:starting:scale-95">
-        <button type="button" aria-label="Fechar comunicado" disabled={ocupado} onClick={() => void fechar()}
-            className="absolute right-3 top-3 grid size-9 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-[#38BDF8]">
-            <X size={18} aria-hidden="true" />
-        </button>
-        <div className="grid justify-items-center gap-4 text-center">
-            <div className="[&_img]:size-16"><LogoR4 compacto /></div>
-            <p className="text-lg font-black text-[#C85A32]">COMUNICADO DA COORDENAÇÃO</p>
-            <h2 id={titulo} className="w-full break-words text-xl font-bold text-white">{aviso.titulo}</h2>
-            {aviso.imagem ? <a href={'/api/avisos-coordenacao/imagem?id=' + encodeURIComponent(aviso.id)}
-                target="_blank" rel="noopener" aria-label="Abrir arte do comunicado em tamanho completo"
-                className="block w-full overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400 motion-safe:transition-opacity hover:opacity-90">
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-white/12 bg-[#0F172A] text-white shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm motion-safe:transition-[opacity,scale] motion-safe:duration-300 motion-safe:starting:opacity-0 motion-safe:starting:scale-[0.98]">
+        <header className="flex items-center justify-between px-4 pb-2 pt-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-300">
+                <span aria-hidden="true" className="[&_img]:size-4 [&_svg]:size-4"><LogoR4 compacto /></span>
+                Coordenação
+            </span>
+            <button type="button" aria-label="Fechar comunicado" disabled={ocupado} onClick={() => void fechar()}
+                className="grid size-8 place-items-center rounded-full text-slate-400 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-sky-400 motion-safe:transition-colors disabled:opacity-60">
+                <X size={18} aria-hidden="true" />
+            </button>
+        </header>
+        {imagem ? <div className="px-4">
+            <a href={imagem} target="_blank" rel="noopener" aria-label="Abrir arte do comunicado em tamanho completo"
+                className="block rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400 motion-safe:transition-opacity hover:opacity-90">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={'/api/avisos-coordenacao/imagem?id=' + encodeURIComponent(aviso.id)}
-                    alt={aviso.titulo} className="h-auto w-full" />
-            </a> : <p className="w-full whitespace-pre-line break-words text-sm leading-relaxed text-slate-200">{aviso.mensagem}</p>}
-            {erro && <p role="alert" className="text-sm text-slate-200">{erro}</p>}
+                <img src={imagem} alt={tituloAviso || 'Arte do comunicado da coordenação'}
+                    className="max-h-[62vh] w-full rounded-xl bg-black/20 object-contain" />
+            </a>
+            <h2 id={titulo} className={tituloAviso ? 'mt-3 break-words text-left text-base font-semibold text-white' : 'sr-only'}>
+                {tituloAviso || 'Comunicado da coordenação com imagem'}
+            </h2>
+        </div> : <div className="px-5 py-3 text-left">
+            <h2 id={titulo} className="break-words text-lg font-bold leading-snug text-white sm:text-xl">{tituloAviso}</h2>
+            <p className="mt-2.5 whitespace-pre-line break-words text-sm leading-relaxed text-slate-300 sm:text-base">{aviso.mensagem}</p>
+        </div>}
+        {erro && <p role="alert" className="px-4 pt-2 text-sm text-slate-300">{erro}</p>}
+        <footer className="px-4 pb-4 pt-2">
             <button type="button" autoFocus disabled={ocupado} onClick={() => void fechar()}
-                className="mt-2 rounded-full bg-[#38BDF8] px-8 py-2.5 font-semibold text-[#0B0F19] transition-all duration-150 hover:brightness-110 motion-safe:active:scale-[0.98] disabled:opacity-60">
+                className="h-11 w-full rounded-xl bg-sky-500 text-sm font-semibold text-slate-950 hover:bg-sky-400 focus-visible:ring-2 focus-visible:ring-white motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.99] disabled:opacity-60">
                 {ocupado ? 'Registrando…' : 'Entendi'}
             </button>
-        </div>
+        </footer>
     </dialog>;
 }
