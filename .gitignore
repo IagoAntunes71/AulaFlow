@@ -43,7 +43,6 @@ tokens/
 # ==========================================
 # 4. IDE E SISTEMA OPERACIONAL
 # ==========================================
-.idea/
 .vscode/*
 !.vscode/extensions.json
 *.iml
@@ -75,4 +74,3 @@ pnpm-debug.log*
 AGENTS.md
 migrar-supabase.mjs
 *.pdf
-git
