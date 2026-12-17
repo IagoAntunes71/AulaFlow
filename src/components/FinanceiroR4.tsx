@@ -7,7 +7,7 @@ import ModuleLoadingState, { InlineLoadingState, useModuleEntryLoading } from '@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useEffect, useState, type FormEvent } from 'react';
 import { BookOpen, ChevronDown, ReceiptText, Clock3, RotateCcw, ChevronLeft, ChevronRight, Plus, QrCode, Wallet, X } from 'lucide-react';
-import { AtividadePixR4, GraficosPixR4, IndicadoresPixR4, type DadosPixR4 } from './admin/VisaoPixR4';
+import { AtividadePixR4, DistribuicaoPixR4, IndicadoresPixR4, type DadosPixR4, type FiltroPix } from './admin/VisaoPixR4';
 import { NumeroInicio } from './portal/InicioMotion';
 import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
 import SeletorCompetenciaR4, { competenciaAtualR4, formatarMesCompetencia } from './admin/SeletorCompetenciaR4';
@@ -47,6 +47,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
     naRecepcao?: boolean; familia?: boolean; alunoInicial?: number; escuro?: boolean; embutido?: boolean; destinoCarteira?: string; onFechar?: () => void; pagina?: boolean;
 }) {
     const [abaFinanceira, setAbaFinanceira] = useState<'pix' | 'fechamento'>(alunoInicial ? 'fechamento' : 'pix');
+    const [filtroPix, setFiltroPix] = useState<FiltroPix>('Pendentes');
     const [revisaoFila, setRevisaoFila] = useState(0);
     const [visaoPix, setVisaoPix] = useState<DadosPixR4 | null>(null);
     const [erroPix, setErroPix] = useState('');
@@ -452,19 +453,21 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     {aba === 'pix' ? 'Créditos Pix & Visão Geral' : 'Fechamento por Aluno'}
                 </button>)}
             </div>
-            {visaoPix && <IndicadoresPixR4 dados={visaoPix} fila={resumoFila} periodo={periodo} card={card} />}
+            {visaoPix && <IndicadoresPixR4 dados={visaoPix} fila={resumoFila} periodo={periodo} card={card} filtro={filtroPix} onFiltrar={filtro => { setAbaFinanceira('pix'); setFiltroPix(filtro); }} />}
             {buscandoPix && (entradaPix ? <ModuleLoadingState title="Carregando visão financeira..." dark={escuro} />
                 : <InlineLoadingState title="Atualizando visão financeira…" />)}
             {erroPix && <p role="alert" className={card}>{erroPix}</p>}
             <div hidden={abaFinanceira !== 'pix' || (!visaoPix && !erroPix)}>
                 <div className="space-y-4">
-                    {visaoPix && <GraficosPixR4 dados={visaoPix} card={card} />}
                     <div className="grid items-start gap-4 lg:grid-cols-12">
                         <div className="min-w-0 lg:col-span-8">
-                            <ConferenciaPixR4 pagina escuro={escuro} mes={mes} revisaoExterna={revisaoFila} onResumo={setResumoFila}
+                            <ConferenciaPixR4 pagina filtro={filtroPix} onFiltrar={setFiltroPix} escuro={escuro} mes={mes} revisaoExterna={revisaoFila} onResumo={setResumoFila}
                                 onConfirmado={() => setRevisao(v => v + 1)} />
                         </div>
-                        <div className="min-w-0 lg:col-span-4"><AtividadePixR4 dados={visaoPix} card={card} /></div>
+                        <div className="min-w-0 space-y-4 lg:col-span-4">
+                            {visaoPix && <DistribuicaoPixR4 dados={visaoPix} card={card} />}
+                            <AtividadePixR4 dados={visaoPix} card={card} />
+                        </div>
                     </div>
                 </div>
             </div>

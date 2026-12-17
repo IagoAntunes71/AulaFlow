@@ -3,29 +3,30 @@
 import { InlineLoadingState } from '@/components/ui/ModuleLoadingState';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import ModalFinanceiroAdminR4 from './admin/ModalFinanceiroAdminR4';
+import { filtrosPix, type FiltroPix } from './admin/VisaoPixR4';
 import { Copy } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Pedido = { tipo: 'pacote' | 'pendencias'; txid: string; aulas: number; valor_centavos: number; nome: string; pago_em?: string | null };
 const botao = 'rounded-xl border border-sky-500/40 px-3 py-2 font-semibold transition-all duration-150 ease-out hover:bg-sky-500/10 active:scale-[0.98] disabled:opacity-50';
 
-export default function ConferenciaPixR4({ pagina = false, escuro = false, revisaoExterna = 0, mes, onResumo, onConfirmado }: {
+export default function ConferenciaPixR4({ pagina = false, escuro = false, revisaoExterna = 0, mes, onResumo, onConfirmado, filtro = 'Pendentes', onFiltrar }: {
     pagina?: boolean; escuro?: boolean; revisaoExterna?: number; mes?: string;
     onResumo?: (resumo: { quantidade: number; total: number } | null) => void;
-    onConfirmado?: () => void;
+    onConfirmado?: () => void; filtro?: FiltroPix; onFiltrar?: (filtro: FiltroPix) => void;
 } = {}) {
     const reduzir = useReducedMotion();
     const [busca, buscar] = useState('');
-    const [filtro, filtrar] = useState('Pendentes');
     const [pedidos, setPedidos] = useState<Pedido[]>([]);
     const [revisao, atualizar] = useState(0);
     const [selecionado, selecionar] = useState<Pedido | null>(null);
-    const [carregando, carregar] = useState(true);
+    const consulta = [mes, revisao, revisaoExterna].join(':');
+    const [consultaConcluida, concluirConsulta] = useState<string>();
+    const carregando = consultaConcluida !== consulta;
     const [salvando, salvar] = useState(false);
     const [mensagem, avisar] = useState('');
     useEffect(() => {
         const controle = new AbortController();
-        carregar(true);
         fetch('/api/financeiro-r4/conferencia' + (mes ? '?mes=' + encodeURIComponent(mes) : ''), { signal: controle.signal, cache: 'no-store' })
             .then(async (res) => {
                 const dados = await res.json();
@@ -43,10 +44,10 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                     avisar(erro.message);
                 }
             }).finally(() => {
-                if (!controle.signal.aborted) carregar(false);
+                if (!controle.signal.aborted) concluirConsulta(consulta);
             });
         return () => controle.abort();
-    }, [revisao, revisaoExterna, onResumo, mes]);
+    }, [consulta, onResumo, mes]);
 
     async function confirmar(evento: FormEvent<HTMLFormElement>) {
         evento.preventDefault();
@@ -76,6 +77,7 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
     const visiveis = pedidos.filter(pedido => !pagina ||
         ((filtro === 'Todos' || Boolean(pedido.pago_em) === (filtro === 'Liberados')) &&
         (pedido.nome + ' ' + pedido.txid).toLocaleLowerCase('pt-BR').includes(termo)));
+    if (filtro === 'Aguardando') visiveis.sort((a, b) => b.valor_centavos - a.valor_centavos);
     const formulario = selecionado && (<form onSubmit={confirmar} className="grid gap-2 rounded-xl border border-slate-500/30 p-3">
                     <label className="grid gap-1">Valor recebido<input required name="valor" inputMode="decimal" className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
                     <label className="grid gap-1">ID End-to-End do Pix<input required name="referencia" maxLength={32} className="rounded-lg border border-slate-500/40 bg-transparent p-2 focus:ring-2 focus:ring-sky-500/30" /></label>
@@ -84,7 +86,9 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                         <button type="button" className={botao} disabled={salvando} onClick={() => selecionar(null)}>Voltar</button>
                     </div>
                 </form>);
-    return <section className="space-y-3 rounded-2xl border border-slate-500/25 p-3 text-sm">
+    return <section className={'space-y-3 rounded-2xl border text-sm ' + (pagina
+        ? 'border-[var(--r4-borda)] p-4 sm:p-5 ' + (escuro ? 'bg-[#0F172A]' : 'bg-slate-50')
+        : 'border-slate-500/25 p-3')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold">Créditos Pix</h3>
             {!pagina && <button type="button" className={botao} disabled={carregando || salvando} onClick={() => atualizar((v) => v + 1)}>Atualizar fila</button>}
@@ -94,22 +98,28 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
             <input type="search" aria-label="Buscar recebimentos" placeholder="Buscar responsável ou código"
                 className="min-w-0 flex-1 rounded-xl border border-current/15 px-3 py-2" value={busca} onChange={e => buscar(e.target.value)} />
             <select aria-label="Status da fila" className={'rounded-xl border border-current/15 px-3 py-2 ' + (escuro ? 'bg-[#151E32]' : 'bg-white')}
-                value={filtro} onChange={e => filtrar(e.target.value)}>
-                {['Pendentes', 'Liberados', 'Todos'].map(item => <option key={item}>{item}</option>)}
+                value={filtro} onChange={e => onFiltrar?.(e.target.value as FiltroPix)}>
+                {filtrosPix.map(item => <option key={item}>{item}</option>)}
             </select>
         </div>}
+        {pagina && filtro === 'Aguardando' && <p className="text-xs opacity-75">Pix aguardando liberação, do maior para o menor valor.</p>}
         {mensagem && (!pagina || !selecionado) && <p role="status">{mensagem}</p>}
         {carregando ? <InlineLoadingState title="Carregando cobranças…" /> : visiveis.length === 0 ? <p>Nenhuma cobrança para este filtro.</p> :
-            <ul className={pagina ? "grid gap-3" : "divide-y divide-slate-500/25"}>{visiveis.map((pedido) => <li key={pedido.txid} className={pagina ? 'grid min-w-0 gap-2 rounded-2xl border border-[var(--r4-borda)] p-4 ' + (escuro ? 'bg-[#151E32]' : 'bg-white') : 'grid gap-2 py-3'}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div><strong>{pedido.nome}</strong>
+            <ul className={pagina ? "grid gap-3" : "divide-y divide-slate-500/25"}>{visiveis.map((pedido) => <li key={pedido.txid} className={pagina ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--r4-borda)] p-3 shadow-sm motion-safe:transition-shadow hover:shadow-md sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] ' + (escuro ? 'bg-[#151E32]' : 'bg-white') : 'grid gap-2 py-3'}>
+                <div className={pagina ? "contents" : "flex flex-wrap items-start justify-between gap-2"}>
+                    <div className="min-w-0 break-words"><strong>{pedido.nome}</strong>
                         <p className="text-xs opacity-80">{pedido.tipo === 'pendencias' ? 'Pendências' : 'Pacote'} · {pedido.aulas} aula(s)</p>
                     </div>
+                    <div className={pagina ? "col-start-2 row-start-1 grid justify-items-end gap-0.5 sm:col-start-3" : ""}>
                     <strong className={escuro ? 'text-base text-[#38BDF8]' : 'text-base text-[#0284C7]'}>
                         {(pedido.valor_centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                     </strong>
+                {pagina && <span className={'rounded-full px-2 py-0.5 text-xs font-semibold ' + (pedido.pago_em ? 'bg-emerald-500/15' : 'bg-amber-500/15')}>
+                    {pedido.pago_em ? 'Liberado' : 'Pendente'}
+                </span>}
+                    </div>
                 </div>
-                <div className="flex min-w-0 items-center gap-2"><code className="break-all text-xs">{pedido.txid}</code>
+                <div className={'flex min-w-0 items-center gap-2 ' + (pagina ? 'col-start-1 sm:col-start-2 sm:row-start-1' : '')}><code className="break-all text-xs">{pedido.txid}</code>
                     {pagina && <button type="button" aria-label={'Copiar código de ' + pedido.nome} title="Copiar código"
                         className="shrink-0 rounded-lg p-1.5 transition-colors hover:bg-sky-500/10 focus-visible:outline-2 focus-visible:outline-sky-500"
                         onClick={async () => {
@@ -117,10 +127,7 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                             catch { avisar('Não foi possível copiar o código.'); }
                         }}><Copy size={14} /></button>}
                 </div>
-                {pagina && <span className={'justify-self-start rounded-full px-2 py-1 text-xs font-semibold ' + (pedido.pago_em ? 'bg-emerald-500/15' : 'bg-amber-500/15')}>
-                    {pedido.pago_em ? 'Liberado' : 'Pendente'}
-                </span>}
-                {!pedido.pago_em && <button type="button" className={botao + ' justify-self-start'} disabled={salvando} onClick={() => { selecionar(pedido); avisar(''); }}>Confirmar recebimento</button>}
+                {!pedido.pago_em && <button type="button" className={botao + (pagina ? ' justify-self-end sm:col-start-4 sm:row-start-1' : ' justify-self-start')} disabled={salvando} onClick={() => { selecionar(pedido); avisar(''); }}>Confirmar recebimento</button>}
                 <AnimatePresence initial={false}>{!pagina && selecionado?.txid === pedido.txid && <motion.div
                     className="overflow-hidden" initial={reduzir ? false : { height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
