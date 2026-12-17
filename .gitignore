@@ -74,3 +74,4 @@ pnpm-debug.log*
 AGENTS.md
 migrar-supabase.mjs
 *.pdf
+.zip
