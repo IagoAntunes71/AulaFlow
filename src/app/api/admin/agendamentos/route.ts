@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
         const modalidade = body?.modalidade_pagamento === undefined
             ? (body?.usarPacoteMapa === true && sessao.role !== 'professor' ? 'pacote' : undefined)
             : body.modalidade_pagamento;
-        if (modalidade !== undefined && (!['pacote', 'antecipado', 'pospago_boleto'].includes(modalidade) ||
+        if (modalidade !== undefined && (!['pacote', 'antecipado'].includes(modalidade) ||
             body.usarPacoteMapa !== true || sessao.role === 'professor')) {
             return erro('Modalidade de pagamento inválida para este agendamento.', 400);
         }
@@ -119,6 +119,9 @@ export async function POST(req: NextRequest) {
                 return erro('Aluno fora do seu acesso.', 403);
             }
         }
+        const prePagos = body.usarPacoteMapa === true && ids.length
+            ? (await sql`SELECT id FROM alunos WHERE id = ANY(${ids}::int[]) AND modelo_cobranca <> 'pos_pago'`).map(aluno => Number(aluno.id))
+            : ids;
         const candidatas = body.recorrencia ? datasRecorrenciaMapa(data, body.recorrencia) :
             Array.from({ length: recorrencia }, (_, indice) => adicionarDiasISO(data, indice * 7));
         if (!candidatas.length) return erro('Confira os dias e a data final da recorrência.', 400);
@@ -128,14 +131,14 @@ export async function POST(req: NextRequest) {
         const conflitos = await listarConflitosAgenda(professorId, ids, candidatas, horaInicio, horaFim, verificarProfessor);
         const livres = candidatas.filter((dia) => !conflitos.some((item) => item.data === dia));
         if (body.acao === 'preverRecorrencia') {
-            const descobertas = !acompanhamento && modalidade !== undefined && ids.length && livres.length
+            const descobertas = !acompanhamento && modalidade !== undefined && prePagos.length && livres.length
                 ? await sql`WITH demanda AS (
                     SELECT date_trunc('month',dia)::date AS mes, count(*)::int * ${duracaoMinutos}::int AS minutos
                     FROM unnest(${livres}::date[]) AS dia GROUP BY 1
                 )
                 SELECT to_char(d.mes,'YYYY-MM') AS mes,
                     min(greatest(0,s.total::bigint * 100 - s.minutos_realizados - s.minutos_agendados))::int AS minutos
-                FROM demanda d CROSS JOIN unnest(${ids}::int[]) AS aluno
+                FROM demanda d CROSS JOIN unnest(${prePagos}::int[]) AS aluno
                 CROSS JOIN LATERAL r4_saldo_pacote_minutos(aluno,d.mes) s
                 GROUP BY d.mes,d.minutos HAVING min(s.total::bigint * 100 - s.minutos_realizados - s.minutos_agendados) < d.minutos`
                 : [];
@@ -154,14 +157,14 @@ export async function POST(req: NextRequest) {
         }
 
         if (body.acao === 'cotarAntecipado') {
-            if (sessao.role === 'professor' || acompanhamento || !ids.length || modalidade !== 'antecipado') {
+            if (sessao.role === 'professor' || acompanhamento || !prePagos.length || modalidade !== 'antecipado') {
                 return erro('Selecione os alunos cadastrados para cotar o pagamento antecipado.', 400);
             }
-            const cotacao = await sql`SELECT * FROM r4_cotar_antecipado(${ids}::int[],${datas}::date[],${duracaoMinutos}::int)
+            const cotacao = await sql`SELECT * FROM r4_cotar_antecipado(${prePagos}::int[],${datas}::date[],${duracaoMinutos}::int)
                 ORDER BY mes,nome,aluno`;
             return NextResponse.json({ cotacao });
         }
-        const plano = modalidade === 'antecipado' ? validarPlanoAntecipado(body.pagamento_antecipado, ids) : [];
+        const plano = modalidade === 'antecipado' ? validarPlanoAntecipado(body.pagamento_antecipado, prePagos) : [];
         if (!plano || modalidade === 'antecipado' && (acompanhamento || !ids.length ||
             plano.some(item => !datas.some(dia => dia.startsWith(item.mes))))) {
             return erro('Confira os lançamentos antecipados para os alunos e datas selecionados.', 400);
@@ -277,7 +280,7 @@ export async function POST(req: NextRequest) {
                 ${datas}::date[],${horaInicio}::time,${horaFim}::time,${verificarProfessor})`,
             ator(sessao),
             ...(modalidade === 'antecipado' ? [sql`SELECT r4_validar_antecipado(
-                ${ids}::int[],${datas}::date[],${duracaoMinutos}::int,${JSON.stringify(plano)}::jsonb)`] : []),
+                ${prePagos}::int[],${datas}::date[],${duracaoMinutos}::int,${JSON.stringify(plano)}::jsonb)`] : []),
             sql`SELECT set_config('r4.plano_antecipado', ${JSON.stringify(plano)}, true),
                 set_config('r4.usar_pacote_mapa', ${body.usarPacoteMapa === true ? 'true' : 'false'}, true),
                 set_config('r4.escolha_financeira_mapa', ${modalidade !== undefined ? 'true' : 'false'}, true),

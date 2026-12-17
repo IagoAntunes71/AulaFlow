@@ -169,7 +169,7 @@ export default function ModalNovoAgendamentoR4({
     const [revisaoBloqueio, setRevisaoBloqueio] = useState<{ urgente: boolean } | null>(null);
     const [grupoAberto, setGrupoAberto] = useState(false);
     const [historicoAberto, setHistoricoAberto] = useState(false);
-    const [autorizacao, setAutorizacao] = useState<{ chave: string; modalidade: 'antecipado' | 'pospago_boleto' }>();
+    const [autorizacao, setAutorizacao] = useState<{ chave: string; modalidade: 'antecipado' }>();
     const [etapaFinanceira, setEtapaFinanceira] = useState<string>();
     const dialogoFinanceiro = useRef<HTMLDialogElement>(null);
     const [cotacaoAntecipado, setCotacaoAntecipado] = useState<CotacaoAntecipado[]>();
@@ -406,11 +406,12 @@ export default function ModalNovoAgendamentoR4({
     const saldoPacote = consultaAtual?.saldos?.[alunoId];
     const minutosRestantes = Math.round((saldoPacote?.aulasRestantes ?? 0) * MINUTOS_POR_CREDITO_AULA);
     const saldoParcial = minutosRestantes > 0 && minutosRestantes < totalMinutos;
-    const semCobertura = saldoParcial || saldoPacote?.statusSaldo === 'esgotado' || saldoPacote?.statusSaldo === 'sem_pacote';
+    const semCobertura = saldoPacote?.modeloCobranca !== 'pos_pago' &&
+        (saldoParcial || saldoPacote?.statusSaldo === 'esgotado' || saldoPacote?.statusSaldo === 'sem_pacote');
     const chaveFinanceira = [chavePacote, data, professorId, unidadeId, hora, minuto, totalMinutos, modoRecorrencia, ateRecorrencia, diasRecorrencia.join(','), anoRecorrencia].join(':');
     const grupoSemCobertura = alunosAdicionais.some(id => {
         const saldo = consultaAtual?.saldos?.[id];
-        return saldo && Math.round(saldo.aulasRestantes * MINUTOS_POR_CREDITO_AULA) < totalMinutos;
+        return saldo && saldo.modeloCobranca !== 'pos_pago' && Math.round(saldo.aulasRestantes * MINUTOS_POR_CREDITO_AULA) < totalMinutos;
     });
     const parametrosAula = {
         unidade_id: unidadeId,
@@ -450,13 +451,14 @@ export default function ModalNovoAgendamentoR4({
         mesesSemCobertura.meses.some(({ mes, minutos }) =>
             (revisaoAtual?.selecionadas ?? []).filter(dia => dia.startsWith(mes)).length * totalMinutos > minutos);
     const precisaRevisar = modoRecorrencia !== 'unica' && !revisaoAtual;
-    const exigeAutorizacao = !bloqueio && !ehProfessor && !acompanhamento &&
+    const possuiPrePago = cadastroRapido || [alunoId, ...alunosAdicionais].some(id => consultaAtual?.saldos?.[id]?.modeloCobranca !== 'pos_pago');
+    const exigeAutorizacao = possuiPrePago && !bloqueio && !ehProfessor && !acompanhamento &&
         (cadastroRapido || (revisaoAtual ? revisaoSemCobertura : semCobertura || grupoSemCobertura) ||
             saldoRecorrenciaInsuficiente === chaveFinanceira);
-    const financeiroAberto = etapaFinanceira === chavePlano && !precisaRevisar && !bloqueio;
+    const financeiroAberto = etapaFinanceira === chavePlano && !precisaRevisar && !bloqueio && possuiPrePago;
     const financeiroIncompleto = exigeAutorizacao &&
         (!modalidadePagamento || modalidadePagamento === 'antecipado' && !planoAtual);
-    const alunosDoAtendimento = [alunoId, ...alunosAdicionais].map(id => alunosOrdenados.find(aluno => aluno.id === id));
+    const alunosDoAtendimento = [alunoId, ...alunosAdicionais].filter(id => consultaAtual?.saldos?.[id]?.modeloCobranca !== 'pos_pago').map(id => alunosOrdenados.find(aluno => aluno.id === id));
     useLayoutEffect(() => {
         if (!aberto || !financeiroAberto) return;
         const elemento = dialogoFinanceiro.current;
@@ -1057,7 +1059,7 @@ export default function ModalNovoAgendamentoR4({
                         )}
                     </section>
 
-                    {alunoPrincipal && chavePacote && !acompanhamento && <motion.div
+                    {alunoPrincipal && chavePacote && !acompanhamento && saldoPacote?.modeloCobranca !== 'pos_pago' && <motion.div
                         key={chavePacote + ':' + (saldoParcial ? 'parcial' : saldoPacote?.statusSaldo ?? (consultaAtual ? 'erro' : 'consulta'))}
                         initial={reduzirRecepcao ? false : { opacity: 0, y: 3 }}
                         animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzirRecepcao ? 0 : 0.16 }}
@@ -1348,16 +1350,7 @@ export default function ModalNovoAgendamentoR4({
                             (item.tipo === 'pacote' ? cotarPacote(item.aulas, item.base).total : item.avulso), 0))
                         : 'Pacote de aulas ou aula avulsa antecipada.'}</span>
                 </motion.button>}
-                {cadastroRapido && <p className="text-xs">Para lançar um antecipado, selecione um aluno cadastrado com responsável vinculado.</p>}
-                <motion.label whileTap={interacao}
-                    className={'flex cursor-pointer items-start gap-3 rounded-xl border p-3 motion-safe:transition-colors ' +
-                        (modalidadePagamento === 'pospago_boleto' ? 'border-sky-500 bg-sky-500/10' : 'border-slate-400/40 hover:border-sky-500')}>
-                    <input type="radio" name="modalidade_pagamento" value="pospago_boleto"
-                        className="mt-1 accent-sky-600" checked={modalidadePagamento === 'pospago_boleto'}
-                        onChange={() => setAutorizacao({ chave: chavePlano, modalidade: 'pospago_boleto' })} />
-                    <span><strong className="block text-sm">Autorizar agendamento pós-pago (Boleto)</strong>
-                        <span className="text-xs">Será cobrado no mês posterior via boleto bancário.</span></span>
-                </motion.label>
+                {cadastroRapido && <p className="text-xs">Cadastre o aluno e vincule o responsável no módulo Alunos. Depois, selecione o cadastro aqui para registrar o pagamento antecipado.</p>}
             </fieldset>
             {erro && <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-2 text-sm" role="alert">{erro}</p>}
             <footer className="flex flex-wrap justify-end gap-2">

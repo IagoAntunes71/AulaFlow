@@ -183,7 +183,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     className={pagina ? "grid gap-3" : "sticky bottom-0 grid gap-2 rounded-xl border border-slate-500/35 bg-[var(--r4-painel,#fff)] p-3 shadow-lg"}>
                     {!pagina && <h3 className="font-semibold">{operacao.titulo}</h3>}
                     {pagina && erro && <p role="alert" className="rounded-lg bg-rose-500/15 p-2 text-sm">{erro}</p>}
-                    {operacao.modelo && <p className="text-sm">Novo padrão do aluno · {rotulos[operacao.modelo]}</p>}
+                    {operacao.modelo && <p className="text-sm">{operacao.modelo === 'pos_pago' ? 'As novas aulas serão cobradas por boleto no fechamento do mês.' : 'As novas aulas seguirão o fluxo pré-pago.'}</p>}
                     {operacao.valor !== undefined && !pedeValor && operacao.acao !== 'cobrir' && <p className="text-sm">Valor {valorVisivel(operacao.valor)}</p>}
                     {pedeVencimento && <label className="grid gap-1 text-sm">Vencimento<input className={campo} name="vencimento" type="date" min={hoje()} defaultValue={hoje()} required /></label>}
                     {familia && operacao.acao === 'solicitarPix' && <p className="text-sm">O desconto fica válido até o fim de hoje.</p>}
@@ -301,9 +301,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                         {dados.carteira.modelo_cobranca === 'pre_pago' && Number(dados.carteira.saldo) < 10000 &&
                             <p className="text-sm">Saldo disponível abaixo de {reais(10000)}.</p>}
                         {!familia && <div className={"flex flex-wrap gap-2 " + (pagina ? "[&_button]:rounded-full" : "")}>
-                            <span className="self-center text-sm">Novos agendamentos · {rotulos[dados.carteira.modelo_cobranca]}</span>
-                            <button className={acao} type="button" onClick={() => setOperacao({ acao: 'modelo', titulo: 'Alterar modelo para novas aulas',
-                                modelo: dados.carteira.modelo_cobranca === 'pre_pago' ? 'pos_pago' : 'pre_pago' })}>Alterar modelo</button>
+                            <span className="self-center text-sm font-medium">Novas aulas · {rotulos[dados.carteira.modelo_cobranca]}</span>
+                            {!pagina && <button className={acao} type="button" onClick={() => setOperacao({ acao: 'modelo', titulo: 'Alterar modelo para novas aulas',
+                                modelo: dados.carteira.modelo_cobranca === 'pre_pago' ? 'pos_pago' : 'pre_pago' })}>Alterar modelo</button>}
                             <button className={acao} type="button" disabled={mes >= hoje().slice(0, 7)}
                                 onClick={() => setOperacao({ acao: 'fecharMes', titulo: 'Gerar fechamento pós-pago' })}>Fechar mês</button>
                             {dados.admin && <>
@@ -350,17 +350,18 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                                             </label>}
                                     </motion.li>;
                                 }
-                                return <li key={aula.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                                return <li key={aula.id} className={pagina ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2.5 text-sm motion-safe:transition-colors hover:bg-sky-500/5" : "flex flex-wrap items-center justify-between gap-2 py-2 text-sm"}>
                                     <label className="flex items-center gap-2">
                                         {elegivel && <input className={foco} type="checkbox" checked={selecao.includes(aula.id)}
                                             onChange={(e) => setSelecao((ids) => e.target.checked ? [...ids, aula.id] : ids.filter((id) => id !== aula.id))} />}
-                                        {dataBR(aula.data)} · {aula.materia}
+                                        {pagina ? <span className="min-w-0"><strong className="block break-words">{aula.materia}</strong>
+                                            <span className="text-xs opacity-75">{dataBR(aula.data)}</span></span> : <>{dataBR(aula.data)} · {aula.materia}</>}
                                     </label>
-                                    <span>{aula.cobertura ? rotulos[aula.cobertura] : aula.em_cobranca ? 'Pagamento pendente'
+                                    <span className={pagina ? "text-right text-xs tabular-nums" : undefined}>{aula.cobertura ? rotulos[aula.cobertura] : aula.em_cobranca ? 'Pagamento pendente'
                                         : pre && ativa.includes(aula.status || 'confirmado') ? 'Sem cobertura' : rotulos[aula.status] || rotulos[aula.modelo_cobranca]} · {reais(aula.valor ?? aula.avulso)}</span>
-                                    {!familia && elegivel && <button type="button" className={acao} disabled={Number(dados.carteira.saldo) < aula.avulso && !dados.reposicoes.some((r) => r.valor <= Number(dados.carteira.saldo))}
+                                    {!familia && elegivel && <button type="button" className={acao + (pagina ? ' col-start-2 justify-self-end' : '')} disabled={Number(dados.carteira.saldo) < aula.avulso && !dados.reposicoes.some((r) => r.valor <= Number(dados.carteira.saldo))}
                                         onClick={() => setOperacao({ acao: 'cobrir', id: aula.id, titulo: 'Vincular saldo à aula', valor: aula.avulso })}>Usar saldo</button>}
-                                    {!familia && aula.cobertura === 'revisao' && <button type="button" className={acao}
+                                    {!familia && aula.cobertura === 'revisao' && <button type="button" className={acao + (pagina ? ' col-start-2 justify-self-end' : '')}
                                         onClick={() => setOperacao({ acao: 'estornar', id: aula.id, titulo: 'Autorizar reposição e devolver crédito ao saldo' })}>Autorizar reposição</button>}
                                 </li>;
                             })}</ul>
@@ -416,7 +417,13 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                         </section> :                         <details className="rounded-xl border border-slate-500/25 p-3">
                             <summary className="cursor-pointer text-sm font-semibold transition-colors duration-200 ease-in-out hover:text-sky-600">{embutido ? "Histórico de créditos" : "Extrato recente"}</summary>
                             {!dados.movimentos.length && <p className="pt-2 text-sm">Nenhum movimento registrado.</p>}
-                            {dados.movimentos.map((m) => <p key={m.id} className="py-1 text-sm">
+                            {pagina ? <ul className="mt-2 divide-y divide-current/10">{dados.movimentos.map(m =>
+                                <li key={m.id} className="flex items-start justify-between gap-3 rounded-lg px-2 py-2.5 text-sm motion-safe:transition-colors hover:bg-sky-500/5">
+                                    <div className="min-w-0"><strong>{rotulos[m.tipo]}</strong>
+                                        <p className="break-words text-xs opacity-75">{[dataBR(m.criado_em), m.aula_id && 'Aula #' + m.aula_id, m.operador, m.nota].filter(Boolean).join(' · ')}</p>
+                                    </div>
+                                    <strong className="shrink-0 tabular-nums">{valorVisivel(m.valor)}</strong>
+                                </li>)}</ul> : dados.movimentos.map((m) => <p key={m.id} className="py-1 text-sm">
                                 {dataBR(m.criado_em)} · {rotulos[m.tipo]} · {valorVisivel(m.valor)}{m.aula_id ? ' · Aula #' + m.aula_id : ''}{m.operador && ' · ' + m.operador}{m.nota && ' · ' + m.nota}
                             </p>)}
                         </details>}
@@ -430,7 +437,7 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
         const card = superficie + ' min-w-0 rounded-2xl border border-[var(--r4-borda)] p-5';
         const periodo = formatarMesCompetencia(mes);
         const abrirPacote = <motion.button type="button" whileTap={toqueCarteira}
-            className={acao + ' inline-flex items-center gap-2 rounded-full! bg-sky-700 text-white'} onClick={() => setLancar(0)}>
+            className={acao + ' inline-flex items-center gap-2 rounded-full! bg-sky-700 text-white'} onClick={() => setLancar(abaFinanceira === 'fechamento' ? aluno : 0)}>
             <Plus size={16} aria-hidden="true" /> Lançar Pacote de Aulas
         </motion.button>;
         return <motion.section initial={reduzido ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -440,9 +447,9 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     <p className="mt-1 text-sm opacity-80">Confira recebimentos, lance pacotes e acompanhe o fechamento por aluno.</p></div>
                 <div className="flex flex-wrap items-center gap-2">
                     <SeletorCompetenciaR4 valor={mes} alterar={mudarCompetencia} escuro={escuro} disabled={salvando} />
-                    <motion.button type="button" whileTap={toqueCarteira} className={acao + ' rounded-full!'}
+                    {abaFinanceira === 'pix' && <><motion.button type="button" whileTap={toqueCarteira} className={acao + ' rounded-full!'}
                         onClick={() => setRevisaoFila(v => v + 1)}>Atualizar fila</motion.button>
-                    {abrirPacote}
+                    {abrirPacote}</>}
                 </div>
             </header>
             <div role="group" aria-label="Área financeira" className="flex flex-wrap gap-2 border-b border-[var(--r4-borda)]">
@@ -453,10 +460,10 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                     {aba === 'pix' ? 'Créditos Pix & Visão Geral' : 'Fechamento por Aluno'}
                 </button>)}
             </div>
-            {visaoPix && <IndicadoresPixR4 dados={visaoPix} fila={resumoFila} periodo={periodo} card={card} filtro={filtroPix} onFiltrar={filtro => { setAbaFinanceira('pix'); setFiltroPix(filtro); }} />}
+            {abaFinanceira === 'pix' && visaoPix && <IndicadoresPixR4 dados={visaoPix} fila={resumoFila} periodo={periodo} card={card} filtro={filtroPix} onFiltrar={filtro => { setAbaFinanceira('pix'); setFiltroPix(filtro); }} />}
             {buscandoPix && (entradaPix ? <ModuleLoadingState title="Carregando visão financeira..." dark={escuro} />
                 : <InlineLoadingState title="Atualizando visão financeira…" />)}
-            {erroPix && <p role="alert" className={card}>{erroPix}</p>}
+            {abaFinanceira === 'pix' && erroPix && <p role="alert" className={card}>{erroPix}</p>}
             <div hidden={abaFinanceira !== 'pix' || (!visaoPix && !erroPix)}>
                 <div className="space-y-4">
                     <div className="grid items-start gap-4 lg:grid-cols-12">
@@ -472,7 +479,16 @@ export default function FinanceiroR4({ familia = false, alunoInicial = 0, escuro
                 </div>
             </div>
             <section hidden={abaFinanceira !== 'fechamento'} className={superficie + ' rounded-2xl border border-[var(--r4-borda)]'}>
-                <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4"><h2 className="font-bold">Fechamento por Aluno</h2>{abrirPacote}</div>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5"><h2 className="text-lg font-bold">Fechamento por Aluno</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {aluno > 0 && dados && <motion.button type="button" whileTap={toqueCarteira}
+                            className={acao + ' rounded-full! motion-safe:transition-colors hover:bg-sky-500/10'}
+                            onClick={() => setOperacao({ acao: 'modelo', titulo: 'Alterar modelo para novas aulas',
+                                modelo: dados.carteira.modelo_cobranca === 'pos_pago' ? 'pre_pago' : 'pos_pago' })}>
+                            {dados.carteira.modelo_cobranca === 'pos_pago' ? 'Pós-pago · Boleto' : 'Ativar pós-pago'}
+                        </motion.button>}
+                        {abrirPacote}
+                    </div></div>
                 {conteudo}
             </section>
             <AnimatePresence>
