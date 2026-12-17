@@ -114,7 +114,7 @@ export default function ConferenciaPixR4({ pagina = false, escuro = false, revis
                     <strong className={escuro ? 'text-base text-[#38BDF8]' : 'text-base text-[#0284C7]'}>
                         {(pedido.valor_centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                     </strong>
-                {pagina && <span className={'rounded-full px-2 py-0.5 text-xs font-semibold ' + (pedido.pago_em ? 'bg-emerald-500/15' : 'bg-amber-500/15')}>
+                {pagina && <span className={'rounded-full px-2 py-0.5 text-xs font-semibold ' + (pedido.pago_em ? 'bg-emerald-700 text-white' : 'bg-amber-400 text-slate-950')}>
                     {pedido.pago_em ? 'Liberado' : 'Pendente'}
                 </span>}
                     </div>

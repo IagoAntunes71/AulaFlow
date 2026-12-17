@@ -23,19 +23,20 @@ export function IndicadoresPixR4({ dados, fila, periodo, card, filtro, onFiltrar
     const liberado = dados?.serie.reduce((soma, linha) => soma + Number(linha.liberado), 0);
     const reduzir = useReducedMotion();
     const indicadores = [
-        { titulo: 'Fila Pix Pendente', valor: fila?.quantidade, detalhe: 'Solicitações para conferir', status: 'Pendentes', tom: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', Icone: Clock },
-        { titulo: 'Total Aguardando Liberação', valor: fila?.total, detalhe: 'Valor dos Pix na fila', status: 'Aguardando', tom: 'bg-violet-500/15 text-violet-700 dark:text-violet-300', Icone: Wallet, moeda: true },
-        { titulo: 'Créditos Liberados no Mês', valor: liberado, detalhe: 'Valor dos Pix confirmados na competência', status: 'Liberados', tom: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', Icone: CircleCheck, moeda: true },
+        { titulo: 'Fila Pix Pendente', valor: fila?.quantidade, detalhe: 'Solicitações para conferir', status: 'Pendentes', tom: 'bg-amber-400 text-slate-950', Icone: Clock },
+        { titulo: 'Total Aguardando Liberação', valor: fila?.total, detalhe: 'Valor dos Pix na fila', status: 'Aguardando', tom: 'bg-violet-700 text-white', Icone: Wallet, moeda: true },
+        { titulo: 'Créditos Liberados no Mês', valor: liberado, detalhe: 'Valor dos Pix confirmados na competência', status: 'Liberados', tom: 'bg-emerald-700 text-white', Icone: CircleCheck, moeda: true },
     ] as const;
     return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {indicadores.map(indicador => {
             const { titulo, valor, detalhe, status, Icone, tom } = indicador;
             return <motion.button key={titulo} type="button" aria-pressed={status === filtro}
+                style={status === filtro ? { outline: '2px solid #0284c7' } : undefined}
                 onClick={() => onFiltrar(status)} whileTap={reduzir ? undefined : { scale: 0.985 }}
-                className={card + ' min-w-0 text-left motion-safe:transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-sky-500 aria-pressed:ring-2 aria-pressed:ring-sky-500'}>
+                className={card + ' min-w-0 text-left motion-safe:transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-sky-500'}>
             <div className="mb-3 flex items-center justify-between gap-2">
-                <span className={'rounded-lg p-2 ' + tom}><Icone size={17} aria-hidden="true" /></span>
-                <span className={'rounded-full px-2 py-1 text-xs ' + tom}>{status}</span>
+                <span className={'rounded-lg p-2 ' + tom}><Icone size={19} strokeWidth={2.5} aria-hidden="true" /></span>
+                <span className={'rounded-full px-2 py-1 text-xs font-semibold ' + tom}>{status}</span>
             </div>
             <span className="block text-sm font-medium">{titulo}</span>
             <strong className="mt-1 block text-xl tabular-nums">{valor === undefined ? '-' : <NumeroInicio valor={valor} formatar={'moeda' in indicador ? reais : undefined} />}</strong>
@@ -44,8 +45,8 @@ export function IndicadoresPixR4({ dados, fila, periodo, card, filtro, onFiltrar
         })}
         <dl className={card}>
             <div className="mb-3 flex items-center justify-between gap-2">
-                <span className="rounded-lg bg-sky-500/10 p-2 text-sky-500"><CalendarDays size={17} aria-hidden="true" /></span>
-                <span className="rounded-full bg-sky-500/10 px-2 py-1 text-xs">Período</span>
+                <span className="rounded-lg bg-sky-700 p-2 text-white"><CalendarDays size={19} strokeWidth={2.5} aria-hidden="true" /></span>
+                <span className="rounded-full bg-sky-700 px-2 py-1 text-xs font-semibold text-white">Período</span>
             </div>
             <dt className="text-sm font-medium">Competência Atual</dt><dd className="mt-1 text-xl font-bold">{periodo}</dd>
             <dd className="mt-1 text-xs opacity-75">{dados ? <><NumeroInicio valor={dados.cobrancas} /> cobrança(s) no período</> : '—'}</dd>
@@ -86,7 +87,7 @@ export function AtividadePixR4({ dados, card }: { dados: DadosPixR4 | null; card
             {dados?.atividades.map(item => {
                 const Icone = item.titulo === 'Pix confirmado' ? CircleCheck : item.titulo === 'Pacote lançado' ? ArrowDownToLine : ArrowUpRight;
                 return <li key={item.id} className="relative flex gap-3 border-s border-current/10 pb-4 ps-3 last:pb-0">
-                    <span className={'h-fit rounded-full p-2 ' + (Icone === CircleCheck ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300' : Icone === ArrowDownToLine ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300' : 'bg-sky-500/10 text-sky-600 dark:text-sky-300')}><Icone size={15} aria-hidden="true" /></span>
+                    <span className={'h-fit rounded-full p-2 ' + (Icone === CircleCheck ? 'bg-emerald-700 text-white' : Icone === ArrowDownToLine ? 'bg-violet-700 text-white' : 'bg-sky-700 text-white')}><Icone size={15} aria-hidden="true" /></span>
                     <div className="min-w-0 text-sm"><strong>{item.titulo}</strong>
                         <p className="break-words opacity-80">{item.detalhe} · {reais(Number(item.valor))}</p>
                         <time className="text-xs opacity-70" dateTime={item.data}>{dataBR.format(new Date(item.data))}</time>
